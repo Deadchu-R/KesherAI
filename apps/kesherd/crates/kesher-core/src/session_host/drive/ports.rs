@@ -6,6 +6,8 @@ pub use crate::approval_grants::SavedRules;
 use crate::session_host::SessionStore;
 use crate::turns::chat_run::{ChatModel, RunTools};
 
+use super::Attachments;
+
 /// The tools a run of a chat gets.
 pub trait ToolSource: Send + Sync {
     /// For one run of this chat, in its folder.
@@ -40,4 +42,6 @@ pub struct Ports {
     pub lists: Box<dyn RunLists>,
     /// The saved rules.
     pub rules: Arc<dyn SavedRules>,
+    /// What messages attach.
+    pub attachments: Box<dyn Attachments>,
 }

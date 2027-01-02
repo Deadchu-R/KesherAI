@@ -5,6 +5,8 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { isLocalRequest } from "../auth.js";
+import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
+import { askRisk } from "../notify.js";
 import { pickCodeModel } from "../code-model.js";
 import { ensureLmStudioContext } from "../lmstudio-context.js";
 import { detectHardwareCached, freeSpace } from "@kesher/downloads";
@@ -183,13 +185,20 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
   });
 
   // Approve or deny what the run waits for (the worker's chat has no window of its own).
-  app.post<{ Body: { requestId?: string; decision?: string } }>("/api/self-work/approve", async (req, reply) => {
+  app.post<{ Body: { requestId?: string; decision?: string; fromPhone?: boolean } }>("/api/self-work/approve", async (req, reply) => {
     const requestId = String(req.body?.requestId ?? "");
     const decision = req.body?.decision === "allow" ? "allow" : "deny";
     if (!/^[\w-]{8,64}$/.test(requestId)) return reply.code(400).send({ error: "Which request?" });
-    if (host) return toWorker("/api/self-work/approve", "POST", { requestId, decision }).catch((e: Error) => reply.code(502).send({ error: e.message }));
+    // The worker sees this app as a local caller, so where the answer came from goes with it (it can only add the check).
+    const fromPhone = req.body?.fromPhone === true || !isLocalRequest(req);
+    if (host) return toWorker("/api/self-work/approve", "POST", { requestId, decision, ...(fromPhone ? { fromPhone } : {}) }).catch((e: Error & { code?: number }) => reply.code(e.code === 403 ? 403 : 502).send({ error: e.message }));
     const run = s.selfWork?.current;
     const opened = run ? await s.conversations.open(run.convId) : undefined;
+    // Settings › Phone › block high-risk approvals, as on the chat's own card.
+    const ev = opened?.session.events.find((e) => e.type === "approval_request" && e.requestId === requestId);
+    if (ev?.type === "approval_request" && phoneApproveBlocked(ev, { setting: s.config.blockHighRiskPhone, local: !fromPhone, decision, forceHigh: !!askRisk(ev) })) {
+      return reply.code(403).send({ error: PHONE_HIGH_RISK_REFUSED, desktopOnly: true });
+    }
     if (!opened?.session.approve(requestId, decision)) return reply.code(404).send({ error: "That request is no longer waiting." });
     return { ok: true };
   });

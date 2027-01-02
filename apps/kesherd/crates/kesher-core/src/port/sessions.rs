@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use crate::api::{Host, Json, Request, Response};
 use crate::json::Value;
-use crate::session_host::{Answer, CopyTo, LocalTurns, OwnedStore, SessionHost};
+use crate::session_host::{Answer, CopyTo, LocalTurns, OwnedStore, SessionHost, SessionStore};
 use crate::store::api::ChatFiles;
 use crate::store::chats::FileChatStore;
 use crate::store::owner::SystemClock;
@@ -58,13 +58,17 @@ pub(super) fn files(data: &Path) -> Option<(HostFiles, CopyTo)> {
     Some((files, copy))
 }
 
-/// A host with no chat open.
-pub(super) fn build(data: &Path) -> Option<SessionHost> {
+/// The chat files of `data` as a host reads and writes them, in the lanes of the app's writes.
+pub(crate) fn store(data: &Path) -> Option<Box<dyn SessionStore>> {
     let library = data.join("library");
     let (files, copy) = files(data)?;
     let writer = format!("host-{}", SessionHost::random_id());
-    let store = OwnedStore::new(Arc::clone(owner()), FileChatStore::new(&library), files, copy, writer);
-    Some(SessionHost::new(Box::new(store), Box::new(LocalTurns), Box::new(SystemClock), Box::new(SessionHost::random_id)))
+    Some(Box::new(OwnedStore::new(Arc::clone(owner()), FileChatStore::new(&library), files, copy, writer)))
+}
+
+/// A host with no chat open.
+pub(super) fn build(data: &Path) -> Option<SessionHost> {
+    Some(SessionHost::new(store(data)?, Box::new(LocalTurns), Box::new(SystemClock), Box::new(SessionHost::random_id)))
 }
 
 /// The host of the request's data folder; `None` without one.

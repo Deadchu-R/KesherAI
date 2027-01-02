@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use kesher_core::agent::api::{ModelReply, ModelRequest};
 use kesher_core::json::Value;
 use kesher_core::model_hosts::tools::HostedSource;
-use kesher_core::session_host::drive::{Checkpoints, Ports, RunLists, SavedRules, Sessions, ToolSource};
+use kesher_core::session_host::drive::{Checkpoints, FolderAttachments, NoDocuments, Ports, RunLists, SavedRules, Sessions, ToolSource};
 use kesher_core::session_host::{SessionStore, Stamped};
 use kesher_core::turns::chat_run::ChatModel;
 
@@ -71,7 +71,7 @@ fn a_run_asks_the_model_of_its_chat() {
     let store = Store::default();
     store.0.lock().unwrap().insert("c1".to_string(), chat.to_string());
     let tools: Box<dyn ToolSource> = Box::new(HostedSource::new(Box::new(|_, _| Vec::new())));
-    let sessions = Sessions::new(Ports { store: Box::new(store), model: Arc::new(asked.clone()), tools, checkpoints: Box::new(Nothing), lists: Box::new(Nothing), rules: Arc::new(Nothing) }, || "1".to_string());
+    let sessions = Sessions::new(Ports { store: Box::new(store), model: Arc::new(asked.clone()), tools, checkpoints: Box::new(Nothing), lists: Box::new(Nothing), rules: Arc::new(Nothing), attachments: Box::new(FolderAttachments(Box::new(NoDocuments))) }, || "1".to_string());
     assert!(sessions.set_goal("c1", &Value::parse(r#"{"goal":"say done"}"#).unwrap()).0 == 200);
     assert_eq!(sessions.message("c1", &Value::parse(r#"{"text":"hi"}"#).unwrap()).0, 200);
     assert!(sessions.wait("c1", std::time::Duration::from_secs(20)));

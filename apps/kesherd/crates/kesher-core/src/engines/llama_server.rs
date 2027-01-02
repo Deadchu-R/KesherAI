@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use crate::engines::llama_status::{self, ServerLog};
 use crate::protocol::TOKEN_ENV;
-use crate::pty::kill_tree;
+use crate::pty::{self, kill_tree};
 
 /// What one server is started with.
 #[derive(Debug, Clone)]
@@ -47,11 +47,24 @@ pub trait Launch: Send + Sync {
 #[derive(Debug, Default)]
 pub struct SystemLaunch;
 
+/// A child on the list of what is killed when kesherd is told to stop ([`pty::track`]); off it once reaped.
 struct Running(Child);
+
+impl Running {
+    fn spawn(command: &mut Command) -> Result<Running, String> {
+        let child = command.spawn().map_err(|e| e.to_string())?;
+        pty::track(child.id());
+        Ok(Running(child))
+    }
+}
 
 impl ServerProcess for Running {
     fn exited(&mut self) -> Option<Option<i32>> {
-        self.0.try_wait().ok().flatten().map(|s| s.code())
+        let code = self.0.try_wait().ok().flatten().map(|s| s.code());
+        if code.is_some() {
+            pty::untrack(self.0.id());
+        }
+        code
     }
 
     fn kill(&mut self) {
@@ -60,6 +73,7 @@ impl ServerProcess for Running {
             kill_tree(self.0.id());
             let _ = self.0.kill();
             let _ = self.0.wait();
+            pty::untrack(self.0.id());
         }
     }
 }
@@ -70,7 +84,8 @@ impl Launch for SystemLaunch {
         command.args(argv).env_remove(TOKEN_ENV).env("LLAMA_API_KEY", key).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        let mut child = command.spawn().map_err(|e| e.to_string())?;
+        let mut running = Running::spawn(&mut command)?;
+        let child = &mut running.0;
         let pipes: [(bool, Option<Box<dyn Read + Send>>); 2] =
             [(false, child.stdout.take().map(|p| Box::new(p) as _)), (true, child.stderr.take().map(|p| Box::new(p) as _))];
         for (errors, pipe) in pipes {
@@ -83,7 +98,7 @@ impl Launch for SystemLaunch {
                 }
             });
         }
-        Ok(Box::new(Running(child)))
+        Ok(Box::new(running))
     }
 }
 
@@ -281,6 +296,23 @@ impl Drop for LlamaServer {
 #[cfg(test)]
 #[path = "llama_server_fake.rs"]
 pub(crate) mod fake;
+
+#[cfg(all(test, unix))]
+mod stop_list_tests {
+    use super::*;
+
+    #[test]
+    fn a_server_is_killed_with_kesherd_until_it_is_reaped() {
+        let mut command = Command::new("sleep");
+        command.arg("30");
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut running = Running::spawn(&mut command).unwrap();
+        let pid = running.0.id();
+        assert!(pty::is_tracked(pid));
+        running.kill();
+        assert!(!pty::is_tracked(pid));
+    }
+}
 
 #[cfg(test)]
 #[path = "llama_server_tests.rs"]

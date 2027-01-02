@@ -67,3 +67,16 @@ fn a_new_sign_in_replaces_and_a_refused_one_is_not_taken_back() {
     assert_eq!(holder.get("a").unwrap().access_token, "access-9");
     assert!(holder.changes().is_empty());
 }
+
+#[test]
+fn a_sign_out_is_not_undone_by_another_copy_of_the_same_sign_in() {
+    let holder = Holder::default();
+    holder.hand("a", sign_in("access-1", "refresh-1", 10.0, 1.0));
+    holder.sign_out("a");
+    // The app renewed it before it heard of the sign-out.
+    holder.hand("a", sign_in("access-2", "refresh-2", 20.0, 1.0));
+    assert!(holder.get("a").is_none());
+    assert_eq!(holder.changes()[0].sign_in, None);
+    holder.hand("a", sign_in("access-9", "refresh-9", 30.0, 2.0));
+    assert_eq!(holder.get("a").unwrap().access_token, "access-9");
+}

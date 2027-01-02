@@ -27,3 +27,8 @@ test("wake destinations use only matching LAN adapters and the sender's actual s
   ]);
   assert.deepEqual(wakeDestinations(undefined, local), []);
 });
+
+test("wake destinations keep to private broadcast addresses", () => {
+  const mac = "02:ab:12:34:56:78";
+  assert.deepEqual(wakeDestinations([{ address: "192.168.2.20", mac }], [{ address: "192.168.2.10", netmask: "255.0.0.0" }]), []);
+});

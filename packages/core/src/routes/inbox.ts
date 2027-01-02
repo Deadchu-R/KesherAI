@@ -72,7 +72,7 @@ export async function inboxRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!/^[\w-]{8,64}$/.test(requestId)) return reply.code(400).send({ error: "Which request?" });
     const conversationId = String(b.conversationId ?? "");
     if (b.kind === "self-work" && s.workerHost?.url()) {
-      const r = await fetch(`${s.workerHost.url()}/api/self-work/approve`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId, decision }), signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
+      const r = await fetch(`${s.workerHost.url()}/api/self-work/approve`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId, decision, ...(isLocalRequest(req) ? {} : { fromPhone: true }) }), signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
       if (!r) return reply.code(502).send({ error: "Self-work did not answer. Is it still running?" });
       if (!r.ok) return reply.code(r.status).send(await r.json().catch(() => ({ error: "That request is no longer waiting." })));
       return { ok: true };

@@ -1,7 +1,7 @@
 //! The real hosts of a run in kesherd (CP9-c, docs/RUST_SPLIT.md): which model a chat asks and how ([`choice`]), the
-//! families' presets ([`presets`]), the model itself ([`chat`], a [`crate::turns::chat_run::ChatModel`]) and the
-//! tools offered to a run ([`tools`]). **A library only**: nothing builds a [`chat::HostModel`] outside the tests, so
-//! the app still runs its chats.
+//! families' presets ([`presets`]), the model itself ([`chat`], a [`crate::turns::chat_run::ChatModel`]), the tools
+//! offered to a run ([`tools`]) and where a run's changed files are recorded ([`records`]). **A library only**: nothing
+//! builds a [`chat::HostModel`] outside the tests, so the app still runs its chats.
 //!
 //! Keys come only from what the app handed over in memory ([`chat::KeySource`], RUST_DECISIONS 2, KS2.1). What is not
 //! read here the same way as in the app is refused, so that the app runs it.
@@ -9,4 +9,5 @@
 pub mod chat;
 pub mod choice;
 pub mod presets;
+pub mod records;
 pub mod tools;

@@ -174,13 +174,30 @@ fn a_later_pass_copies_what_did_not_change_and_leaves_the_app_its_part() {
     assert_eq!(k.status(base).embedded, 2);
     assert_eq!(k.search("heron", None, 8)[0].source, "a.md");
     assert!(dir.join("b1.2.idx").exists() && !dir.join("b1.1.idx").exists());
-    // A new PDF is the app's to read, and so is a run it can resume: the index stays as it was.
+    // A new PDF is the app's to read: the index stays as it was.
     write(&docs.join("c.pdf"), "%PDF");
     assert_eq!(k.reindex(base), Reindexed::LeftToApp);
     assert!(dir.join("b1.2.idx").exists() && !dir.join("b1.3.idx").exists());
-    std::fs::remove_file(docs.join("c.pdf")).unwrap();
-    write(&dir.join("b1.part.json"), "{}");
+    // A stopped run the app can resume survives a pass that is left to the app.
+    let checkpoint = dir.join("b1.part.json");
+    let part = format!(r#"{{"v":2,"gen":3,"dim":0,"count":0,"off":0,"vecModel":"{}","files":[]}}"#, embedder.id());
+    write(&checkpoint, &part);
+    write(&dir.join("b1.3.idx"), "");
+    write(&dir.join("b1.3.vec"), "");
     assert_eq!(k.reindex(base), Reindexed::LeftToApp);
+    assert_eq!(std::fs::read_to_string(&checkpoint).unwrap(), part);
+    assert!(dir.join("b1.3.idx").exists() && dir.join("b1.3.vec").exists() && dir.join("b1.2.idx").exists());
+    // With nothing changed, as in the app, a checkpoint is not looked at, even one that cannot be resumed.
+    std::fs::remove_file(docs.join("c.pdf")).unwrap();
+    assert_eq!(k.reindex(base), Reindexed::Unchanged);
+    assert_eq!(std::fs::read_to_string(&checkpoint).unwrap(), part);
+    write(&checkpoint, "{}");
+    assert_eq!(k.reindex(base), Reindexed::Unchanged);
+    assert_eq!(std::fs::read_to_string(&checkpoint).unwrap(), "{}");
+    // The next pass that writes drops it.
+    write(&docs.join("a.md"), "The heron left the river today.");
+    assert_eq!(k.reindex(base), Reindexed::Written);
+    assert!(!checkpoint.exists() && dir.join("b1.3.idx").exists() && !dir.join("b1.2.idx").exists());
     std::fs::remove_dir_all(&root).unwrap();
 }
 
@@ -259,7 +276,7 @@ fn the_index_host_replays_the_recording_on_made_up_folders() {
 }
 
 #[test]
-fn the_index_host_watches_removes_and_leaves_checkpoints_alone() {
+fn the_index_host_watches_removes_and_keeps_what_can_be_resumed() {
     let root = temp("keeps");
     let (dir, docs) = (root.join("knowledge"), root.join("docs"));
     write(&docs.join("a.md"), "The heron waits by the river.");
@@ -282,17 +299,22 @@ fn the_index_host_watches_removes_and_leaves_checkpoints_alone() {
     assert_eq!(host.tick(6000.0), [(id.clone(), Reindexed::Written)]);
     assert_eq!(host.list()[0].status.files, 2);
 
-    // A stopped pass's generation goes at the next start, but not while a checkpoint names one.
+    // A stopped pass's generation goes at the next start, but not while a checkpoint names it.
     let left = dir.join(format!("{id}.9.idx"));
     let checkpoint = dir.join(format!("{id}.part.json"));
+    let part = r#"{"v":2,"gen":9,"dim":0,"count":0,"off":0,"files":[]}"#;
     write(&left, "");
+    write(&checkpoint, part);
+    let again = IndexHost::open(&root, Arc::new(KesherTools), None, None);
+    assert_eq!(again.reindex(&id), Some(Reindexed::Unchanged));
+    assert!(left.exists());
+    assert_eq!(std::fs::read_to_string(&checkpoint).unwrap(), part);
+    // One that names nothing to resume keeps nothing.
     write(&checkpoint, "{}");
     let again = IndexHost::open(&root, Arc::new(KesherTools), None, None);
-    assert_eq!(again.reindex(&id), Some(Reindexed::LeftToApp));
-    assert!(left.exists() && checkpoint.exists());
-    std::fs::remove_file(&checkpoint).unwrap();
-    IndexHost::open(&root, Arc::new(KesherTools), None, None);
     assert!(!left.exists());
+    assert_eq!(again.reindex(&id), Some(Reindexed::Unchanged));
+    assert_eq!(std::fs::read_to_string(&checkpoint).unwrap(), "{}");
 
     // Removing takes the index, never the documents; an id that is no base's changes nothing.
     host.remove("bases").unwrap();

@@ -1,7 +1,11 @@
 //! Old-format indexes and checkpoints, with made-up data.
 
+use std::cell::Cell;
+
 use kesher_core::knowledge_index::resume::migrate_legacy_index;
-use kesher_core::knowledge_index::store::{passages_at, remove_other_generations, Passage, Writer};
+use kesher_core::knowledge_index::store::{passages_at, read_manifest, remove_other_generations, Passage, Writer};
+use kesher_core::knowledge_index::{Base, Embedder, Kind, Knowledge, Reindexed};
+use kesher_core::tools_api::{DocumentReader, Sheet};
 
 fn folder(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("kesher-resume-{name}-{}", std::process::id()));
@@ -68,4 +72,94 @@ fn old_formats_are_moved() {
     assert!(migrate_legacy_index(&dir, "d").is_err());
     assert!(dir.join("d.json").exists() && !dir.join("d.1.idx").exists());
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+struct Plain;
+
+impl DocumentReader for Plain {
+    fn pages(&self, data: &[u8], _name: &str) -> Option<Vec<String>> {
+        Some(vec![String::from_utf8_lossy(data).into_owned()])
+    }
+    fn sheets(&self, _: &[u8], _: usize) -> Option<Vec<Sheet>> {
+        None
+    }
+    fn csv_rows(&self, _: &str, _: usize, _: Option<char>) -> (Vec<Vec<String>>, usize) {
+        (Vec::new(), 0)
+    }
+    fn slides(&self, _: &[u8]) -> Option<Vec<String>> {
+        None
+    }
+}
+
+/// A made-up model that stops answering after `left` batches.
+struct Model {
+    left: Cell<usize>,
+    embedded: Cell<usize>,
+}
+
+impl Embedder for Model {
+    fn id(&self) -> String {
+        "m".into()
+    }
+    fn embed(&self, texts: &[&str], _: Kind) -> Result<Vec<Vec<f64>>, String> {
+        self.left.set(self.left.get().checked_sub(1).ok_or("stopped")?);
+        self.embedded.set(self.embedded.get() + texts.len());
+        Ok(texts.iter().map(|_| vec![1.0, 0.0]).collect())
+    }
+}
+
+#[test]
+fn a_long_pass_that_stops_goes_on_from_its_checkpoint() {
+    let root = folder("long");
+    let (docs, dir) = (root.join("docs"), root.join("knowledge"));
+    std::fs::create_dir_all(&docs).unwrap();
+    let text = format!("{}\n\n", "word ".repeat(180)).repeat(60);
+    for i in 0..70 {
+        std::fs::write(docs.join(format!("{i:02}.txt")), &text).unwrap();
+    }
+    let base = Base { id: "b1".into(), name: "One".into(), folders: vec![docs.clone()], urls: Vec::new() };
+    let pass = |model: &Model| Knowledge { dir: &dir, documents: &Plain, embedder: Some(model), web: None }.reindex(&base);
+    let model = |left| Model { left: Cell::new(left), embedded: Cell::new(0) };
+
+    // Stops before any checkpoint: nothing stays.
+    assert_eq!(pass(&model(3)), Reindexed::Failed("stopped".into()));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+
+    let first = model(230);
+    assert_eq!(pass(&first), Reindexed::Failed("stopped".into()));
+    assert!(dir.join("b1.part.json").exists() && dir.join("b1.1.idx").exists());
+    // One written file changes and one goes while the pass is stopped.
+    std::fs::write(docs.join("00.txt"), "short now").unwrap();
+    std::fs::remove_file(docs.join("01.txt")).unwrap();
+
+    let second = model(usize::MAX);
+    assert_eq!(pass(&second), Reindexed::Written);
+    let m = read_manifest(&dir, "b1").unwrap();
+    let mut keys: Vec<&str> = m.files.iter().map(|(k, _)| k.as_str()).collect();
+    keys.sort_unstable();
+    keys.dedup();
+    assert_eq!((m.files.len(), keys.len()), (69, 69));
+    let total: usize = m.files.iter().map(|(_, f)| f.n).sum();
+    assert!(m.files.iter().all(|(_, f)| f.nvec == f.n));
+    assert!(second.embedded.get() < total - 3000, "{} of {total} made again", second.embedded.get());
+    assert!(!dir.join("b1.part.json").exists());
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_pass_moves_an_old_index_first() {
+    let root = folder("pass-old");
+    let dir = root.join("knowledge");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("b1.json"), r#"{"files":{"gone":{"mtime":1,"size":1,"passages":[{"source":"s","page":1,"text":"t"}]}}}"#).unwrap();
+    let base = Base { id: "b1".into(), name: "One".into(), folders: Vec::new(), urls: Vec::new() };
+    let knowledge = Knowledge { dir: &dir, documents: &Plain, embedder: None, web: None };
+    assert_eq!(knowledge.reindex(&base), Reindexed::Written);
+    assert!(!dir.join("b1.json").exists());
+    assert_eq!(read_manifest(&dir, "b1").unwrap().gen, 2);
+    // The list of bases is never taken for an index.
+    std::fs::write(dir.join("bases.json"), "[]").unwrap();
+    assert!(migrate_legacy_index(&dir, "bases").unwrap().is_none());
+    assert!(dir.join("bases.json").exists());
+    std::fs::remove_dir_all(&root).unwrap();
 }

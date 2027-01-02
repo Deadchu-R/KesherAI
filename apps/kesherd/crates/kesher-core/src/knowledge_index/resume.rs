@@ -71,6 +71,16 @@ impl Writer {
         &self.files
     }
 
+    /// Whether a checkpoint holds this generation: a run that stops then leaves its files for the next one.
+    pub fn checkpointed(&self) -> bool {
+        self.checkpointed
+    }
+
+    /// Drops a key's entry, before a resumed file that changed or went is written again or left out.
+    pub fn forget(&mut self, keep: impl Fn(&str) -> bool) {
+        self.files.retain(|(k, _)| keep(k));
+    }
+
     /// Vectors written since the last checkpoint.
     pub fn since_checkpoint(&self) -> usize {
         self.count - self.saved
@@ -91,6 +101,7 @@ impl Writer {
         std::fs::write(&tmp, Value::Obj(members).write())?;
         std::fs::rename(&tmp, part_path(&self.dir, &self.id))?;
         self.saved = self.count;
+        self.checkpointed = true;
         Ok(())
     }
 
@@ -133,7 +144,7 @@ impl Writer {
             discard();
             return None;
         };
-        Some(Writer { dir: dir.to_path_buf(), id: id.to_string(), gen, idx, vec, off: part.off, count: part.count, saved: part.count, dim: part.dim, files: part.files })
+        Some(Writer { dir: dir.to_path_buf(), id: id.to_string(), gen, idx, vec, off: part.off, count: part.count, saved: part.count, dim: part.dim, files: part.files, checkpointed: true })
     }
 }
 
@@ -327,7 +338,8 @@ fn migrate(dir: &Path, id: &str, w: &mut Writer) -> io::Result<Manifest> {
 /// Moves an old-format index (`<id>.json`, format 0 or 1) to format 2, one file entry at a time. The old files are
 /// removed once the new generation is in place. `Ok(None)` when there is no old index.
 pub fn migrate_legacy_index(dir: &Path, id: &str) -> io::Result<Option<Manifest>> {
-    if !plain_id(id) || !dir.join(format!("{id}.json")).is_file() {
+    // `bases.json` is the list of bases, never an index.
+    if !plain_id(id) || id == "bases" || !dir.join(format!("{id}.json")).is_file() {
         return Ok(None);
     }
     let mut w = Writer::create(dir, id, 1)?;

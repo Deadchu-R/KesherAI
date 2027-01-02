@@ -12,7 +12,7 @@ use crate::agent::api::{AgentMessage, Event, ToolCall};
 use crate::approval_grants::target_of;
 use crate::approval_rules::{any_allows, Call, Rule};
 use crate::json::{Value, Wire};
-use crate::session_host::chat::read_messages;
+use crate::session_host::chat::{read_messages, GUEST};
 use crate::store::owner::{Clock, SystemClock};
 use crate::turns::chat_run::{run_chat, RunPort, RunStart, RunTools};
 
@@ -83,7 +83,19 @@ impl Inner {
                 }
             }
             events.push(event("user", vec![("text", Value::text(said))]));
-            self.append(id, events, vec![object(vec![("role", Value::text("user")), ("content", Value::text(said))])]);
+            // A guest attaches nothing. A queued message whose files are gone by now goes as its words.
+            let added = if said.starts_with(GUEST) { None } else { self.ports.attachments.read(said, folder) }.unwrap_or_default();
+            let content = match &added.context {
+                Some(context) => format!("{said}\n\n---\n{context}"),
+                None => said.to_string(),
+            };
+            let mut message = vec![("role", Value::text("user")), ("content", Value::Str(content))];
+            if !added.images.is_empty() {
+                // Pictures are big: only the newest stay in the conversation.
+                self.drop_pictures(id, record);
+                message.push(("images", Value::Arr(added.images.iter().map(Wire::to_value).collect())));
+            }
+            self.append(id, events, vec![object(message)]);
         }
         let (_, opened) = self.host.open(id);
         let record = opened.get("record")?;
@@ -129,6 +141,18 @@ impl Inner {
         let (_, next) = self.issue(id, &object(vec![("cmd", Value::text("done"))]));
         let _ = self.host.save(id);
         next.filter(|_| !self.closing.load(Ordering::Relaxed))
+    }
+
+    /// Takes the pictures out of the messages the chat holds.
+    fn drop_pictures(&self, id: &str, record: &Value) {
+        let held = list(record, "messages");
+        let bare: Vec<Value> = held.iter().map(|message| match message {
+            Value::Obj(members) => Value::Obj(members.iter().filter(|(k, _)| k != "images").cloned().collect()),
+            other => other.clone(),
+        }).collect();
+        if bare != held {
+            self.issue(id, &object(vec![("cmd", Value::text("replace")), ("messages", Value::Arr(bare))]));
+        }
     }
 
     /// Only the new messages are added; the whole list is replaced when the loop rewrote an old one.

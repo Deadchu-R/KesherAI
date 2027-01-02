@@ -86,8 +86,19 @@ fn starts_calls_and_stops_only_what_was_approved() {
 #[cfg(unix)]
 #[test]
 fn a_stop_during_a_start_leaves_nothing_running() {
+    stopped_while_starting("stopAll");
+}
+
+#[cfg(unix)]
+#[test]
+fn turning_one_plugin_off_during_its_start_leaves_nothing_running() {
+    stopped_while_starting("stop");
+}
+
+#[cfg(unix)]
+fn stopped_while_starting(op: &str) {
     use std::os::unix::fs::PermissionsExt;
-    let root = std::env::temp_dir().join(format!("kesher-plugin-link-stop-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("kesher-plugin-link-{op}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let dir = root.join("plugins").join("one");
     fs::create_dir_all(&dir).unwrap();
@@ -106,7 +117,7 @@ fn a_stop_during_a_start_leaves_nothing_running() {
             say(&link, &[("op", Value::text("start")), ("id", Value::text("one")), ("dir", Value::text(dir.to_string_lossy())), ("dataDir", Value::text(data.to_string_lossy())), ("approval", approval.clone())])
         });
         std::thread::sleep(std::time::Duration::from_millis(100));
-        say(&link, &[("op", Value::text("stopAll"))]);
+        say(&link, &[("op", Value::text(op)), ("id", Value::text("one"))]);
         start.join().unwrap()
     });
     assert!(error(&answer).contains("stopped"), "{}", answer.write());

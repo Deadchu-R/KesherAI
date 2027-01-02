@@ -9,8 +9,7 @@
 //! It opens no connection: web pages are read only through a [`WebPages`] the caller gives, and without one a base's
 //! pages stay as they are. It starts no thread: the caller calls [`IndexHost::tick`] every few seconds.
 //!
-//! Left to the app, as in the indexer: checkpoints (`<id>.part.json`; such a base and its files are left alone),
-//! indexes in an old format, PDF and Word files.
+//! Left to the app, as in the indexer: PDF and Word files.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -18,7 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::json::Value;
 use crate::knowledge_index::bases::{self, Input, Refused, Watcher};
-use crate::knowledge_index::{read_bases, store, Base, Embedder, Hit, Knowledge, Reindexed, Status, WebPages};
+use crate::knowledge_index::{read_bases, resume, store, Base, Embedder, Hit, Knowledge, Reindexed, Status, WebPages};
 use crate::tools_api::DocumentReader;
 
 /// Reads documents, from any thread.
@@ -79,11 +78,11 @@ impl IndexHost {
         let dir = data.join("knowledge");
         let mut state = State::default();
         for base in read_bases(&dir) {
-            // A checkpoint names a generation the app can resume: nothing of that base is removed.
-            if !dir.join(format!("{}.part.json", base.id)).exists() {
-                if let Some(m) = store::read_manifest(&dir, &base.id) {
-                    store::remove_other_generations(&dir, &base.id, m.gen);
-                }
+            // An index in an old format is moved first, so that it can be searched; one that cannot be read stays.
+            let m = store::read_manifest(&dir, &base.id).or_else(|| resume::migrate_legacy_index(&dir, &base.id).ok().flatten());
+            // The generation a checkpoint names is kept, to be resumed.
+            if let Some(m) = m {
+                store::remove_other_generations(&dir, &base.id, m.gen);
             }
             state.watcher.watch(&base);
         }

@@ -215,8 +215,10 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
   });
   app.delete<{ Params: { name: string } }>("/api/claude-plugins/marketplaces/:name", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
-    await s.claudePlugins.removeMarketplace(req.params.name);
-    return { ok: true };
+    return guarded(reply, async () => {
+      await s.claudePlugins.removeMarketplace(req.params.name);
+      return { ok: true };
+    });
   });
   app.post<{ Params: { name: string }; Body: { plugin?: string } }>("/api/claude-plugins/marketplaces/:name/install", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });

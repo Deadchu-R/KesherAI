@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { request } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createKesherServer } from "./server.js";
-import { guestFileTools } from "./guests.js";
+import { GUEST_ERROR, guestFileTools } from "./guests.js";
 
 const ECHO_PLUGIN_SOURCE = [
   "export default {",
@@ -189,5 +191,35 @@ test("guest requests: error bodies name no folders", async () => {
     }) as typeof server.services.library.getProject;
     const r = await server.app.inject({ url: `/api/join/${"a".repeat(43)}`, ...away });
     assert.ok(!r.body.includes("someone"), r.body);
+  });
+});
+
+test("a guest's reply that fails gets the guests' error text", async () => {
+  await shared(async ({ server, project, join: joinAs }) => {
+    const chat = ((await server.app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat", projectId: project } })).json() as { id: string }).id;
+    assert.equal((await server.app.inject({ method: "POST", url: `/api/conversations/${chat}/messages`, payload: { text: "hello" } })).statusCode, 200);
+    assert.equal((await server.app.inject({ method: "POST", url: `/api/conversations/${chat}/share` })).statusCode, 200);
+    assert.equal((await server.app.inject({ method: "PUT", url: `/api/conversations/${chat}/share/replies`, payload: { on: true, hours: 1 } })).statusCode, 200);
+    server.services.conversations.send = async () => { throw new Error("ENOENT: no such file or directory, open '/home/owner/private/chat.json'"); };
+    const guest = await joinAs("Dana");
+    const r = await server.app.inject({ method: "POST", url: `/api/guest/chats/${chat}/reply`, payload: { text: "hi" }, ...guest });
+    assert.equal(r.statusCode, 409);
+    assert.deepEqual(r.json(), { error: GUEST_ERROR });
+  });
+});
+
+test("the marketplace delete route checks the name", async () => {
+  await shared(async ({ server }) => {
+    // Sent over a socket, so the path arrives as written.
+    await server.app.listen({ port: 0, host: "127.0.0.1" });
+    const { port } = server.app.server.address() as AddressInfo;
+    const r = await new Promise<{ status?: number; body: string }>((resolve, reject) => {
+      request({ host: "127.0.0.1", port, method: "DELETE", path: "/api/claude-plugins/marketplaces/.." }, (res) => {
+        let body = "";
+        res.setEncoding("utf8").on("data", (d: string) => (body += d)).on("end", () => resolve({ status: res.statusCode, body }));
+      }).on("error", reject).end();
+    });
+    assert.equal(r.status, 400, r.body);
+    assert.match(r.body, /No such marketplace/);
   });
 });

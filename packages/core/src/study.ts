@@ -605,8 +605,9 @@ export class Study {
   /** Deletes a lecture's kept recording (its transcript stays). */
   async removeRecording(id: string, lectureId: string): Promise<void> {
     this.lecture(await this.get(id), lectureId);
-    await rm(join(this.recDir(id), `${lectureId.replace(/[^\w-]/g, "")}.audio`), { force: true });
+    // The course first: a save that is refused leaves the recording where it is.
     await this.change(id, (d) => void delete this.lecture(d, lectureId).recording);
+    await rm(join(this.recDir(id), `${lectureId.replace(/[^\w-]/g, "")}.audio`), { force: true });
   }
 
   /** What happens to kept recordings (Settings → Study). */
@@ -937,13 +938,14 @@ export class Study {
   /** Removes a lecture (its cards stay, without the link). */
   async removeLecture(id: string, lectureId: string): Promise<void> {
     await this.get(id);
-    await rm(join(this.recDir(id), `${lectureId.replace(/[^\w-]/g, "")}.audio`), { force: true }).catch(() => undefined);
-    await rm(this.videoPath(id, lectureId), { force: true }).catch(() => undefined);
+    // The course first: a save that is refused leaves the recording and the video where they are.
     await this.change(id, (d) => {
       d.lectures = d.lectures.filter((l) => l.id !== lectureId);
       d.removed = [...(d.removed ?? []), lectureId].slice(-5000);
       for (const c of d.cards) if (c.lectureId === lectureId) delete c.lectureId;
     });
+    await rm(join(this.recDir(id), `${lectureId.replace(/[^\w-]/g, "")}.audio`), { force: true }).catch(() => undefined);
+    await rm(this.videoPath(id, lectureId), { force: true }).catch(() => undefined);
   }
 
   private lecture(d: CourseData, lectureId: string): StudyLecture {
