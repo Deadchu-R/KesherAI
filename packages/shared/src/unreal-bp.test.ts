@@ -371,3 +371,25 @@ test("offline palette: timer clear and component location nodes round-trip; ever
   const made = new Set([...cpp.matchAll(/Type == TEXT\("(\w+)"\)/g)].map((m) => m[1]));
   for (const a of COMMON_BP_ACTIONS) assert.ok(made.has(a.type), `${a.title}: the plugin has no "${a.type}" node`);
 });
+
+test("offline palette: E4 math, string and array nodes round-trip with their pins", () => {
+  const e4 = COMMON_BP_ACTIONS.slice(COMMON_BP_ACTIONS.findIndex((a) => a.title === "Add Comment") + 1).filter((a) => a.type === "call");
+  assert.ok(e4.length >= 50, `only ${e4.length} new nodes`);
+  for (const a of e4) assert.equal(COMMON_BP_ACTIONS.filter((b) => b.function === a.function).length, 1, `function twice: ${a.function}`);
+  const ops = e4.map((a, i) => ({ op: "add", type: "call", function: a.function, ref: `$e${i}` }));
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", ops, { newId: (k) => `m_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const text = serializeBpDoc(doc);
+  const parsed = parseBpDoc(text);
+  assert.equal(serializeBpDoc(parsed), text);
+  assert.equal(diffBpGraphs(doc, parsed).same, true);
+  for (const a of e4) {
+    const node = tab(parsed).nodes.find((x) => x.title === a.title);
+    assert.ok(node, `missing after round-trip: ${a.title}`);
+    assert.deepEqual(node.pins, actionPins(a), a.title);
+    assert.equal(node.pins.some((p) => p.type === "exec"), !isPureNode(node), a.title);
+  }
+  for (const t of ["Clamp Vector Size", "Round (float)", "Starts With (string)", "Insert (array)", "Is Valid Index (array)"]) {
+    assert.ok(searchBpActions(COMMON_BP_ACTIONS, t).some((a) => a.title === t), t);
+  }
+});

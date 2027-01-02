@@ -215,6 +215,75 @@ const P = (name: string, dir: "in" | "out", type: string, label?: string, def?: 
 const EXEC_IN = P("execute", "in", "exec");
 const EXEC_OUT = P("then", "out", "exec");
 
+const RET = (type: string) => P("ReturnValue", "out", type, "Return Value");
+const REAL2 = [P("A", "in", "real", undefined, "0.0"), P("B", "in", "real", undefined, "0.0")];
+const INT2 = [P("A", "in", "int", undefined, "0"), P("B", "in", "int", undefined, "0")];
+const VEC2 = [P("A", "in", "struct:Vector"), P("B", "in", "struct:Vector")];
+const ARR = P("TargetArray", "in", "wildcard[]", "Target Array");
+const ITEM = P("NewItem", "in", "wildcard", "New Item");
+const pure = (title: string, category: string, fn: string, pins: BpPin[]) => ({ title, category, type: "call", function: fn, class: "K2Node_CallFunction", pure: true, pins });
+const impure = (title: string, category: string, fn: string, pins: BpPin[]) => ({ title, category, type: "call", function: fn, class: "K2Node_CallFunction", pins: [EXEC_IN, EXEC_OUT, ...pins] });
+
+/** E4: more math, string and array nodes (added after the first sets, so the older output stays the same). */
+const E4_NODES: Array<BpAction & { class: string; pins: BpPin[] }> = [
+  pure("Not Equal (float)", "Math|Float", "KismetMathLibrary:NotEqual_DoubleDouble", [...REAL2, RET("bool")]),
+  pure("Floor (float)", "Math|Float", "KismetMathLibrary:FFloor", [P("A", "in", "real", undefined, "0.0"), RET("int")]),
+  pure("Ceil (float)", "Math|Float", "KismetMathLibrary:FCeil", [P("A", "in", "real", undefined, "0.0"), RET("int")]),
+  pure("Round (float)", "Math|Float", "KismetMathLibrary:Round", [P("A", "in", "real", undefined, "0.0"), RET("int")]),
+  pure("Truncate (float)", "Math|Float", "KismetMathLibrary:FTrunc", [P("A", "in", "real", undefined, "0.0"), RET("int")]),
+  pure("Fraction (float)", "Math|Float", "KismetMathLibrary:Fraction", [P("A", "in", "real", undefined, "0.0"), RET("real")]),
+  pure("Sign (float)", "Math|Float", "KismetMathLibrary:SignOfFloat", [P("A", "in", "real", undefined, "0.0"), RET("real")]),
+  pure("Square (float)", "Math|Float", "KismetMathLibrary:Square", [P("A", "in", "real", undefined, "0.0"), RET("real")]),
+  pure("Is Nearly Equal (float)", "Math|Float", "KismetMathLibrary:NearlyEqual_FloatFloat", [...REAL2, P("ErrorTolerance", "in", "real", "Error Tolerance", "0.0001"), RET("bool")]),
+  pure("In Range (float)", "Math|Float", "KismetMathLibrary:InRange_FloatFloat", [P("Value", "in", "real", undefined, "0.0"), P("Min", "in", "real", undefined, "0.0"), P("Max", "in", "real", undefined, "1.0"), P("InclusiveMin", "in", "bool", "Inclusive Min", "true"), P("InclusiveMax", "in", "bool", "Inclusive Max", "true"), RET("bool")]),
+  pure("Tan (radians)", "Math|Trig", "KismetMathLibrary:Tan", [P("A", "in", "real", undefined, "0.0"), RET("real")]),
+  pure("Atan2 (radians)", "Math|Trig", "KismetMathLibrary:Atan2", [P("Y", "in", "real", undefined, "0.0"), P("X", "in", "real", undefined, "0.0"), RET("real")]),
+  pure("Degrees to Radians", "Math|Trig", "KismetMathLibrary:DegreesToRadians", [P("A", "in", "real", undefined, "0.0"), RET("real")]),
+  pure("Radians to Degrees", "Math|Trig", "KismetMathLibrary:RadiansToDegrees", [P("A", "in", "real", undefined, "0.0"), RET("real")]),
+  pure("Divide (integer)", "Math|Integer", "KismetMathLibrary:Divide_IntInt", [P("A", "in", "int", undefined, "0"), P("B", "in", "int", undefined, "1"), RET("int")]),
+  pure("Not Equal (integer)", "Math|Integer", "KismetMathLibrary:NotEqual_IntInt", [...INT2, RET("bool")]),
+  pure("Greater Equal (integer)", "Math|Integer", "KismetMathLibrary:GreaterEqual_IntInt", [...INT2, RET("bool")]),
+  pure("Less Equal (integer)", "Math|Integer", "KismetMathLibrary:LessEqual_IntInt", [...INT2, RET("bool")]),
+  pure("To Float (integer)", "Math|Conversions", "KismetMathLibrary:Conv_IntToDouble", [P("InInt", "in", "int", "In Int", "0"), RET("real")]),
+  pure("Multiply (vector)", "Math|Vector", "KismetMathLibrary:Multiply_VectorVector", [...VEC2, RET("struct:Vector")]),
+  pure("Divide (vector / float)", "Math|Vector", "KismetMathLibrary:Divide_VectorFloat", [P("A", "in", "struct:Vector"), P("B", "in", "real", undefined, "1.0"), RET("struct:Vector")]),
+  pure("Negate (vector)", "Math|Vector", "KismetMathLibrary:NegateVector", [P("A", "in", "struct:Vector"), RET("struct:Vector")]),
+  pure("Vector Length Squared", "Math|Vector", "KismetMathLibrary:VSizeSquared", [P("A", "in", "struct:Vector"), RET("real")]),
+  pure("Vector Length XY", "Math|Vector", "KismetMathLibrary:VSizeXY", [P("A", "in", "struct:Vector"), RET("real")]),
+  pure("Clamp Vector Size", "Math|Vector", "KismetMathLibrary:ClampVectorSize", [P("A", "in", "struct:Vector"), P("Min", "in", "real", undefined, "0.0"), P("Max", "in", "real", undefined, "1.0"), RET("struct:Vector")]),
+  pure("Mirror Vector by Normal", "Math|Vector", "KismetMathLibrary:MirrorVectorByNormal", [P("InVect", "in", "struct:Vector", "In Vect"), P("InNormal", "in", "struct:Vector", "In Normal"), RET("struct:Vector")]),
+  pure("Equal (vector)", "Math|Vector", "KismetMathLibrary:EqualEqual_VectorVector", [...VEC2, P("ErrorTolerance", "in", "real", "Error Tolerance", "0.0001"), RET("bool")]),
+  pure("Rotate Vector", "Math|Vector", "KismetMathLibrary:GreaterGreater_VectorRotator", [P("A", "in", "struct:Vector"), P("B", "in", "struct:Rotator"), RET("struct:Vector")]),
+  pure("Get Forward Vector (rotator)", "Math|Rotator", "KismetMathLibrary:GetForwardVector", [P("InRot", "in", "struct:Rotator", "In Rot"), RET("struct:Vector")]),
+  pure("Select Float", "Math|Float", "KismetMathLibrary:SelectFloat", [P("A", "in", "real", undefined, "0.0"), P("B", "in", "real", undefined, "0.0"), P("bPickA", "in", "bool", "Pick A", "true"), RET("real")]),
+  pure("To Lower (string)", "Utilities|String", "KismetStringLibrary:ToLower", [P("SourceString", "in", "string", "Source String"), RET("string")]),
+  pure("Not Equal (string)", "Utilities|String", "KismetStringLibrary:NotEqual_StrStr", [P("A", "in", "string"), P("B", "in", "string"), RET("bool")]),
+  pure("Starts With (string)", "Utilities|String", "KismetStringLibrary:StartsWith", [P("SourceString", "in", "string", "Source String"), P("InPrefix", "in", "string", "In Prefix"), RET("bool")]),
+  pure("Ends With (string)", "Utilities|String", "KismetStringLibrary:EndsWith", [P("SourceString", "in", "string", "Source String"), P("InSuffix", "in", "string", "In Suffix"), RET("bool")]),
+  pure("Replace (string)", "Utilities|String", "KismetStringLibrary:Replace", [P("SourceString", "in", "string", "Source String"), P("From", "in", "string"), P("To", "in", "string"), RET("string")]),
+  pure("Left (string)", "Utilities|String", "KismetStringLibrary:Left", [P("SourceString", "in", "string", "Source String"), P("Count", "in", "int", undefined, "0"), RET("string")]),
+  pure("Right (string)", "Utilities|String", "KismetStringLibrary:Right", [P("SourceString", "in", "string", "Source String"), P("Count", "in", "int", undefined, "0"), RET("string")]),
+  pure("Trim (string)", "Utilities|String", "KismetStringLibrary:Trim", [P("SourceString", "in", "string", "Source String"), RET("string")]),
+  pure("Join (string array)", "Utilities|String", "KismetStringLibrary:JoinStringArray", [P("SourceArray", "in", "string[]", "Source Array"), P("Separator", "in", "string", undefined, " "), RET("string")]),
+  pure("Parse Into Array (string)", "Utilities|String", "KismetStringLibrary:ParseIntoArray", [P("SourceString", "in", "string", "Source String"), P("Delimiter", "in", "string", undefined, " "), P("CullEmptyStrings", "in", "bool", "Cull Empty Strings", "true"), RET("string[]")]),
+  pure("To String (vector)", "Utilities|String", "KismetStringLibrary:Conv_VectorToString", [P("InVec", "in", "struct:Vector", "In Vec"), RET("string")]),
+  pure("To String (name)", "Utilities|String", "KismetStringLibrary:Conv_NameToString", [P("InName", "in", "name", "In Name"), RET("string")]),
+  pure("To String (object)", "Utilities|String", "KismetSystemLibrary:GetObjectName", [P("Object", "in", "object:Object"), RET("string")]),
+  pure("To Integer (string)", "Utilities|String", "KismetStringLibrary:Conv_StringToInt", [P("InString", "in", "string", "In String"), RET("int")]),
+  pure("To Float (string)", "Utilities|String", "KismetStringLibrary:Conv_StringToDouble", [P("InString", "in", "string", "In String"), RET("real")]),
+  pure("To Name (string)", "Utilities|String", "KismetStringLibrary:Conv_StringToName", [P("InString", "in", "string", "In String"), RET("name")]),
+  impure("Add Unique (array)", "Utilities|Array", "KismetArrayLibrary:Array_AddUnique", [ARR, ITEM, RET("int")]),
+  impure("Insert (array)", "Utilities|Array", "KismetArrayLibrary:Array_Insert", [ARR, ITEM, P("Index", "in", "int", undefined, "0")]),
+  impure("Remove Item (array)", "Utilities|Array", "KismetArrayLibrary:Array_RemoveItem", [ARR, P("Item", "in", "wildcard"), RET("bool")]),
+  impure("Set Array Elem", "Utilities|Array", "KismetArrayLibrary:Array_Set", [ARR, P("Index", "in", "int", undefined, "0"), P("Item", "in", "wildcard"), P("bSizeToFit", "in", "bool", "Size to Fit", "false")]),
+  impure("Append Array", "Utilities|Array", "KismetArrayLibrary:Array_Append", [ARR, P("SourceArray", "in", "wildcard[]", "Source Array")]),
+  impure("Reverse (array)", "Utilities|Array", "KismetArrayLibrary:Array_Reverse", [ARR]),
+  impure("Resize (array)", "Utilities|Array", "KismetArrayLibrary:Array_Resize", [ARR, P("Size", "in", "int", undefined, "0")]),
+  pure("Last Index (array)", "Utilities|Array", "KismetArrayLibrary:Array_LastIndex", [ARR, RET("int")]),
+  pure("Is Valid Index (array)", "Utilities|Array", "KismetArrayLibrary:Array_IsValidIndex", [ARR, P("IndexToTest", "in", "int", "Index to Test", "0"), RET("bool")]),
+  pure("Random Item (array)", "Utilities|Array", "KismetArrayLibrary:Array_Random", [ARR, P("OutItem", "out", "wildcard", "Out Item"), P("OutIndex", "out", "int", "Out Index")]),
+];
+
 /** Common nodes with their pins as the plugin names them (pin names Unreal's FindPin also accepts). */
 const COMMON: Array<BpAction & { class: string; pins: BpPin[] }> = [
   { title: "Branch", category: "Flow Control", type: "branch", class: "K2Node_IfThenElse", pins: [EXEC_IN, P("Condition", "in", "bool", undefined, "false"), P("then", "out", "exec", "True"), P("else", "out", "exec", "False")] },
@@ -359,6 +428,7 @@ const COMMON: Array<BpAction & { class: string; pins: BpPin[] }> = [
   { title: "Set World Location (component)", category: "Transformation", type: "call", function: "SceneComponent:K2_SetWorldLocation", class: "K2Node_CallFunction", pins: [EXEC_IN, EXEC_OUT, P("self", "in", "object:SceneComponent", "Target"), P("NewLocation", "in", "struct:Vector", "New Location"), P("bSweep", "in", "bool", "Sweep", "false"), P("SweepHitResult", "out", "struct:HitResult", "Sweep Hit Result"), P("bTeleport", "in", "bool", "Teleport", "false")] },
   { title: "Set Relative Location (component)", category: "Transformation", type: "call", function: "SceneComponent:K2_SetRelativeLocation", class: "K2Node_CallFunction", pins: [EXEC_IN, EXEC_OUT, P("self", "in", "object:SceneComponent", "Target"), P("NewLocation", "in", "struct:Vector", "New Location"), P("bSweep", "in", "bool", "Sweep", "false"), P("SweepHitResult", "out", "struct:HitResult", "Sweep Hit Result"), P("bTeleport", "in", "bool", "Teleport", "false")] },
   { title: "Add Comment", category: "Utilities", type: "comment_box", class: "EdGraphNode_Comment", pins: [] },
+  ...E4_NODES,
 ];
 
 /** Classes offered as "Cast To …" with Unreal never read (the project's Blueprints are added by the page). */
