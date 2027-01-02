@@ -296,6 +296,11 @@ export function runShell(command: string, cwd: string, timeoutMs: number, signal
 }
 
 
+/** A folder of the system's own, for commands that belong to no project. */
+export function systemFolder(): string {
+  return process.platform === "win32" ? `${process.env.SystemRoot ?? "C:\\Windows"}\\System32` : "/";
+}
+
 /**
  * Reloads PATH from the system after something was installed, so new
  * programs (Python, Java, …) are found without restarting KesherAI. On
@@ -308,7 +313,7 @@ export async function refreshPath(): Promise<void> {
   if (process.platform === "win32") {
     const r = await runShell(
       `powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')"`,
-      process.cwd(),
+      systemFolder(),
       15_000,
       new AbortController().signal,
     );

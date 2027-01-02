@@ -1,11 +1,11 @@
-import { createWriteStream } from "node:fs";
+import { createWriteStream, realpathSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { delimiter, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { AgentTool, ToolContext } from "./tools.js";
 import { fetchPublic, privateHostName } from "./public-url.js";
-import { MAX_OUTPUT, refreshPath, runShell } from "./shell.js";
+import { MAX_OUTPUT, refreshPath, runShell, sshTarget, systemFolder, wslTarget, type ShellResult } from "./shell.js";
 import { resolveForTool } from "./workspace.js";
 import { openInChatTool, sendFileTool } from "./send-file.js";
 import { safeValue, searchBackends } from "./web-search.js";
@@ -48,6 +48,51 @@ export function installCommand(name: string, platform = process.platform): strin
 
 const firstLine = (s: string) => s.trim().split(/\r?\n/)[0] ?? "";
 
+const realPath = (path: string): string => {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+};
+
+const within = (root: string, path: string): boolean => {
+  const rest = relative(root, path);
+  return rest !== ".." && !rest.startsWith(`..${sep}`) && !isAbsolute(rest);
+};
+
+/** The PATH entries that are full paths and lie outside the project's folders. */
+function outsidePath(roots: string[]): string {
+  const real = roots.map(realPath);
+  return (process.env.PATH ?? "")
+    .split(delimiter)
+    .filter((entry) => {
+      const dir = process.platform === "win32" ? entry.replace(/"/g, "") : entry;
+      // On Windows "\tools" has no drive, so it depends on the working folder like any relative entry.
+      if (process.platform === "win32" ? !/^([a-z]:[\\/]|[\\/]{2})/i.test(dir) : !isAbsolute(dir)) return false;
+      return !roots.some((root, i) => within(resolve(root), resolve(dir)) || within(real[i]!, realPath(dir)));
+    })
+    .join(delimiter);
+}
+
+/** The folder this computer's tools are checked and installed from: never the project's (a WSL or ssh project keeps its machine). */
+function toolsFolder(workspace: string | undefined): string {
+  const wsl = process.platform === "win32" && workspace ? wslTarget(workspace) : undefined;
+  if (wsl) return `\\\\wsl.localhost\\${wsl.distro}`;
+  const ssh = workspace ? sshTarget(workspace) : undefined;
+  if (ssh) return `\\\\sshfs.r\\${ssh.user}@${ssh.host}!${ssh.port}`;
+  return systemFolder();
+}
+
+/** Runs one of this file's own commands (a version check or an install) with programs from outside the project only. */
+function runForComputer(command: string, ctx: ToolContext, timeoutMs: number): Promise<ShellResult> {
+  const path = outsidePath([ctx.workspace, ...(ctx.extraRoots ?? [])].filter((r): r is string => Boolean(r)));
+  // Windows keeps the name as "Path": every spelling is replaced.
+  const names = ["PATH", ...Object.keys(process.env).filter((k) => k.toUpperCase() === "PATH")];
+  const env = { ...Object.fromEntries(names.map((k) => [k, path])), NoDefaultCurrentDirectoryInExePath: "1" };
+  return runShell(command, toolsFolder(ctx.workspace), timeoutMs, ctx.signal, undefined, env);
+}
+
 export const checkToolsTool: AgentTool = {
   risk: "read",
   spec: {
@@ -58,12 +103,11 @@ export const checkToolsTool: AgentTool = {
   },
   async run(input, ctx) {
     const names = Array.isArray(input.names) && input.names.length ? input.names.map(String) : Object.keys(INSTALLABLE);
-    const cwd = ctx.workspace ?? process.cwd();
     const lines = await Promise.all(
       names.map(async (n) => {
         const t = INSTALLABLE[n];
         if (!t) return `${n}: unknown (known: ${Object.keys(INSTALLABLE).join(", ")})`;
-        const r = await runShell(t.check, cwd, 15_000, ctx.signal);
+        const r = await runForComputer(t.check, ctx, 15_000);
         return r.code === 0 && !/is not recognized|not found|Microsoft Store/i.test(r.output) ? `${n}: ${firstLine(r.output)}` : `${n}: not installed`;
       }),
     );
@@ -94,13 +138,13 @@ export const installToolTool: AgentTool = {
     const name = String(input.name ?? "");
     const cmd = installCommand(name);
     if (!cmd) throw new Error(`There is no ${name} package for this system.`);
-    const r = await runShell(cmd, ctx.workspace ?? process.cwd(), 1_200_000, ctx.signal);
+    const r = await runForComputer(cmd, ctx, 1_200_000);
     const tail = r.output.trim().split(/\r?\n/).slice(-15).join("\n");
     // winget answers "already installed" with a non-zero code.
     if (r.code !== 0 && !/already installed|No newer package/i.test(r.output)) throw new Error(`Installing ${name} failed:\n${tail}\n${r.status}`);
     // New programs are found right away, without restarting KesherAI.
     await refreshPath();
-    const check = await runShell(INSTALLABLE[name]!.check, ctx.workspace ?? process.cwd(), 15_000, ctx.signal);
+    const check = await runForComputer(INSTALLABLE[name]!.check, ctx, 15_000);
     return {
       output: `${tail}\n\n${check.code === 0 ? `Installed: ${firstLine(check.output)}` : "Installed, but this session cannot find it yet. Tell the user to restart KesherAI so the new PATH applies, or use the tool's full path."}`,
     };

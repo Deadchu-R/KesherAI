@@ -10,12 +10,13 @@
 use std::fs;
 use std::io::{Read, Write};
 use std::net::IpAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use kesher_core::agent::api::{ToolCall, ToolOutput, ToolRunner, ToolSpec};
 use kesher_core::agent::command_api::{CommandHost, CommandSpec};
 use kesher_core::agent::execute::CallInfo;
+use kesher_core::agent::shell_host::handles;
 use kesher_base::js::{tail, trim};
 use kesher_core::agent::safety::{assert_public_url, install_command, private_address, private_host_name};
 use crate::web_parse::{html_to_text, page_text, PAGE_CHARS};
@@ -162,6 +163,24 @@ fn first_line(s: &str) -> &str {
     trim(s).split('\n').next().unwrap_or_default().trim_end_matches('\r')
 }
 
+/// The PATH entries that are full paths and lie outside the project's folders.
+fn outside_path(path: &std::ffi::OsStr, roots: &[&PathBuf]) -> String {
+    let real = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let kept = std::env::split_paths(path).filter(|dir| {
+        dir.is_absolute() && !roots.iter().any(|root| dir.starts_with(root) || real(dir).starts_with(real(root)))
+    });
+    std::env::join_paths(kept).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// A folder of the system's own, for commands that belong to no project.
+fn system_folder() -> String {
+    if cfg!(windows) {
+        format!("{}\\System32", std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string()))
+    } else {
+        "/".to_string()
+    }
+}
+
 /// The system tools of one chat.
 pub struct SystemTools<'a> {
     /// The project and the folders the user gave.
@@ -182,8 +201,13 @@ pub struct SystemTools<'a> {
 
 impl SystemTools<'_> {
     fn shell(&mut self, command: &str, timeout_ms: u64, stop: &AtomicBool) -> kesher_core::agent::command_api::ShellResult {
-        let cwd = self.roots.workspace.as_ref().map_or_else(|| self.cwd.clone(), |w| w.display().to_string());
-        self.commands.run(&CommandSpec { command: command.to_string(), cwd, timeout_ms, env: vec![] }, stop, &mut |_| {})
+        // Programs come from outside the project only. A WSL or SSHFS folder stays as it is: the host says it runs none.
+        let project = self.roots.workspace.as_ref().map(|w| w.display().to_string());
+        let cwd = project.filter(|p| !handles(p)).unwrap_or_else(system_folder);
+        let roots: Vec<&PathBuf> = self.roots.workspace.iter().chain(&self.roots.extra).collect();
+        let path = outside_path(&std::env::var_os("PATH").unwrap_or_default(), &roots);
+        let env = vec![("PATH".to_string(), path), ("NoDefaultCurrentDirectoryInExePath".to_string(), "1".to_string())];
+        self.commands.run(&CommandSpec { command: command.to_string(), cwd, timeout_ms, env }, stop, &mut |_| {})
     }
 
     fn check_command(&self, row: &[&str; 3]) -> String {
@@ -401,5 +425,18 @@ impl ToolRunner for SystemTools<'_> {
     }
     fn run(&mut self, call: &ToolCall, stop: &AtomicBool) -> Result<ToolOutput, String> {
         self.call(call, stop)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn path_entries_of_the_project_are_left_out() {
+        let project = std::env::temp_dir().join("kesher-path-project");
+        let outside = std::env::temp_dir().join("kesher-path-outside");
+        let path = std::env::join_paths([Path::new("."), Path::new("bin"), Path::new(""), &project, &project.join("bin"), &outside]).unwrap();
+        assert_eq!(outside_path(&path, &[&project]), outside.display().to_string());
     }
 }
