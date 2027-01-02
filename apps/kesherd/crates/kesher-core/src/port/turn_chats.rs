@@ -4,7 +4,9 @@
 //!
 //! A message runs only with `x-kesher-clear`: the caller states that no plugin hook, task write guard or call gate
 //! applies to this run. kesherd runs none of them. A chat with a folder runs only with that folder in
-//! `x-kesher-folder`, which the access rules have checked against the app's allowed folders.
+//! `x-kesher-folder`, which the access rules have checked against the app's allowed folders. A chat with a task run's
+//! mark or a goal is declined whatever the caller states, and a message is taken only while the chat rests: nothing
+//! waits in a queue to run later without being checked.
 //!
 //! Not here: approvals and questions (no tool that asks is seated), the queue's buttons, goal, resume, retry.
 
@@ -99,11 +101,29 @@ fn message(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
         return Some(Response::error(400, "Empty message"));
     }
     let record = FileChatStore::new(&data.join("library")).get(chat).ok().flatten()?;
+    // A task's run has limits, and a goal sends messages of its own: neither is run here.
+    if ["run", "goal"].iter().any(|key| record.0.get(key).is_some_and(|v| *v != Value::Null)) {
+        return None;
+    }
     let folder = record.0.get("workspace").and_then(Value::as_str).map(PathBuf::from);
     if folder.is_some() && folder != header_path(req.head, "x-kesher-folder") {
         return None;
     }
-    asks(data, |chats| chats.message(chat, &body))
+    // One at a time: two messages must not both find the chat resting.
+    static SENDING: Mutex<()> = Mutex::new(());
+    let _one = SENDING.lock().unwrap_or_else(PoisonError::into_inner);
+    asks(data, |chats| {
+        let (status, view) = chats.view(chat);
+        if status != 200 {
+            return (status, view);
+        }
+        let resting = view.get("status").and_then(Value::as_str) == Some("idle") && matches!(view.get("queued"), Some(Value::Arr(queued)) if queued.is_empty());
+        if !resting {
+            let why = "The chat is still answering. Send again when it is done.";
+            return (409, Value::Obj(vec![("error".into(), Value::Str(why.into()))]));
+        }
+        chats.message(chat, &body)
+    })
 }
 
 fn stop(req: &Request<'_>, host: &dyn Host) -> Option<Response> {

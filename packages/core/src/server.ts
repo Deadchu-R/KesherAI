@@ -42,6 +42,7 @@ import { startKesherdStores } from "./kesherd-stores.js";
 import { machineHandedOver, startKesherdComputer } from "./kesherd-computer.js";
 import { installRustForward } from "./rust-forward.js";
 import { HostedTurns } from "./hosted-turns.js";
+import { takeGameShot } from "./routes/game.js";
 import { turns } from "./rust-groups/turns.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
 import Fastify from "fastify";
@@ -884,6 +885,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     hookCount: () => claudePlugins.hookCommands().length,
     chat: (id) => library.getConversation(id),
     leave: (id) => services.conversations.leaveForEngine(id),
+    gateOn: (chatGate) => !!services.conversations.gate?.on(chatGate),
+    spoke: (id) => {
+      services.conversations.touch(id);
+      services.computer.userSpoke(id);
+    },
+    gameShot: takeGameShot,
   });
   const services: KesherServices = {
     cpuTemp,

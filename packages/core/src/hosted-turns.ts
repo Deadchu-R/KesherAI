@@ -4,7 +4,9 @@
  * of a chat is refused then, as the app must not make it in kesherd's place. The app takes the turns only when the
  * group is ready (rust-groups/turns.ts), which it is not, and gives them back as soon as the settings say so.
  *
- * kesherd runs no plugin hook, task write guard or call gate: a chat any of them applies to is not sent there.
+ * kesherd runs no plugin hook, task write guard or call gate: a chat any of them applies to is not sent there, a run is
+ * stopped when a hook is switched on while it goes, and no message waits in a queue there (it would not be checked again).
+ * Stop is always passed on, whatever the chat became since its message.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +31,12 @@ export interface HostedTurnsDeps {
   chat: (id: string) => Promise<Conversation | undefined>;
   /** Drops the app's own copy of the chat, so that kesherd is its only writer; else why it must stay. */
   leave: (id: string) => string | undefined;
+  /** Whether the chat gate runs for a chat with this setting. */
+  gateOn?: (chatGate: boolean) => boolean;
+  /** What the app's message route does for a message of the person (the counts it starts again). */
+  spoke?: (id: string) => void;
+  /** Takes the picture a Game Helper key left for the chat's next message; empty when there is none. */
+  gameShot?: (id: string) => string;
   /** fetch (tests). */
   fetch?: typeof fetch;
   /** The wait between two looks at a running and at a resting chat (tests). */
@@ -51,6 +59,9 @@ type Answer = { status: number; value: unknown };
 export class HostedTurns {
   private held = false;
   private started: Promise<void> = Promise.resolve();
+  /** The chats given a message since the turns were taken: their events are kesherd's. */
+  private readonly sent = new Set<string>();
+  private readonly watching = new Map<string, symbol>();
 
   /** @param o - What the switch needs of the app. */
   constructor(private readonly o: HostedTurnsDeps) {}
@@ -105,6 +116,8 @@ export class HostedTurns {
   start(): Promise<void> {
     this.started = (async () => {
       if (this.chosen() && this.o.ready) {
+        // A lock left by an app that ended without giving it back: what still runs was checked by that app, so it stops.
+        if ((await this.owner()) === "kesherd") await this.owner("app");
         this.held = (await this.owner("kesherd")) === "kesherd";
         if (!this.held) console.warn("[hosted-turns] the new engine did not take the chat turns: the app keeps them.");
         return;
@@ -136,6 +149,10 @@ export class HostedTurns {
     if (!chat) return { why: "Conversation not found" };
     if (!chat.modelId || chat.modelId.startsWith("agent/")) return { why: "The new engine runs only a model chosen in the chat." };
     if (chat.team?.length || chat.group?.length || chat.personaId || chat.toolsOff?.length) return { why: "This chat uses a team, a persona or tool switches." };
+    // The mark of a task's run: its limits live in the app's memory, and a restart does not leave them to be seen.
+    if (chat.run) return { why: "This chat has a task's limits." };
+    if (chat.goal) return { why: "This chat has a goal, which the new engine would go on with unchecked." };
+    if (chat.auto || this.o.gateOn?.(!!chat.gate)) return { why: "This chat uses Auto or the gate." };
     return { chat };
   }
 
@@ -151,19 +168,31 @@ export class HostedTurns {
     if (request.method === "GET" || request.method === "HEAD") {
       // A read is the app's, from the file: its own copy of the chat is dropped first.
       if (route !== `${CHAT}/events`) return void (plain && this.o.leave(id));
-      const taken = plain ? await this.takes(id) : undefined;
-      return taken && "chat" in taken ? this.events(request, reply, taken.chat) : undefined;
+      if (!plain) return;
+      // A chat that was sent stays kesherd's to tell of, also when it would not be sent again.
+      const known = this.sent.has(id) ? await this.o.chat(id) : undefined;
+      if (known) return this.events(request, reply, known);
+      const taken = await this.takes(id);
+      return "chat" in taken ? this.events(request, reply, taken.chat) : undefined;
     }
     const act = route === `${CHAT}/messages` ? "messages" : route === `${CHAT}/stop` ? "stop" : undefined;
     if (!act || request.method !== "POST" || !plain) return refuse(TURNS_AWAY);
-    const taken = await this.takes(id);
-    if ("why" in taken) return refuse(`${taken.why} ${TURNS_AWAY}`);
+    // Stop asks nothing of the chat: a run must stay stoppable whatever became of it since its message.
+    const taken = act === "messages" ? await this.takes(id) : undefined;
+    if (taken && "why" in taken) return refuse(`${taken.why} ${TURNS_AWAY}`);
     const body = (request.body ?? {}) as { text?: unknown; web?: unknown; steer?: unknown; voice?: unknown; after?: unknown };
     if (act === "messages" && (typeof body.text !== "string" || !body.text.trim())) return reply.code(400).send({ error: "Empty message" });
     if (act === "messages" && body.voice) return refuse(TURNS_AWAY);
-    const sent = act === "messages" ? { text: (body.text as string).trim(), ...(body.web === true ? { web: true } : {}), ...(body.steer === true ? { steer: true } : {}) } : body.after === "next" || body.after === "clear" ? { after: body.after } : {};
-    const headers: Record<string, string> = act === "messages" ? { "x-kesher-clear": CLEAR, ...(taken.chat.workspace ? { "x-kesher-folder": taken.chat.workspace } : {}) } : {};
+    if (taken && this.o.gameShot?.(id)) return refuse(`The new engine does not take the picture of the game: send again to ask without it. ${TURNS_AWAY}`);
+    const sent = act === "messages" ? { text: (body.text as string).trim(), ...(body.web === true ? { web: true } : {}) } : body.after === "next" || body.after === "clear" ? { after: body.after } : {};
+    const workspace = taken?.chat.workspace;
+    const headers: Record<string, string> = taken ? { "x-kesher-clear": CLEAR, ...(workspace ? { "x-kesher-folder": workspace } : {}) } : {};
+    if (taken) this.o.spoke?.(id);
     const r = await this.ask("POST", `/api/turns/chats/${id}/${act}`, sent, headers);
+    if (taken && (!r || r.status === 200)) {
+      this.sent.add(id);
+      this.watch(id);
+    }
     // No answer: it may have been taken, and the app must not run it too.
     if (!r) return reply.code(502).send({ error: "The new engine did not answer, so it is not known whether the message was taken. Check and try again." });
     if (r.status === 503) {
@@ -173,6 +202,27 @@ export class HostedTurns {
       return;
     }
     return reply.code(r.status).send(r.status === 200 ? { ...(r.value as object), ok: true } : r.value);
+  }
+
+  /** While the run of a sent message goes: stops it when a plugin's hooks are switched on, as kesherd runs none. */
+  private watch(id: string): void {
+    const mine = Symbol(id);
+    this.watching.set(id, mine);
+    const [busy] = this.o.pollMs ?? [300];
+    void (async () => {
+      while (this.held && this.watching.get(id) === mine) {
+        await new Promise((done) => setTimeout(done, busy));
+        if (this.o.hookCount()) {
+          const stopped = await this.ask("POST", `/api/turns/chats/${id}/stop`, { after: "clear" });
+          if (stopped) return;
+          continue;
+        }
+        // Only the state is wanted: no event is after this one.
+        const r = await this.ask("GET", `/api/turns/chats/${id}?after=${Number.MAX_SAFE_INTEGER}`);
+        const status = (r?.value as { status?: string } | undefined)?.status;
+        if (r && (r.status !== 200 || (status !== "running" && status !== "waiting"))) return;
+      }
+    })();
   }
 
   /** The chat's events as the app streams them, read from kesherd by looking again and again. No text deltas. */

@@ -26,12 +26,15 @@ const TOKEN: &str = "test-token-0123456789";
 struct Net {
     sent: Arc<Mutex<Vec<String>>>,
     answers: Arc<Mutex<VecDeque<String>>>,
+    /// Held by the test to keep a run going.
+    hold: Arc<Mutex<()>>,
 }
 
 impl Transport for Net {
     fn send(&mut self, request: &HttpRequest, _: &AtomicBool, on_bytes: &mut dyn FnMut(&[u8])) -> Result<u16, String> {
         self.sent.lock().unwrap().push(String::from_utf8_lossy(&request.body).into_owned());
         let body = self.answers.lock().unwrap().pop_front().ok_or("no answer was scripted")?;
+        drop(self.hold.lock().unwrap());
         on_bytes(body.as_bytes());
         Ok(200)
     }
@@ -109,11 +112,21 @@ fn a_message_runs_through_the_routes_only_under_the_lock() {
     assert_eq!(ask("POST", send, clear, said).0, 503, "the chat's folder was not checked");
     assert_eq!(ask("POST", send, &all, r#"{"text":" "}"#).0, 400);
     assert_eq!(fs::read_to_string(&file).unwrap(), chat, "nothing was taken");
+    // A task's run and a chat with a goal are declined whatever the caller states.
+    for (id, member) in [("c2", r#""run":{"status":"working"}"#), ("c3", r#""goal":{"text":"made-up goal"}"#)] {
+        let marked = chat.replace(r#""id":"c1""#, &format!(r#""id":"{id}",{member}"#));
+        fs::write(data.join(format!("library/conversations/{id}.json")), marked).unwrap();
+        assert_eq!(ask("POST", &format!("/api/turns/chats/{id}/messages"), &all, said).0, 503, "{id}");
+    }
 
     let read = r#"{"tool_calls":[{"index":0,"id":"call1","type":"function","function":{"name":"read_file","arguments":"{\"path\":\"main.py\"}"}}]}"#;
     net.answers.lock().unwrap().extend([stream(read, "tool_calls"), stream(r#"{"content":"it prints"}"#, "stop")]);
+    let held = net.hold.lock().unwrap();
     let (status, body) = ask("POST", send, &all, said);
     assert_eq!(status, 200, "{body:?}");
+    let (status, body) = ask("POST", send, &all, said);
+    assert_eq!(status, 409, "nothing waits in a queue: {body:?}");
+    drop(held);
     let end = Instant::now() + Duration::from_secs(20);
     let view = loop {
         let (status, view) = ask("GET", "/api/turns/chats/c1", "", "");

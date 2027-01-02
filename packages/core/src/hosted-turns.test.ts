@@ -7,9 +7,9 @@ import { HostedTurns } from "./hosted-turns.js";
 const TOKEN = "test-token-0123456789";
 
 /** The app's chat routes with the switch in front, and a kesherd that answers as told. */
-async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number } = {}) {
+async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean } = {}) {
   const calls: Array<{ call: string; headers: Record<string, string> }> = [];
-  let owner = "app";
+  let owner = o.left ? "kesherd" : "app";
   const config = { kesherd: { enabled: true, owners: { turns: o.owner ?? "kesherd" } as Record<string, string>, url: "http://127.0.0.1:9", sessions: o.sessions ?? false } };
   const chat = { id: "c1", modelId: "cloud/m", mode: "ask", kind: "chat", workspace: "/made up", ...o.chat } as Conversation;
   const switched = new HostedTurns({
@@ -28,7 +28,7 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
         if (init?.body) owner = (JSON.parse(String(init.body)) as { owner: string }).owner;
         return new Response(JSON.stringify({ owner, closed: [] }));
       }
-      return new Response(JSON.stringify({ ok: true }), { status: o.message ?? 200 });
+      return new Response(JSON.stringify(o.running ? { ok: true, status: "running" } : { ok: true }), { status: o.message ?? 200 });
     },
   });
   const app = Fastify();
@@ -64,9 +64,10 @@ test("hosted turns: a message and Stop are kesherd's, and the app runs nothing o
   assert.equal(s.switched.holds, true);
   assert.deepEqual((await s.send("/api/conversations/c1/messages")).json(), { ok: true });
   assert.deepEqual((await s.send("/api/conversations/c1/stop", { after: "clear", more: 1 })).json(), { ok: true });
-  assert.deepEqual(asked(s.calls).slice(1), ['POST /api/turns/chats/c1/messages {"text":"hi"}', 'POST /api/turns/chats/c1/stop {"after":"clear"}']);
-  assert.equal(s.calls[1]!.headers["x-kesher-clear"], encodeURIComponent("hooks,guard,gate"));
-  assert.equal(s.calls[1]!.headers["x-kesher-folder"], encodeURIComponent("/made up"));
+  const posts = s.calls.filter((c) => c.call.startsWith("POST /api/turns/chats/"));
+  assert.deepEqual(asked(posts), ['POST /api/turns/chats/c1/messages {"text":"hi"}', 'POST /api/turns/chats/c1/stop {"after":"clear"}']);
+  assert.equal(posts[0]!.headers["x-kesher-clear"], encodeURIComponent("hooks,guard,gate"));
+  assert.equal(posts[0]!.headers["x-kesher-folder"], encodeURIComponent("/made up"));
   for (const [url, method] of [["/api/conversations/c1/approvals/a1", "POST"], ["/api/conversations/c1", "PATCH"]] as const) {
     assert.equal((await s.send(url, { decision: "always" }, method)).statusCode, 409);
   }
@@ -75,11 +76,30 @@ test("hosted turns: a message and Stop are kesherd's, and the app runs nothing o
 });
 
 test("hosted turns: a chat with hooks, limits or what kesherd lacks is not sent", async () => {
-  for (const o of [{ hooks: 1 }, { kept: "This chat has a task's limits." }, { sessions: true }, { chat: { personaId: "p" } }, { chat: { toolsOff: ["files"] } }, { chat: { modelId: "agent/claude" } }]) {
+  for (const o of [{ hooks: 1 }, { kept: "This chat has a task's limits." }, { sessions: true }, { chat: { personaId: "p" } }, { chat: { toolsOff: ["files"] } }, { chat: { modelId: "agent/claude" } }, { chat: { run: { status: "working" } as Conversation["run"] } }, { chat: { goal: { text: "g" } as Conversation["goal"] } }, { chat: { auto: true } }]) {
     const s = await setup(o);
     assert.equal((await s.send("/api/conversations/c1/messages")).statusCode, 409, JSON.stringify(o));
     assert.deepEqual([s.ran, asked(s.calls).filter((c) => c.includes("/chats/"))], [[], []], JSON.stringify(o));
   }
+});
+
+test("hosted turns: Stop passes whatever became of the chat, and a hook switched on mid-run stops the run", async () => {
+  const o = { hooks: 0, running: true };
+  const s = await setup(o);
+  await s.send("/api/conversations/c1/messages", { text: "hi", steer: true });
+  assert.ok(asked(s.calls).includes('POST /api/turns/chats/c1/messages {"text":"hi"}'), "nothing joins a running turn");
+  o.hooks = 1;
+  const stop = 'POST /api/turns/chats/c1/stop {"after":"clear"}';
+  for (let i = 0; i < 200 && !asked(s.calls).includes(stop); i++) await new Promise((done) => setTimeout(done, 5));
+  assert.ok(asked(s.calls).includes(stop), asked(s.calls).join());
+  assert.equal((await s.send("/api/conversations/c1/stop", {})).statusCode, 200);
+  assert.deepEqual(s.ran, []);
+  await s.switched.giveBack();
+});
+
+test("hosted turns: a lock left by an earlier app is given back before it is taken", async () => {
+  const s = await setup({ left: true });
+  assert.deepEqual(asked(s.calls), ["GET /api/turns/owner", 'POST /api/turns/owner {"owner":"app"}', 'POST /api/turns/owner {"owner":"kesherd"}']);
 });
 
 test("hosted turns: the turns go back to the app when the settings say so, or kesherd no longer has them", async () => {
