@@ -7,7 +7,9 @@
 // face seen from outside is never mirrored: its u grows to the viewer's right and its v down. Three kinds:
 //   box         each triangle goes to the side of the box it faces most (six sides, each upright seen from outside);
 //   planar      one flat projection along an axis (a front, side or top "photo" of the part);
-//   cylindrical around an axis (u runs once round, v along the axis).
+//   cylindrical around an axis (u runs once round, v along the axis);
+//   view        a flat projection along any view direction (`dir` + `up`, or a 4x4 view `matrix`), like Blender's
+//               "Project From View": faces that look away get uv (0,0), or are projected too with `back: "keep"`.
 // Sizing: by default each projection is fitted into the 0-1 square (box: six cells of a 3 x 2 sheet, one scale for all
 // sides so the texture is equally sharp everywhere); with `tile` (a world size, e.g. 0.5 for a texture that repeats every
 // half unit) it is not fitted: the picture repeats every `tile` units of the part, which is what a floor or a wall wants.
@@ -16,7 +18,7 @@
 // normals, colours or anything else per corner can be copied along).
 
 /** The projections. */
-export const MODES = ["box", "planar", "cylindrical"];
+export const MODES = ["box", "planar", "cylindrical", "view"];
 
 /** The axes a projection can use; "auto" picks the part's thinnest direction for planar and y (up) for cylindrical. */
 export const AXES = ["auto", "x", "y", "z"];
@@ -62,15 +64,40 @@ function axisOf(axis, b, fallback) {
   return ext.indexOf(Math.min(...ext));
 }
 
+/** Unit right, up and forward vectors of a view: from a column-major 4x4 view matrix, or from `dir` and `up`. */
+function viewBasis(o) {
+  const unit = (v, what) => {
+    if ((!Array.isArray(v) && !ArrayBuffer.isView(v)) || v.length < 3 || ![0, 1, 2].every((a) => Number.isFinite(v[a]))) throw new UvError("input", `${what} must be three numbers`);
+    const l = Math.hypot(v[0], v[1], v[2]);
+    if (l < 1e-9) throw new UvError("input", `${what} is zero`);
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
+  const cross = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
+  if (o.matrix !== undefined) {
+    const m = o.matrix;
+    if (!m || m.length < 16 || !Array.from(m).slice(0, 16).every(Number.isFinite)) throw new UvError("input", "matrix must be 16 numbers");
+    return { right: unit([m[0], m[4], m[8]], "matrix right"), up: unit([m[1], m[5], m[9]], "matrix up"), fwd: unit([-m[2], -m[6], -m[10]], "matrix forward") };
+  }
+  if (o.dir === undefined) throw new UvError("input", "View mode needs dir (or matrix)");
+  const fwd = unit(o.dir, "dir");
+  let right = cross(fwd, unit(o.up ?? [0, 1, 0], "up"));
+  // up along the view: pick another one
+  if (Math.hypot(...right) < 1e-6) right = cross(fwd, Math.abs(fwd[1]) < 0.9 ? [0, 1, 0] : [0, 0, -1]);
+  right = unit(right, "right");
+  return { right, up: cross(right, fwd), fwd };
+}
+
 /**
  * Projects the picture coordinates of a mesh.
  *
  * @param {{positions: ArrayLike<number>, index?: ArrayLike<number> | null}} mesh  Corners (x,y,z each) and the triangles
  *   (three corners each; without `index` every three corners are a triangle).
  * @param {string} mode  One of MODES.
- * @param {{axis?: string, tile?: number}} [o]  `axis` x, y, z or auto (planar: the direction the picture is taken along;
+ * @param {{axis?: string, tile?: number, dir?: number[], up?: number[], matrix?: ArrayLike<number>, back?: string}} [o]  `axis` x, y, z or auto (planar: the direction the picture is taken along;
  *   cylindrical: the cylinder's axis; ignored by box); `tile` a world size one picture covers (not fitted when above 0).
- * @returns {{positions: Float32Array, index: Uint32Array, uv: Float32Array, remap: Uint32Array}} a new mesh: `remap[i]` is
+ *   View mode: `dir` is the way the camera looks, `up` its up vector (default y); or `matrix`, a column-major 4x4 view
+ *   matrix (world to camera). `back` is "skip" (default: faces looking away get uv 0,0 and are counted in `skipped`) or "keep".
+ * @returns {{positions: Float32Array, index: Uint32Array, uv: Float32Array, remap: Uint32Array, skipped?: number}} a new mesh: `remap[i]` is
  *   the original corner of new corner `i`; the input is not changed.
  * @throws {UvError} for a damaged mesh, an unknown mode or axis, or more than LIMITS.tris triangles.
  */
@@ -84,6 +111,7 @@ export function projectUV(mesh, mode, o = {}) {
   if (triCorners / 3 > LIMITS.tris) throw new UvError("big", `More than ${LIMITS.tris} triangles`);
   const b = boundsOf(pos);
   if (!b) throw new UvError("input", "The mesh has a damaged corner");
+  if (mode === "view" && o.back !== undefined && o.back !== "skip" && o.back !== "keep") throw new UvError("input", `Unknown back option "${o.back}"`);
   if (src) for (let i = 0; i < src.length; i++) if (!(src[i] >= 0 && src[i] < n)) throw new UvError("input", "A triangle points at a corner that is not there");
   const tile = Number.isFinite(o.tile) && o.tile > 0 ? o.tile : 0;
   const ext = [0, 1, 2].map((a) => b.max[a] - b.min[a]), span = Math.max(ext[0], ext[1], ext[2]) || 1;
@@ -102,7 +130,34 @@ export function projectUV(mesh, mode, o = {}) {
   };
   const corner = (t, k) => (src ? src[t * 3 + k] : t * 3 + k);
 
-  if (mode === "planar") {
+  let skipped;
+  if (mode === "view") {
+    const { right, up, fwd } = viewBasis(o);
+    const dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+    const P = (i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
+    const keepBack = o.back === "keep", nt = triCorners / 3, front = new Uint8Array(nt);
+    // Screen position of a corner: x to the right, y up.
+    const scr = (i) => { const p = P(i); return [dot(p, right), dot(p, up)]; };
+    let lo0 = Infinity, lo1 = Infinity, hi0 = -Infinity, hi1 = -Infinity;
+    skipped = 0;
+    for (let t = 0; t < nt; t++) {
+      const c = [corner(t, 0), corner(t, 1), corner(t, 2)], p0 = P(c[0]);
+      const e1 = P(c[1]).map((v, a) => v - p0[a]), e2 = P(c[2]).map((v, a) => v - p0[a]);
+      const nrm = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      // The normal points against the way we look: the face looks at us (an edge-on or empty triangle does not).
+      front[t] = dot(nrm, fwd) < -1e-9 * Math.hypot(nrm[0], nrm[1], nrm[2]) ? 1 : 0;
+      if (!front[t]) skipped++;
+      if (front[t] || keepBack) for (const i of c) { const [x, y] = scr(i); lo0 = Math.min(lo0, x); hi0 = Math.max(hi0, x); lo1 = Math.min(lo1, y); hi1 = Math.max(hi1, y); }
+    }
+    const scale = tile ? 1 / tile : 1 / Math.max(hi0 - lo0, hi1 - lo1, 1e-12);
+    for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) {
+      const i = corner(t, k);
+      if (!front[t] && !keepBack) { outIndex[t * 3 + k] = emit(i, 1, 0, 0); continue; }
+      const [x, y] = scr(i);
+      // v runs down the picture, so the top of the view is v = 0 (same as planar).
+      outIndex[t * 3 + k] = emit(i, 0, tile ? x * scale : (x - lo0) * scale, tile ? -y * scale : (hi1 - y) * scale);
+    }
+  } else if (mode === "planar") {
     const ax = axisOf(o.axis ?? "auto", b), [ua, us, va, vs] = SIDE[ax][1];
     const at = (i) => [us * pos[i * 3 + ua], vs * pos[i * 3 + va]];
     // The picture's own box (in the sign-adjusted coordinates) to fit into 0-1 with one scale for both directions.
@@ -160,7 +215,7 @@ export function projectUV(mesh, mode, o = {}) {
       }
     }
   }
-  return { positions: Float32Array.from(outPos), index: outIndex, uv: Float32Array.from(outUv), remap: Uint32Array.from(remap) };
+  return { positions: Float32Array.from(outPos), index: outIndex, uv: Float32Array.from(outUv), remap: Uint32Array.from(remap), ...(skipped === undefined ? {} : { skipped }) };
 }
 
 /**
