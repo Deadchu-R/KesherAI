@@ -8,9 +8,9 @@ const items = [
   { id: "3", title: "Check the work", state: "pending" },
 ];
 
-test("todoView: marks per state, the active form while a step runs, the count", () => {
+test("todoView: states, the active form while a step runs, the count", () => {
   const v = todoView([{ type: "user" }, { type: "todo", items }])!;
-  assert.deepEqual(v.lines.map((l) => `${l.mark} ${l.text}`), ["✅ Read the code", "🔄 Writing tests", "⬜ Check the work"]);
+  assert.deepEqual(v.lines.map((l) => `${l.state} ${l.text}`), ["done Read the code", "in_progress Writing tests", "pending Check the work"]);
   assert.deepEqual([v.done, v.total, v.finished, v.current], [1, 3, false, true]);
   assert.deepEqual(todoCount(v), { done: 1, total: 3 });
 });

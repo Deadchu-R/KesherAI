@@ -11,8 +11,6 @@ export interface TodoLine {
   /** The step as shown: its active form while it runs ("Writing the tests"), otherwise its title. */
   text: string;
   state: TodoItem["state"];
-  /** ✅ done, 🔄 in progress, ⬜ not started. */
-  mark: string;
 }
 
 /** The card's view of the list. */
@@ -25,8 +23,6 @@ export interface TodoView {
   /** The list was written in the turn of the user's last message (an older one is not shown in the live area). */
   current: boolean;
 }
-
-const MARKS: Record<TodoItem["state"], string> = { done: "✅", in_progress: "🔄", pending: "⬜" };
 
 /**
  * The list to show, from the chat's events.
@@ -46,7 +42,7 @@ export function todoView(events: readonly { type: string; items?: unknown; steer
   }
   const p = todoProgress(items);
   return {
-    lines: items.map((i) => ({ id: i.id, text: i.state === "in_progress" && i.activeForm ? i.activeForm : i.title, state: i.state, mark: MARKS[i.state] })),
+    lines: items.map((i) => ({ id: i.id, text: i.state === "in_progress" && i.activeForm ? i.activeForm : i.title, state: i.state })),
     done: p.done,
     total: p.total,
     finished: p.finished,

@@ -19,7 +19,7 @@ import type {
   QueuedMessage,
   SignInInfo,
 } from "@kesher/shared";
-import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
+import { applyTodo, latestTodo, LiveTranslation, planItems, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
 import { dangerReason, decide, policyFileAsk } from "./permissions.js";
 import { isOwnTempCleanup } from "./temp-cleanup.js";
 import { TOOL_TAINT, UNTAINTED, join as joinTaint, taintAsk, taintRaisedBy, type Taint } from "./taint.js";
@@ -155,8 +155,8 @@ export interface ExternalIO {
   text: (delta: string) => void;
   /** A tool step started or changed. A finished step (`ok` set) shows its output and diff. */
   tool: (step: { id: string; name: string; input?: Record<string, unknown>; ok?: boolean; output?: string; diff?: string }) => void;
-  /** The agent's plan (shown like a note). */
-  plan: (text: string) => void;
+  /** The agent's plan, the whole of it each time (the chat's task list card shows it, as the `todo` tool's list). */
+  plan: (entries: Array<{ content: string; status: string }>) => void;
   /** Asks the user; resolves with their answer. */
   approve: (req: { callId: string; name: string; preview: string; reason: string }) => Promise<"allow" | "always" | "deny">;
 }
@@ -2098,6 +2098,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const turn = ++this.turn;
     let text = "";
     const seen = new Set<string>();
+    let planShown = "";
     // The outside agent gets the user's words without KesherAI's notes (it has its own clock and language handling).
     const request = withoutNotes([...this.messages].reverse().find((m) => m.role === "user")?.content ?? "");
     const io: ExternalIO = {
@@ -2113,7 +2114,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         }
         if (st.ok !== undefined) this.push({ type: "tool_result", callId: st.id, name: st.name, ok: st.ok, output: truncate(st.output ?? ""), ...(st.diff ? { diff: st.diff } : {}) });
       },
-      plan: (t) => this.push({ type: "note", text: t }),
+      plan: (entries) => {
+        const items = planItems(entries);
+        const json = JSON.stringify(items);
+        if (json === planShown) return;
+        planShown = json;
+        this.push({ type: "todo", callId: `plan-${turn}`, items });
+      },
       approve: async (req) => {
         const requestId = randomUUID();
         // The card's "why" is what the agent said in this turn so far (not an older answer).

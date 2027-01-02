@@ -194,21 +194,27 @@ interface BgCommand { id: string; command: string; state: "running" | "exited" |
  * "Show output" opens the end of the output under the row. Looks at the server every 3 s while one runs.
  *
  * @param props.convId - The chat.
+ * @param props.busy - A turn runs; when it starts or ends the list is looked at again (it may have started a command).
+ * @param props.onRunning - Told how many commands run now, for the "1 task running" line under the thread.
  */
-export function BackgroundCommandsRow({ convId }: { convId: string }) {
+export function BackgroundCommandsRow({ convId, busy, onRunning }: { convId: string; busy?: boolean; onRunning?: (count: number) => void }) {
   const [cmds, setCmds] = useState<BgCommand[]>([]);
   const [now, setNow] = useState(Date.now());
   const [gone, setGone] = useState<string[]>([]);
   const [shown, setShown] = useState<{ id: string; text: string } | null>(null);
   const he = getLocale() === "he";
-  const running = cmds.some((c) => c.state === "running");
+  const count = cmds.filter((c) => c.state === "running").length;
+  const running = count > 0;
+  useEffect(() => {
+    onRunning?.(count);
+  }, [count, onRunning]);
   useEffect(() => {
     const load = () => !document.hidden && void api<{ commands: BgCommand[] }>(`/api/conversations/${encodeURIComponent(convId)}/commands`).then((r) => (setCmds(r.commands), setNow(Date.now())), () => undefined);
     load();
     const t = window.setInterval(load, running ? 3_000 : 30_000);
     addEventListener("focus", load);
     return () => (window.clearInterval(t), removeEventListener("focus", load));
-  }, [convId, running]);
+  }, [convId, running, busy]);
   useEffect(() => {
     if (!running) return;
     const t = window.setInterval(() => setNow(Date.now()), 1_000);

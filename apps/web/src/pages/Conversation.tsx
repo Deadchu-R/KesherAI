@@ -565,6 +565,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
   const taskSteps = useTaskSteps(events);
   // The agent's live task list (its `todo` tool): a card above the status line, and "3/7" in that line.
   const todo = useMemo(() => todoView(events), [events]);
+  // Background commands still running: the "1 task running" line under the thread.
+  const [bgRunning, setBgRunning] = useState(0);
   const stepsFallback = useMemo(() => {
     const groups = blocks.filter((b): b is { kind: "group"; key: number; steps: Step[] } => b.kind === "group");
     const after = groups.filter((g) => g.key > versions.lastUser);
@@ -982,7 +984,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         {conv.kind === "chat" && show("group", (conv.group ?? []).length > 0) && <GroupButton group={conv.group ?? []} onChange={(group) => void patch({ group })} />}
         <TimersButton convId={conv.id} />
         <DeviceBadge convId={conv.id} />
-        <BackgroundCommandsRow convId={conv.id} />
+        <BackgroundCommandsRow convId={conv.id} busy={busy} onRunning={setBgRunning} />
         <ScheduledButton convId={conv.id} />
         {!conv.incognito && <CanvasButton convId={conv.id} events={events.length} />}
         {pluginUi.panels.map((x) => {
@@ -1342,8 +1344,14 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             <div key={`s${turn}`} className="msg streaming">{translated[Number(turn)] ? <TranslatedText streaming text={translated[Number(turn)]!} original={text} render={(x) => <RichText text={x} />} /> : <RichText text={text} />}</div>
           ))}
           {/* What the turn does now (a tool, an approval, thinking) and how long it has run (turn-status.ts). */}
-          {todo?.current && <TodoCard view={todo} busy={busy} />}
+          {todo && (todo.current || (busy && !todo.finished)) && <TodoCard view={todo} busy={busy} since={turnStatus(events, {}, false).since} ms={turnSummary(events)?.ms} />}
           {busy && <TurnStatusLine local={modelOptions.find((m) => m.id === conv.modelId)?.location === "local"} status={turnStatus(events, info ?? {}, Object.keys(streaming).length > 0)} todo={todoCount(todo)} />}
+          {bgRunning > 0 && (
+            <p className="muted status-line bg-count" role="status">
+              <span className="spinner" aria-hidden="true" />
+              {getLocale() === "he" ? (bgRunning === 1 ? "משימה אחת רצה ברקע" : `${bgRunning} משימות רצות ברקע`) : `${bgRunning} ${bgRunning === 1 ? "task" : "tasks"} running`}
+            </p>
+          )}
           {/* The run guard thinks the turn may be stuck (core chat-run-guard.ts): "Hint" fills the composer, "Stop" stops; nothing by itself. */}
           {busy && (() => {
             const reason = currentGuardAdvice(events);
