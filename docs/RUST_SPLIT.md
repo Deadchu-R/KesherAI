@@ -776,12 +776,12 @@ A small Node process runs only while a plugin is active. kesherd keeps permissio
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| JSH-01 | CX2.5 | Start the Node process when a plugin becomes active, end it when none is; time and size limits | new `kc/plugins/host.rs`, `tests/plugin_host.rs` | a fake plugin runs; no process is left after the last one stops | - | cloud Claude; **done** (in code; library, not wired) |
-| JSH-02 | CX2.5 | Signature and permission checks in kesherd before a start and on every call | new `kc/plugins/permits.rs` | the same refusals as `plugin-process.ts` and `plugins.ts`; a changed file is refused | JSH-01 | cloud Claude; **done** (in code; library, not wired) |
-| JSH-03 | CX2.5 | The sandbox around the process, over the ports of CX-17 and CX-18 | new `kc/plugins/sandbox.rs` | the same sandbox refusals; no sandbox means the same refusal or ask as today | JSH-01, CX-17, CX-18 | cloud Claude; **done** (in code; library, not wired) |
+| JSH-01 | CX2.5 | Start the Node process when a plugin becomes active, end it when none is; time and size limits | new `kc/plugins/host.rs`, `tests/plugin_host.rs` | a fake plugin runs; no process is left after the last one stops | - | cloud Claude; **done** (in code; wired 02.01 behind the switch, off, [review waiting](security/plugin-host.md)) |
+| JSH-02 | CX2.5 | Signature and permission checks in kesherd before a start and on every call | new `kc/plugins/permits.rs` | the same refusals as `plugin-process.ts` and `plugins.ts`; a changed file is refused | JSH-01 | cloud Claude; **done** (in code; wired 02.01 behind the switch, off, [review waiting](security/plugin-host.md)) |
+| JSH-03 | CX2.5 | The sandbox around the process, over the ports of CX-17 and CX-18 | new `kc/plugins/sandbox.rs` | the same sandbox refusals; no sandbox means the same refusal or ask as today | JSH-01, CX-17, CX-18 | cloud Claude; **done** (in code; wired 02.01 behind the switch, off, [review waiting](security/plugin-host.md)) |
 | JSH-04 | CX2.5 | Hooks: `plugin-hooks.ts` over the host | new `kc/plugins/hooks.rs` | recorded hook calls give the same answers | JSH-02 | cloud Claude; **done** (in code; library, not wired) |
 | JSH-05 | CX2.5 | Security review of the sandbox (mandatory) | review note in `docs/security/` | findings fixed and checked again | JSH-02, JSH-03, JSH-04 | cloud Claude; **partial**: the author's own note only; an independent review is open |
-| JSH-06 | CX2.5 | App side: the setting that hands plugins to kesherd and the way back | new `core/kesherd-plugins.ts` and its test | off by default; `app` works as before | JSH-05 | cloud Claude; **done** (in code; library, not wired) |
+| JSH-06 | CX2.5 | App side: the setting that hands plugins to kesherd and the way back | new `core/kesherd-plugins.ts` and its test | off by default; `app` works as before | JSH-05 | cloud Claude; **done** (in code; wired 02.01 behind the switch, off, [review waiting](security/plugin-host.md)) |
 
 ## FG: permission checks in front, DH1.2 (5 tasks)
 

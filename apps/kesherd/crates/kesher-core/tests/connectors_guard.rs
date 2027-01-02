@@ -237,7 +237,7 @@ fn the_update_status_is_read_only_from_allowed_folders_and_never_a_secret() {
 }
 
 #[test]
-fn installing_updating_running_plugins_signing_in_and_syncing_have_no_route() {
+fn installing_updating_signing_in_and_syncing_have_no_route() {
     let s = served("closed");
     for (method, target) in CLOSED {
         let (status, body) = s.send(method, target, &s.app_headers(), "{}");
