@@ -80,3 +80,12 @@ fn a_sign_out_is_not_undone_by_another_copy_of_the_same_sign_in() {
     holder.hand("a", sign_in("access-9", "refresh-9", 30.0, 2.0));
     assert_eq!(holder.get("a").unwrap().access_token, "access-9");
 }
+
+#[test]
+fn the_same_hand_over_again_does_not_drop_a_running_refresh() {
+    let holder = Holder::default();
+    holder.hand("a", sign_in("access-1", "refresh-1", 10.0, 1.0));
+    let taken = holder.take("a").unwrap();
+    holder.hand("a", sign_in("access-1", "refresh-1", 10.0, 1.0));
+    assert!(holder.keep("a", &taken, Some(sign_in("access-2", "refresh-2", 20.0, 1.0))), "the rotated token is not lost");
+}

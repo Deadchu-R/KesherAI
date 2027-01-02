@@ -2,12 +2,14 @@ import type { RustGroupSlot } from "./slot.js";
 
 /**
  * Connectors, plugins and updates. No switch of its own yet: while the main toggle is on, kesherd only answers a few
- * reads and settings patches, and the app writes every file, runs every program and plugin, and holds the sign-ins
- * (docs/security/connectors-switch.md). The owner lock and its client are there (`kesherd-connectors.ts`) and unused.
+ * reads and settings patches, and the app writes every file, runs every program and plugin, and does the sign-ins.
  *
- * Not ready: installing, updating, running a plugin and signing in are libraries in kesherd with no route, syncing has
- * no route either, the app does not hand any of the group's work over, and the plugin host, the sign-ins, the program
- * servers and the Hub link each wait for a security review before they are wired (docs/security/connectors-switch.md,
- * "Waiting for review").
+ * Built for sign-ins, waiting for a review of its own (docs/security/oauth-signins.md): the app hands its sign-ins to
+ * kesherd and lets it renew them (`kesherd-signins.ts`), only with this group on and its lock held, which kesherd's list
+ * of missing work keeps the app from taking.
+ *
+ * Not ready: installing, updating and running a plugin and the interactive sign-in are libraries in kesherd with no
+ * route, syncing has no route either, and the plugin host, the program servers and the Hub link each wait before they
+ * are wired (docs/security/connectors-switch.md, "Waiting for review").
  */
 export const connectors: RustGroupSlot = { id: "connectors", he: "מחברים, תוספים ועדכונים", en: "Connectors, plugins and updates", ready: false, dependsOn: ["settings"] };

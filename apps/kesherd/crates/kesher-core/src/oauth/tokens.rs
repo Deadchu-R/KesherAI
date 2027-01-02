@@ -193,6 +193,10 @@ impl Holder {
     /// copy: only by a sign-in made later, or a longer-lasting rotation.
     pub fn hand(&self, id: &str, sign_in: SignIn) {
         let mut inner = self.lock();
+        // The same sign-in again changes nothing, so a refresh that is running for it is still kept.
+        if inner.entries.get(id).is_some_and(|e| e.sign_in.as_ref() == Some(&sign_in)) {
+            return;
+        }
         if let Some(held) = inner.entries.get(id).filter(|e| e.pending) {
             let newer = match &held.sign_in {
                 Some(mine) => sign_in.at > mine.at || mine.older_than(&sign_in),

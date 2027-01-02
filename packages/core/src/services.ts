@@ -255,6 +255,8 @@ export interface KesherServices {
   driveGuard?: import("./drive-guard.js").DriveGuard;
   /** The self-check and rollback after an update (update-guard.ts). */
   updateGuard?: import("./update-guard.js").UpdateGuard;
+  /** Connector sign-ins with kesherd (kesherd-signins.ts): what brings them back to the app. */
+  signIns?: import("./kesherd-signins.js").KesherdSignIns;
   /** The engine plugins in the user's projects, updated at free moments (component-updates.ts). */
   components?: import("./component-updates.js").ComponentUpdates;
   /** Live notifications for outside Claude helpers (external-agents.ts; POST /api/agents/external). */

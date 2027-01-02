@@ -1,5 +1,5 @@
 //! What the app says about sign-ins (SIGN-04; the app side is packages/core/src/kesherd-signins.ts). One JSON command in,
-//! one answer out; no route carries them yet. A token is in an answer only for `changes`, which the app seals. No error
+//! one answer out; `port/connectors_sign_ins.rs` carries them. A token is in an answer only for `changes`, which the app seals. No error
 //! repeats what was sent.
 
 use super::tokens::{Holder, SignIn};

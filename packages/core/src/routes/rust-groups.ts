@@ -27,6 +27,8 @@ export function rustGroupRoutes(app: FastifyInstance, s: KesherServices): void {
     const no = setRustOwner(s.config.kesherd, req.params.id, req.body?.owner, undefined, s.config);
     if (no) return reply.code(no.status).send({ error: no.error });
     await s.saveConfig();
+    // Back to the app: kesherd's sign-ins are taken back and dropped.
+    if (req.params.id === "connectors" && req.body?.owner === "app") await s.signIns?.release(true);
     return view(req);
   });
 }

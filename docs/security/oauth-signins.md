@@ -4,7 +4,9 @@ This is the author's own review of his own change, not an independent one. Date:
 `apps/kesherd/crates/kesher-core/src/oauth/` and `packages/core/src/kesherd-signins.ts`. Read and tested with made-up
 data and fake services only; no real service, token or network.
 
-**State:** nothing is wired. No route reaches `oauth::link`, nothing builds a `Refresher` and the app imports nothing.
+**State (02.01):** the link and the renewal are wired, waiting for an independent review: `POST
+/api/connectors/sign-ins` and `kesherdSignIns` in the app. Off by default, and unused while the connectors group is not
+ready: the app hands nothing over unless kesherd takes the group. The interactive sign-in stays in the app.
 
 ## What holds
 
@@ -28,15 +30,17 @@ data and fake services only; no real service, token or network.
 2. A token with a control character could have reached a header. A token answer with one is refused.
 3. An idle connection to the callback port could hold up the browser's answer. The listener never blocks on one.
 
-## Must hold before it is wired (open)
+## How the wiring meets what it had to
 
-- Only one side refreshes: while kesherd holds a server's sign-in, the app's `McpManager` must not renew it, or a
-  rotating token is spent twice.
-- `oauth::link` answers `changes` with tokens. Its route must take only the app (the bearer token over loopback), never
-  a page, a phone or a plugin, and needs its own rule in the access guard.
-- Stop must also close the listeners of running sign-ins (`Closer`), and a sign-in that ends after a Stop must not be
-  put in the holder.
-- An owner-facing Stop must call `stop` and stop handing over until the owner continues.
+| Must hold | How | Test |
+|---|---|---|
+| Only one side refreshes | `mcp.ts` asks the keeper before it spends a refresh token; with no answer from kesherd it does not spend it; hand-over waits for the app's running requests | `kesherd-signins.test.ts` |
+| The route that answers tokens is the app's alone | kesherd's token over loopback, no `Origin`, no forwarding header, the connectors lock held, not in `RUST_FORWARDS` | `tests/connectors_sign_ins.rs`, `tests/connectors_guard.rs` |
+| Stop empties and ends the hand-over | "Stop background tasks" turns the connectors switch off, takes back, sends `stop`; the switch going off does the same | `kesherd-signins.test.ts`, `kesherd-background-route.test.ts` |
+| A rotation is not lost by a hand-over | the same sign-in handed again changes nothing | `tests/oauth_tokens.rs` |
+
+Kesherd renews a sign-in only when the app asks. Still to hold before kesherd starts sign-ins itself: Stop closes the
+waiting listeners (built in `oauth/routes.rs`, not mounted).
 
 ## Accepted
 

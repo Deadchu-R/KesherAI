@@ -1,7 +1,8 @@
-//! Connectors, plugins and updates. Every route here reads, answers a settings patch the app saves, or takes and gives
-//! back the group's owner lock: kesherd writes no file of the group but that lock's record, starts nothing and holds no
-//! sign-in for it. Installing, updating, running a plugin, signing in and syncing
-//! have no route (docs/security/connectors-switch.md; `tests/connectors_guard.rs` holds that).
+//! Connectors, plugins and updates. Every route here reads, answers a settings patch the app saves, takes and gives back
+//! the group's owner lock, or holds the app's connector sign-ins in memory (`POST /api/connectors/sign-ins`, which
+//! renews them at their service): kesherd writes no file of the group but that lock's record and starts nothing.
+//! Installing, updating, running a plugin, the interactive sign-in and syncing have no route
+//! (docs/security/connectors-switch.md; `tests/connectors_guard.rs` holds that).
 
 use crate::guard::{Group, Src::{Body, Header}};
 
@@ -23,6 +24,8 @@ pub(super) static GROUP: Group = Group {
         // checked on every request.
         ("GET", "/api/connectors/owner", &[]),
         ("POST", "/api/connectors/owner", &[]),
+        // Connector sign-ins between the app and kesherd (`port/connectors_sign_ins.rs`): the body names no path.
+        ("POST", "/api/connectors/sign-ins", &[]),
         // The data folder's job records only.
         ("GET", "/api/jobs", &[]),
         // The update script's status file, which the app names.

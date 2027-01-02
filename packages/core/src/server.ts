@@ -246,6 +246,7 @@ import { GitHubAuth } from "./github.js";
 import { Runtimes } from "./runtimes.js";
 import { Devices } from "./devices.js";
 import { PcAlive } from "./pc-alive.js";
+import { appSignIns } from "./kesherd-signins.js";
 import { githubAddress, McpManager, type McpServerConfig } from "./mcp.js";
 import { ExtensionStore } from "./mcpb.js";
 import { ClaudePluginStore } from "./claude-plugin-store.js";
@@ -395,7 +396,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const github = new GitHubAuth(config.github, persistEarly, options.githubClientId ?? process.env.KESHER_GITHUB_CLIENT_ID ?? (branding.github.clientId || undefined));
   const runtimes = new Runtimes(join(paths.engines, "runtimes"), downloads);
   const mcp = new McpManager(join(paths.root, "mcp.json"), join(paths.root, "mcp-auth.json"), (cfg) => (githubAddress(cfg.url) ? github.getToken() : undefined), (env) => runtimes.env(env));
-  void mcp.load();
+  // Connector sign-ins with kesherd (off by default): set before the load, which may already need a token.
+  const signIns = appSignIns({ config, dataDir: paths.root, link: () => options.kesherd, store: mcp.signInStore });
+  mcp.setSignInKeeper(signIns);
+  void mcp.load().then(() => (options.worker ? undefined : signIns.changed()));
   // Claude Desktop extensions (.mcpb) and Claude Code plugins: both add servers to the MCP list, started with their
   // real command only when they connect (so a key the user typed stays sealed), and plugins add skills, commands,
   // sub-agents and (approved) hooks.
@@ -900,6 +904,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     memory,
     computer,
     mcp,
+    signIns,
     extensions,
     claudePlugins,
     pluginSandbox,
