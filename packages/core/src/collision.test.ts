@@ -158,3 +158,51 @@ test("an oriented box holds every corner of a turned beam with far less volume t
   const crate = turnedBox([1, 2, 0.5], 0.9, -0.4);
   assert.ok(Math.abs(shapeVolume(obbShape(crate)) - 8 * 1 * 2 * 0.5) < 1e-2);
 });
+
+/** A closed mesh of a flat shape (counter-clockwise corners, already split into triangles by `fan`) pushed up one unit. */
+function prism(poly: number[][], fan: number[]): { positions: Float32Array; index: Uint32Array } {
+  const m = poly.length, positions: number[] = [], index: number[] = [];
+  for (const z of [0, 1]) for (const [x, y] of poly) positions.push(x!, y!, z);
+  for (let t = 0; t < fan.length; t += 3) index.push(fan[t]!, fan[t + 2]!, fan[t + 1]!, m + fan[t]!, m + fan[t + 1]!, m + fan[t + 2]!);
+  for (let i = 0; i < m; i++) { const j = (i + 1) % m; index.push(i, j, m + j, i, m + j, m + i); }
+  return { positions: Float32Array.from(positions), index: Uint32Array.from(index) };
+}
+/** An L of three unit squares, one thick. */
+const L_MESH = prism([[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2]], [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]);
+const L_SHAPE = L_MESH.positions;
+const CUBE_INDEX = Uint32Array.from([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
+const cornersOf = (p: Float32Array) => Array.from({ length: p.length / 3 }, (_, i) => [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!]);
+type Part = { type: string; positions: Float32Array; index: Uint32Array };
+
+test("an L-shaped mesh gives several convex hulls that hold every corner, inside the source bounds, facing outwards", () => {
+  const s = collisionShape(L_SHAPE, "hulls", { index: L_MESH.index });
+  assert.equal(s.type, "hulls");
+  assert.ok(s.hulls.length >= 2 && s.hulls.length <= 8);
+  for (const c of cornersOf(L_SHAPE)) assert.ok(s.hulls.some((h: Part) => inside(h, c)), `corner ${c} is held`);
+  for (const h of s.hulls as Part[]) {
+    assert.equal(h.type, "hull");
+    assert.ok(meshVolume(h.positions, h.index) > 0, "outward winding");
+    for (const c of cornersOf(h.positions)) for (let a = 0; a < 3; a++) assert.ok(c[a]! >= -1e-6 && c[a]! <= (a === 2 ? 1 : 2) + 1e-6, "inside the bounds");
+    assert.ok(convexHull(h.positions)!.index.length === h.index.length, "already convex");
+  }
+  // The L's own hull holds 3.5 (of the 4 in the plan, thickness 1); the parts hold less.
+  assert.ok(shapeVolume(s) < 3.5 - 1e-6 && shapeVolume(s) > 0);
+  assert.ok(shapeMesh(s).index.length > 0);
+});
+
+test("a convex mesh stays one hull, and the cap on hulls is kept", () => {
+  assert.equal(collisionShape(CUBE, "hulls", { index: CUBE_INDEX }).hulls.length, 1);
+  const ballMesh = convexHull(ball());
+  assert.equal(collisionShape(ballMesh.positions, "hulls", { index: ballMesh.index }).hulls.length, 1);
+  assert.equal(collisionShape(L_SHAPE, "hulls", { index: L_MESH.index, maxHulls: 1 }).hulls.length, 1);
+  // A staircase of four steps is cut only as far as maxHulls allows.
+  const comb = prism([[0, 0], [4, 0], [4, 1], [3, 1], [3, 2], [2, 2], [2, 3], [1, 3], [1, 4], [0, 4]],
+    [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7, 0, 7, 8, 0, 8, 9]);
+  const few = collisionShape(comb.positions, "hulls", { index: comb.index, maxHulls: 3 });
+  assert.ok(few.hulls.length >= 2 && few.hulls.length <= 3);
+  const more = collisionShape(comb.positions, "hulls", { index: comb.index, maxHulls: 5 });
+  assert.ok(more.hulls.length >= few.hulls.length && more.hulls.length <= 5);
+  assert.equal(collisionShape(comb.positions, "hulls", { index: comb.index, maxHulls: 2 }).hulls.length, 2);
+  assert.throws(() => collisionShape(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]), "hulls"), CollisionError);
+  assert.ok(SHAPES.includes("hulls"));
+});

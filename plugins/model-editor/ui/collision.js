@@ -7,7 +7,7 @@
 // stays convex and inside the real hull. The tests (packages/core/src/collision.test.ts) run this file.
 
 /** The kinds of shape, and the engines whose naming `collisionName` knows. */
-export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb"];
+export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb", "hulls"];
 export const ENGINES = ["generic", "unreal", "unity", "godot"];
 
 /** Limits: corners taken in one call, and the corners of a hull (physics engines such as PhysX take at most 255; Unreal advises under 32). */
@@ -169,6 +169,7 @@ export function shapeVolume(s) {
   if (s.type === "box" || s.type === "obb") return 8 * s.half[0] * s.half[1] * s.half[2];
   if (s.type === "sphere") return (4 / 3) * Math.PI * s.radius ** 3;
   if (s.type === "capsule") return Math.PI * s.radius ** 2 * 2 * s.half + (4 / 3) * Math.PI * s.radius ** 3;
+  if (s.type === "hulls") return s.hulls.reduce((sum, h) => sum + shapeVolume(h), 0);
   return Math.abs(meshVolume(s.positions, s.index));
 }
 
@@ -335,6 +336,141 @@ export function hullShape(positions, maxCorners = LIMITS.defaultHull) {
 }
 
 /**
+ * Convex decomposition settings: the most hulls (default 8); `concave`, the share of a part's hull that may be empty before
+ * the part is cut; `cuts`, how many planes per axis are tried; `thin`, the most corners a part's hull is measured on.
+ */
+export const HULLS = { max: [1, 64], defaultMax: 8, concave: 0.05, cuts: 12, thin: 3000 };
+
+/** Signed volume of triangles (x,y,z x 3 per triangle), as the sum of the tetrahedra from the origin. */
+function trisVolume(t) {
+  let v = 0;
+  for (let i = 0; i < t.length; i += 9) {
+    v += (t[i] * (t[i + 4] * t[i + 8] - t[i + 5] * t[i + 7]) - t[i + 1] * (t[i + 3] * t[i + 8] - t[i + 5] * t[i + 6]) + t[i + 2] * (t[i + 3] * t[i + 7] - t[i + 4] * t[i + 6])) / 6;
+  }
+  return v;
+}
+
+/**
+ * The part of a closed triangle mesh on one side of an axis plane, closed again by a flat cap on the plane.
+ *
+ * @param {number[]} t triangles, 9 numbers each, outward winding
+ * @param {number} a the axis (0, 1, 2) the plane is perpendicular to
+ * @param {number} c where the plane cuts the axis
+ * @param {boolean} low keep the side where the axis value is at most `c` (else at least `c`)
+ * @returns {{tris: number[], volume: number}} the kept triangles (cut triangles are cut, so they end on the plane) and the
+ *   volume of the closed part
+ */
+function clipSide(t, a, c, low) {
+  const out = [], sgn = low ? 1 : -1, u = (a + 1) % 3, w = (a + 2) % 3;
+  let area = 0; // the cap's size, by its rim: in every cut triangle the edge on the plane runs from where the polygon leaves the kept side to where it returns
+  for (let i = 0; i < t.length; i += 9) {
+    const poly = [];
+    let leave = null, back = null;
+    for (let k = 0; k < 3; k++) {
+      const p = t.slice(i + k * 3, i + k * 3 + 3), q = t.slice(i + ((k + 1) % 3) * 3, i + ((k + 1) % 3) * 3 + 3);
+      const dp = (c - p[a]) * sgn, dq = (c - q[a]) * sgn; // at least 0 is kept
+      if (dp >= 0) poly.push(p);
+      if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0)) {
+        const s = dp / (dp - dq), x = [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s];
+        x[a] = c;
+        poly.push(x);
+        if (dp > 0) leave = x; else back = x;
+      }
+    }
+    for (let k = 1; k + 1 < poly.length; k++) out.push(...poly[0], ...poly[k], ...poly[k + 1]);
+    if (leave && back) area += (leave[u] * back[w] - back[u] * leave[w]) / 2;
+  }
+  // The cap faces the cut-off side; its tetrahedra from the origin add c * size / 3 (minus when it faces down the axis).
+  const cap = (Math.abs(area) * c * sgn) / 3;
+  return { tris: out, volume: trisVolume(out) + cap };
+}
+
+/** The corners of triangles, thinned to at most `HULLS.thin` (the farthest in many directions) so hulls stay quick. */
+function partCorners(tris) {
+  const p = Float32Array.from(tris);
+  return p.length / 3 > HULLS.thin ? extremes(p, 768) : p;
+}
+
+/**
+ * How much of a part's convex hull is empty: 0 for a convex part, up toward 1 for a hollow, spread-out one. Null when the
+ * part has no volume.
+ *
+ * @param {{tris: number[], volume: number}} part
+ * @returns {{waste: number, empty: number} | null} the empty volume, and its share of the hull
+ */
+function emptiness(part) {
+  const h = part.tris.length >= 36 ? convexHull(partCorners(part.tris)) : null;
+  if (!h) return null;
+  const hv = Math.abs(meshVolume(h.positions, h.index)), waste = Math.max(0, hv - Math.abs(part.volume));
+  return { waste, empty: hv > 0 ? waste / hv : 0 };
+}
+
+/**
+ * The best plane to cut a part in two: perpendicular to an axis, just past one of a dozen corner coordinates (just past, so
+ * no face lies in the plane), the one after which the two halves' hulls have the least empty volume together.
+ *
+ * @param {{tris: number[]}} part
+ * @param {number} eps how far past a corner coordinate the plane goes
+ * @returns {{waste: number, lo: object, hi: object} | null} the two halves (as parts) and their empty volume, or null when
+ *   nothing can be cut
+ */
+function bestCut(part, eps) {
+  let best = null;
+  for (let a = 0; a < 3; a++) {
+    const vals = [...new Set(Array.from({ length: part.tris.length / 3 }, (_, i) => part.tris[i * 3 + a]))].sort((x, y) => x - y).slice(0, -1);
+    const step = Math.max(1, Math.ceil(vals.length / HULLS.cuts));
+    for (let k = 0; k < vals.length; k += step) {
+      const c = vals[k] + eps, lo = clipSide(part.tris, a, c, true), hi = clipSide(part.tris, a, c, false);
+      const el = emptiness(lo), eh = emptiness(hi);
+      if (!el || !eh) continue;
+      const waste = el.waste + eh.waste;
+      if (!best || waste < best.waste) best = { waste, lo, hi };
+    }
+  }
+  return best;
+}
+
+/**
+ * Splits a concave mesh into several convex hulls (approximate, in the way of V-HACD): the solid is cut again and again
+ * along the axis plane that leaves the least empty room inside the halves' hulls, always the part with the most empty room,
+ * until every part's hull is at least 95 % filled (or no cut helps) or there are `maxHulls`. A convex mesh stays one hull.
+ * Every hull is convex, has outward triangles, lies inside the mesh's own hull (so inside its bounds), has at most
+ * `maxCorners` corners, and the hulls together hold every corner of the mesh.
+ *
+ * @param {ArrayLike<number>} positions x,y,z per corner
+ * @param {{maxHulls?: number, maxCorners?: number, index?: ArrayLike<number>}} [o] `maxHulls` 1 to 64 (default 8);
+ *   `maxCorners` as for `hullShape`; `index` the triangles over the corners (without it the corners are read three by three,
+ *   as a mesh with no index is); the mesh should be closed, it decides how full a hull is
+ * @returns {{type: "hulls", hulls: Array<{type: "hull", positions: Float32Array, index: Uint32Array}>}}
+ * @throws {CollisionError} for a broken mesh, or "flat" when the mesh has no volume
+ */
+export function hullsShape(positions, o = {}) {
+  const n = check(positions);
+  const cap = Math.min(HULLS.max[1], Math.max(HULLS.max[0], Math.round(o.maxHulls) || HULLS.defaultMax));
+  const idx = o.index ?? Array.from({ length: n - (n % 3) }, (_, i) => i), tris = [];
+  for (let t = 0; t + 2 < idx.length; t += 3) for (let k = 0; k < 3; k++) { const v = idx[t + k] * 3; if (!(v >= 0 && v + 2 < positions.length)) throw new CollisionError("input", "A triangle points to a corner that is not there."); tris.push(positions[v], positions[v + 1], positions[v + 2]); }
+  // Outward winding (a mesh wound the other way is turned).
+  if (trisVolume(tris) < 0) for (let i = 0; i < tris.length; i += 9) for (let k = 0; k < 3; k++) { const x = tris[i + 3 + k]; tris[i + 3 + k] = tris[i + 6 + k]; tris[i + 6 + k] = x; }
+  const root = { tris, volume: Math.abs(trisVolume(tris)) }, e0 = emptiness(root), b = bounds(positions);
+  if (!e0) throw new CollisionError("flat", "The mesh is flat (no volume), so it has no convex hulls.");
+  const eps = Math.max(...[0, 1, 2].map((a) => b.max[a] - b.min[a])) * 1e-5;
+  const parts = [{ part: root, empty: e0.empty, waste: e0.waste, cut: undefined }];
+  while (parts.length < cap) {
+    // The emptiest part (most wasted room) that a cut clearly helps.
+    let pick = null;
+    for (const p of parts) {
+      if (p.empty <= HULLS.concave) continue;
+      if (p.cut === undefined) p.cut = bestCut(p.part, eps);
+      if (p.cut && p.cut.waste < p.waste * 0.9 && (!pick || p.waste > pick.waste)) pick = p;
+    }
+    if (!pick) break;
+    const mk = (part) => ({ part, ...emptiness(part), cut: undefined });
+    parts.splice(parts.indexOf(pick), 1, mk(pick.cut.lo), mk(pick.cut.hi));
+  }
+  return { type: "hulls", hulls: parts.map((p) => hullShape(partCorners(p.part.tris), o.maxCorners)) };
+}
+
+/**
  * Makes the collision shape of a mesh.
  *
  * @param {ArrayLike<number>} positions x,y,z per corner
@@ -351,6 +487,7 @@ export function collisionShape(positions, shape = "auto", o = {}) {
   if (shape === "capsule") return capsuleShape(positions);
   if (shape === "obb") return obbShape(positions);
   if (shape === "hull") return hullShape(positions, o.maxCorners);
+  if (shape === "hulls") return hullsShape(positions, o);
   let hull = null;
   try { hull = hullShape(positions, o.maxCorners); } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
   const box = boxShape(positions), cands = [box, sphereShape(positions), capsuleShape(positions)];
@@ -369,6 +506,11 @@ export function collisionShape(positions, shape = "auto", o = {}) {
  */
 export function shapeMesh(shape) {
   if (shape.type === "hull") return { positions: shape.positions, index: shape.index };
+  if (shape.type === "hulls") { // all the hulls in one mesh (to draw them together; the file writer uses them one by one)
+    const positions = [], index = [];
+    for (const h of shape.hulls) { const base = positions.length / 3; positions.push(...h.positions); for (const i of h.index) index.push(base + i); }
+    return { positions: Float32Array.from(positions), index: Uint32Array.from(index) };
+  }
   const pts = [];
   if (shape.type === "box") {
     // A flat mesh gives a box with no thickness: it is drawn one hundredth as thick as it is wide, so it is still a solid.
