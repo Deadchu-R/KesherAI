@@ -1,5 +1,6 @@
 //! JSH-06, kesherd's side: what the app says about the plugins it hands over (the app side is
-//! `packages/core/src/kesherd-plugins.ts`). One JSON command in, one answer out; no route carries them yet. This is
+//! `packages/core/src/kesherd-plugins.ts`). One JSON command in, one answer out; `port/connectors_plugins.rs` carries
+//! them. This is
 //! where the earlier parts meet: every start passes [`gate`], [`Permit::before_start`] and the sandbox, every call
 //! [`Permit::before_call`].
 //!
