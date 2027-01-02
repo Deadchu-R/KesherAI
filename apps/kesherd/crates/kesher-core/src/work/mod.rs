@@ -3,8 +3,7 @@
 //! [`feeder`] (UA-04, UA-05), [`autonomy`] (UA-06, UA-07), [`assign`] (UA-02), [`stuck`] (UA-09), [`routines`] with
 //! [`folder_watch`] (UA-11, UA-12), [`batch`] (UA-13), [`receipts`] (UA-15), [`lead`], [`lead_desk`], [`morning`],
 //! [`outside`] and [`resume`] (UA-16 to UA-24); what they ask of the app is in [`app_calls`] and [`lead_calls`].
-//! Only [`seated`] starts anything, and only the night self-check: the other hosts wait for what their loops ask of the
-//! engine or the app (docs/RUST_SPLIT.md "UA"). With no lease from the app every loop stays the app's, and nothing here
+//! Only [`seated`] starts anything; the lead chat and the outside runs stay the app's (docs/RUST_SPLIT.md "UA"). With no lease from the app every loop stays the app's, and nothing here
 //! starts an agent, pushes, merges or releases by itself. Where the app has not said, a host answers the strict way.
 
 pub mod app_calls;
@@ -27,6 +26,7 @@ pub mod morning;
 pub mod night;
 pub mod outside;
 pub mod owner;
+pub mod per_run;
 pub mod receipts;
 pub mod resume;
 pub mod routines;

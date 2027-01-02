@@ -29,7 +29,8 @@ fn only_the_app_on_this_computer_may_ask_and_nothing_seated_declines() {
     std::thread::spawn(move || serve_with(listener, Arc::from(TOKEN), Duration::from_secs(15), status));
 
     let release = r#"{"loops":["night-self-check"]}"#;
-    for (method, path, body) in [("GET", "/api/work/owner", ""), ("POST", "/api/work/release", release)] {
+    let cards = [("POST", "/api/work/lead/note", r#"{"reason":"update"}"#), ("GET", "/api/work/resume", ""), ("POST", "/api/work/resume", r#"{"op":"drop-waiting"}"#)];
+    for (method, path, body) in [("GET", "/api/work/owner", ""), ("POST", "/api/work/release", release)].into_iter().chain(cards) {
         assert_eq!(ask(port, method, path, Some("pc"), "wrong-token-0123456789", "", body), 401, "{path}");
         assert_eq!(ask(port, method, path, None, TOKEN, "", body), 403, "{path}");
         assert_eq!(ask(port, method, path, Some("phone-made-up"), TOKEN, "", body), 403, "{path}");

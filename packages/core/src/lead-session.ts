@@ -28,6 +28,11 @@ export interface LeadSessionDeps {
   notify?: (text: string) => void;
   /** True while a ready update waits for a free moment (update-drain.ts). */
   draining?: () => boolean;
+  /**
+   * While kesherd runs the lead session (kesherd-work.ts): has it write the resume note, which is its file then.
+   * Undefined: the note is written here.
+   */
+  elsewhere?: (reason: string, lastSeen: number | undefined) => Promise<unknown> | undefined;
 }
 
 /** The text an active lead gets once while an update waits for it. */
@@ -118,6 +123,11 @@ export class LeadSession {
    * @returns The note written, or undefined.
    */
   async beforeRestart(reason: string, version?: string): Promise<LeadResumeNote | undefined> {
+    const other = this.d.elsewhere?.(reason, this.lastSeen);
+    if (other) {
+      await other;
+      return undefined;
+    }
     await this.load();
     const fresh = leadResumeNoteOf(this.lastSeen, this.now(), reason, version);
     if (!fresh) return this.note;

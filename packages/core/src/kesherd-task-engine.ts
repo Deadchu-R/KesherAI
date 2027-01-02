@@ -47,6 +47,12 @@ export interface LoopApp {
   selfWorkCurrent: () => unknown;
   /** Why the self-release must wait (update-guard.ts). */
   releaseHold: () => string | undefined;
+  /** The lead's last life sign (ms), if since this start (lead-session.ts). */
+  leadLastSeen: () => number | undefined;
+  /** Starts the lead again, with the app's own checks; rejects when it cannot. */
+  leadWake: (prompt: string) => Promise<void>;
+  /** One question of kesherd's resume card about an area here (kesherd-resume.ts). */
+  resumeArea: (call: Record<string, unknown>) => Promise<unknown>;
 }
 
 /** What the adapter is built from. */
@@ -59,7 +65,7 @@ export interface KesherdEngineOptions {
   dataDir: string;
   host: KesherdEngineHost;
   /** The interface language, the work folders' root and the time zone (minutes ahead of UTC), sent with the settings. */
-  copy?: () => { lang?: string; worktreesRoot?: string; zone?: number; claimHolder?: string; includeText?: boolean };
+  copy?: () => { lang?: string; worktreesRoot?: string; zone?: number; claimHolder?: string; includeText?: boolean; startedAt?: number };
   /** The GitHub sign-in token now, when there is one. */
   githubToken?: () => string | undefined;
   /** The model connections' keys now (kesherd-keys.ts); kesherd holds them in memory only. */
@@ -273,6 +279,12 @@ export class KesherdTaskEngine implements TaskEngine {
         return need(h.loops).selfWorkRestart(str(a.why));
       case "claude.agents":
         return need(h.loops).claudeAgents();
+      case "lead.lastSeen":
+        return need(h.loops).leadLastSeen() ?? null;
+      case "lead.wake":
+        return need(h.loops).leadWake(str(a.prompt));
+      case "resume.area":
+        return need(h.loops).resumeArea(a);
       case "routine.pipeline":
         return need(h.loops).routines().runPipeline(str(a.id), a.inputs as Record<string, string>);
       case "routine.prompt": {

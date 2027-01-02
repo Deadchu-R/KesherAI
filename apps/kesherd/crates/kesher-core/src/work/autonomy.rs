@@ -105,7 +105,7 @@ impl Deps for AutonomyHost {
         project(&settings(self.app.as_ref()))
     }
 
-    /// The engine's `ciFix`; while the engine does not do it, the refusal is the answer.
+    /// The engine's `ciFix`.
     fn ci_fix(&mut self, task_id: &str, note: &str) -> Result<(), String> {
         method(self.engine.as_ref(), "ciFix", vec![Value::text(task_id), Value::text(note)]).map(drop).map_err(|e| e.error)
     }

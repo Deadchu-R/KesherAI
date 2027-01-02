@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::app_calls::fake::FakeApp;
-use super::lead::LeadRunner;
+use super::lead::{LeadNotes, LeadRunner, SharedLead};
 use super::lead_calls::{safe_for_model, LEAD_CALLS};
 use super::lead_desk::DeskRunner;
 use super::morning::MorningRunner;
@@ -44,9 +44,13 @@ fn made_up_key() -> String {
 #[test]
 fn the_call_names_are_new_and_distinct() {
     let linked = crate::tasks::app_link::CALLS;
-    // The routines' calls are in the link's table with the same rule; the lead's are not yet.
-    assert!(super::app_calls::UA_CALLS.iter().all(|(name, rule)| linked.iter().any(|(n, r)| n == name && std::mem::discriminant(r) == std::mem::discriminant(rule))));
-    let mut names: Vec<&str> = LEAD_CALLS.iter().chain(linked).map(|c| c.0).collect();
+    // The routines', the lead session's and the resume card's calls are in the link's table with the same rule; the
+    // lead chat's and the outside runs' stay out of it.
+    let lead = LEAD_CALLS.iter().filter(|(name, _)| ["lead.lastSeen", "lead.wake", "resume.area"].contains(name));
+    assert!(super::app_calls::UA_CALLS.iter().chain(lead).all(|(name, rule)| linked.iter().any(|(n, r)| n == name && std::mem::discriminant(r) == std::mem::discriminant(rule))));
+    let stays: Vec<&(&str, _)> = LEAD_CALLS.iter().filter(|(name, _)| !linked.iter().any(|(n, _)| n == name)).collect();
+    assert!(stays.iter().all(|(name, _)| name.starts_with("lead.") || name.starts_with("agents.")), "the app's own");
+    let mut names: Vec<&str> = stays.iter().map(|c| c.0).chain(linked.iter().map(|c| c.0)).collect();
     let all = names.len();
     names.sort_unstable();
     names.dedup();
@@ -85,7 +89,6 @@ fn the_night_watchdog_takes_the_apps_life_sign() {
     let event = lead.tick_night(night).unwrap().unwrap();
     assert_eq!(event.get("ok"), Some(&Value::Bool(true)));
     assert!(app.asked().contains(&"lead.wake".to_string()));
-    assert_eq!(lead.hold(night, None), "active");
     assert!(data.join("night-lead-watchdog.json").exists());
 }
 
@@ -170,18 +173,42 @@ fn outside_runs_send_activity_only_with_the_opt_in() {
 }
 
 #[test]
-fn the_resume_card_keeps_an_item_the_app_does_not_answer_for() {
+fn the_resume_card_asks_the_apps_areas_and_keeps_an_item_the_app_does_not_answer_for() {
     let data: &Path = &folder("card");
     let (app, port) = app_with("{}");
-    app.answer("resume.selfWork", r#"{"status":"running","goal":"made-up goal"}"#);
-    let mut card = ResumeRunner::new(data, port, None);
+    // Every area answers with this; only the one it names keeps the item.
+    app.answer("resume.area", r##"[{"id":"self-work:run","source":"self-work","kind":"self-work","title":"made-up goal","at":"2027-01-01T00:00:00.000Z","auto":false,"ref":"run","link":"#/self-work"}]"##);
+    let mut card = ResumeRunner::new(data, port);
     assert_eq!(card.save("restart", NOW).unwrap(), 1);
     app.0.lock().unwrap().answers.clear();
     let listed = card.list(NOW).unwrap();
     let Some(Value::Arr(items)) = listed.get("items") else { panic!("no items") };
     assert_eq!(items.len(), 1);
     assert!(card.act("self-work:run", "eat", true, NOW).is_err());
-    assert!(card.act("self-work:run", "drop", true, NOW).unwrap());
+    assert!(card.act("self-work:run", "continue", true, NOW).is_err(), "no answer: the item stays");
+    assert_eq!(card.act("self-work:none", "drop", true, NOW), Ok(false));
+    app.answer("resume.area", "true");
+    assert_eq!(card.act("self-work:run", "continue", false, NOW), Ok(true));
+    let asked = app.0.lock().unwrap().asked.last().unwrap().1.write();
+    assert!(asked.starts_with(r#"{"op":"continue","name":"self-work","#) && asked.ends_with(r#""local":false}"#), "{asked}");
     app.0.lock().unwrap().closed = true;
-    assert!(card.list(NOW).is_err());
+    assert!(card.save("shutdown", NOW).is_err() && card.list(NOW).is_err(), "no app: nothing is judged");
+}
+
+#[test]
+fn a_closing_app_gets_its_note_and_nothing_runs_for_it_afterwards() {
+    let data = folder("closing");
+    let (app, port) = app_with(&format!(r#"{{"startedAt":{NOW},"settings":{{"leadAutoResume":true}}}}"#));
+    app.answer("lead.wake", "true");
+    let lead = SharedLead::new(&data, port, NOW);
+    lead.closing("update", Some(NOW + 1_000.0), NOW + 2_000.0);
+    assert!(std::fs::read_to_string(data.join("lead-session.json")).unwrap().contains(r#""reason":"update""#));
+    lead.tick(NOW + 60_000.0);
+    assert!(data.join("lead-session.json").exists() && app.asked().is_empty(), "the closing app is left alone");
+    // The next app, which did not hear the lead: after the grace it is started again, once.
+    app.0.lock().unwrap().copy = Some(json(&format!(r#"{{"startedAt":{},"settings":{{"leadAutoResume":true}}}}"#, NOW + 100_000.0)));
+    lead.tick(NOW + 120_000.0);
+    assert!(data.join("lead-session.json").exists());
+    lead.tick(NOW + 100_000.0 + 11.0 * 60_000.0);
+    assert!(app.asked().contains(&"lead.wake".to_string()) && !data.join("lead-session.json").exists());
 }

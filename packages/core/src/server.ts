@@ -265,6 +265,7 @@ import { fallbackModelList } from "./self-work-fallback.js";
 import { buildGameEngines, buildJournal, buildPipelines, buildRoutines, buildSelfWork, routineDeps, type RoutineParts } from "./server/build-extras.js";
 import { routinesDesk } from "./kesherd-routines.js";
 import { morningDesk } from "./kesherd-morning.js";
+import { resumeDesk } from "./kesherd-resume.js";
 import { routineLocalHeld } from "./routines.js";
 import { Study } from "./study.js";
 import { VisionService, visionServiceOf } from "./vision-service.js";
@@ -1020,7 +1021,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.leadInbox = await new LeadInbox(join(paths.root, "lead-inbox.json")).load();
   // The lead session (lead-session.ts; 14.12): an active lead holds install-when-free (20 min of quiet ends it, 2 h caps
   // it), is written down before any restart and resumed after it. The main app only, never a worker.
-  if (!options.worker) services.leadSession = await buildLeadSession(paths.root, services);
+  if (!options.worker) services.leadSession = await buildLeadSession(paths.root, services, work);
   // The night lead watchdog (night-lead-watchdog.ts): 23:00–08:00, every 2 hours, a lead that went silent is started again.
   if (services.leadSession) {
     const lead = services.leadSession;
@@ -1032,7 +1033,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       hasFile: (path) => projectFiles(config.taskInbox?.repo)(path),
       notify: (text) => void services.notifier.send({ phone: true, title: fromHe("שיחת הניהול", "Lead chat"), body: text, path: "#/lead" }).catch(() => undefined),
     });
-    services.nightLeadWatchdog.start();
+    // The two looks share the lead's life signs, so they go to kesherd together (kesherd-work.ts). Stopped by the
+    // server's close below, so no tick runs against closed services.
+    void work.start("lead-session", () => {
+      lead.start(60_000);
+      services.nightLeadWatchdog?.start();
+    });
   }
   // KesherAI's tools for other AI apps (MCP): the registry reads the chat's tool list; gated by the connector opt-in and the area switches.
   services.toolExposure = new ToolExposure({
@@ -1149,6 +1155,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       routines: () => routineDeps(routineParts),
       selfWorkCurrent: () => services.selfWork?.current,
       releaseHold: () => services.updateGuard?.releaseHoldNow(),
+      leadLastSeen: () => services.leadSession?.last(),
+      leadWake: async (prompt) => {
+        if (!services.leadSession) throw new Error("No lead session here.");
+        await services.leadSession.restart(prompt);
+      },
+      resumeArea: async (call) => {
+        if (!services.resume?.area) throw new Error("No resume card here.");
+        return services.resume.area(call);
+      },
     },
     // A finished research task's report also goes into the research library (the Research page).
     saveReport: async (name, text) => {
@@ -1392,7 +1407,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   setInterval(() => void runsHousekeeping().catch(() => undefined), 24 * 3600_000).unref?.();
   services.updateDrain = updateDrain;
   // "Continue what was running" after a restart (resume-board.ts): the main app only; a worker has no card.
-  if (!options.worker) services.resume = buildResume(paths.root, services);
+  if (!options.worker) services.resume = resumeDesk(buildResume(paths.root, services), work);
   // The temp janitor (temp-janitor.ts): KesherAI's own temp leftovers older than a day go, soon after start and daily.
   if (!options.worker) startTempJanitor((l) => console.warn(l));
   if (!options.worker) startRetention(dataLayout, (l) => console.warn(l));

@@ -2,13 +2,12 @@
 //! ([`crate::night_lead_watchdog`], UA-19), which share the lead's life signs. The resume note and the night events are
 //! kesherd's files; the channel line, the notice and the start of a lead are the app's.
 //!
-//! The switch ticks [`LeadRunner::tick_session`] every [`SESSION_EVERY_MS`] and [`LeadRunner::tick_night`] every
-//! [`NIGHT_EVERY_MS`], only while each is kesherd's, and never while the app's own lead session is loaded.
-
-#![allow(dead_code)]
+//! The loop `lead-session` runs [`SharedLead::tick`] every [`SESSION_EVERY_MS`], only while it is kesherd's; the app's
+//! own lead session is then not started. The life signs are the app's (`lead.lastSeen`), so the update waiter reads the
+//! lead's hold in the app, as before. Before the app closes it asks for the resume note ([`LeadNotes`]).
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::json::Value;
 use crate::lead_session::{LeadHost, LeadSession};
@@ -17,6 +16,7 @@ use crate::settings_store::write_safe;
 
 use super::app_calls::{object, why, AppCalls};
 use super::lead_calls::{english, notify, post, project_has, safe_for_model, setting, SOON};
+use super::per_run::{started_at, PerRun};
 use super::CopyZone;
 
 /// The lead session's timer.
@@ -191,19 +191,76 @@ impl LeadRunner {
         self.watchdog.tick(now, &zone, &mut host).map_err(|_| "night-lead-watchdog.json could not be read".into())
     }
 
-    /// Before a close: writes the resume note when the lead works now.
-    pub(crate) fn before_restart(&mut self, reason: &str, now: f64) {
-        self.sync_seen();
+    /// Before a close: writes the resume note when the lead works now. `last` is the app's own last life sign; the
+    /// app is closing, so it is not asked again.
+    pub(crate) fn before_restart(&mut self, reason: &str, last: Option<f64>, now: f64) {
+        if let Some(at) = last {
+            self.seen(at);
+        }
         let _ = self.session.before_restart(reason, None, now, &mut self.files);
     }
 
-    /// Whether the lead holds an update now: `none`, `active` or `capped`.
-    pub(crate) fn hold(&self, now: f64, waiting_since: Option<f64>) -> &'static str {
-        self.session.hold(now, waiting_since)
+}
+
+/// What the app's close asks of kesherd's lead session.
+pub(crate) trait LeadNotes: Send + Sync {
+    /// Writes the resume note; `last` is the app's own last life sign. Nothing runs for this app after it.
+    fn closing(&self, reason: &str, last: Option<f64>, now: f64);
+}
+
+/// The lead session behind the loop and the route, made anew for each run of the app.
+pub(crate) struct SharedLead {
+    data: PathBuf,
+    app: Arc<dyn AppCalls>,
+    seated_at: f64,
+    held: Mutex<PerRun<(LeadRunner, Option<f64>)>>,
+}
+
+impl SharedLead {
+    /// Of a data folder, seated at `now`.
+    pub(crate) fn new(data: &Path, app: Arc<dyn AppCalls>, now: f64) -> SharedLead {
+        SharedLead { data: data.to_path_buf(), app, seated_at: now, held: Mutex::default() }
     }
 
-    /// The night events recorded so far.
-    pub(crate) fn events(&self) -> &[Value] {
-        self.watchdog.list()
+    /// The app has the lead session again.
+    pub(crate) fn forget(&self) {
+        // Never waits: a lead being started by the app is forgotten at a later look.
+        if let Ok(mut held) = self.held.try_lock() {
+            held.forget();
+        }
+    }
+
+    /// One look, every [`SESSION_EVERY_MS`]: the session each time, the night watchdog every [`NIGHT_EVERY_MS`] after
+    /// the first look (as the app's `setInterval`).
+    pub(crate) fn tick(&self, now: f64) {
+        let started = started_at(&*self.app, self.seated_at);
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if held.closing(started, now) {
+            return;
+        }
+        let (runner, night) = held.of(started, |at| (LeadRunner::new(&self.data, self.app.clone(), at), None));
+        if let Err(why) = runner.tick_session(now) {
+            eprintln!("[work] the lead session did not run: {why}");
+        }
+        match *night {
+            None => *night = Some(now + NIGHT_EVERY_MS as f64),
+            Some(at) if now >= at => {
+                *night = Some(now + NIGHT_EVERY_MS as f64);
+                if let Err(why) = runner.tick_night(now) {
+                    eprintln!("[work] the night lead watchdog did not run: {why}");
+                }
+            }
+            Some(_) => {}
+        }
+    }
+}
+
+impl LeadNotes for SharedLead {
+    fn closing(&self, reason: &str, last: Option<f64>, now: f64) {
+        let started = started_at(&*self.app, self.seated_at);
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let (runner, _) = held.of(started, |at| (LeadRunner::new(&self.data, self.app.clone(), at), None));
+        runner.before_restart(reason, last, now);
+        held.close(started, now);
     }
 }

@@ -359,7 +359,7 @@ for (const gone of [false, true]) test(`the task runner's switch and back (keshe
 });
 
 // Off, on and off only, as for the task runner (above), which the work loops need: a second move needs a new process.
-test("the unattended agents' switch off, on and off again: the routines, their fields and the loops' files are kept", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+test("the unattended agents' switch off, on and off again: the routines, their fields and the loops' files are kept", { skip: !process.env.KESHERD_BIN, timeout: 420_000 }, async (t) => {
   const repo = await project(t);
   const a = await app(t, false, { roots: [repo], taskEngine: true });
   const file = join(a.dataDir, "routines.json");
@@ -384,10 +384,10 @@ test("the unattended agents' switch off, on and off again: the routines, their f
   const old = await listed();
   assert.deepEqual(inKesherd(), [], "the app keeps the routines while the group is off");
 
-  // As config.json would hold it: the card does not offer the groups yet (not ready).
+  // The task runner as config.json would hold it (its group is not offered yet), then the card's switch.
   a.server.services.config.taskInbox.engine = "kesherd";
-  Object.assign(a.server.services.config.kesherd, { owners: { agents: "kesherd" } });
   await a.server.services.saveConfig();
+  await a.call("PUT", "/api/rust-groups/agents", { owner: "kesherd" });
   await a.restart();
   await until(() => a.wrote.includes("POST /api/work/release"), "the loops to be handed over");
   assert.deepEqual(await listed(), old);
@@ -399,6 +399,27 @@ test("the unattended agents' switch off, on and off again: the routines, their f
   assert.equal(inKesherd().length, 2, "kesherd made both changes");
   const during = await listed();
   assert.deepEqual((await stored()).find((r) => r.id === first)?.["later"], { kept: true });
+
+  // The lead session and the resume card: a close writes the record and the note in kesherd, with the app's areas.
+  await until(async () => (await a.server.app.inject({ method: "GET", url: "/api/resume" })).statusCode === 200, "kesherd's card");
+  const item = { id: "download:made-up", source: "download", kind: "download" as const, title: "made-up file", at: new Date().toISOString(), auto: false, ref: "made-up" };
+  a.server.services.resume!.add("download", { snapshot: () => [item], continue: async () => undefined, drop: async () => undefined });
+  a.server.services.leadSession!.seen();
+  await a.restart();
+  const record = JSON.parse(await readFile(join(a.dataDir, "resume.json"), "utf8")) as { reason: string; items: Array<{ id: string }> };
+  assert.deepEqual([record.reason, record.items.map((i) => i.id)], ["shutdown", [item.id]]);
+  const note = join(a.dataDir, "lead-session.json");
+  assert.equal((JSON.parse(await readFile(note, "utf8")) as { reason: string }).reason, "shutdown");
+  assert.ok(a.wrote.includes("POST /api/work/resume") && a.wrote.includes("POST /api/work/lead/note"), "kesherd wrote both");
+  assert.equal(a.server.services.leadSession!.looking(), false, "the app's own lead look is not started");
+  // The lead calls again after the start: kesherd's look (every minute) asks the app, says it is back and drops the note.
+  a.server.services.leadSession!.seen();
+  const end = Date.now() + 150_000;
+  while (await readFile(note).then(() => true, () => false)) {
+    assert.ok(Date.now() < end, "timed out: kesherd's look at the lead session");
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  assert.ok(JSON.stringify(await a.call("GET", "/api/resume")).includes('"items"'));
 
   // Back by the card's own switches, in the order of their dependency.
   await a.call("PUT", "/api/rust-groups/agents", { owner: "app" });
