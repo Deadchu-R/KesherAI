@@ -100,6 +100,20 @@ test("planar along x and y reads the other two directions", () => {
   assert.deepEqual([flips(top).filter((f) => f === 0).length, flips(top).filter((f) => f === 1).length, flips(top).filter((f) => f === 2).length], [2, 2, 8]);
 });
 
+test("planar from a view: along -z equals planar z; an oblique view has no flipped triangle and u follows the view's right", () => {
+  const c = cube(), same = projectUV(c, "planar", { axis: "z" }), view = projectUV(c, "planar", { view: { dir: [0, 0, -1], up: [0, 1, 0] } });
+  assert.deepEqual(Array.from(view.uv).map((x) => Math.round(x * 1e6)), Array.from(same.uv).map((x) => Math.round(x * 1e6)));
+  assert.deepEqual(Array.from(view.index), Array.from(same.index));
+  const p = plate(1), len = Math.hypot(-0.3, -0.2, -1), dir = [-0.3 / len, -0.2 / len, -1 / len];
+  const obl = projectUV(p, "planar", { view: { dir, up: [0, 1, 0] } });
+  assert.equal(Array.from(uvFlips(obl.uv, obl.index)).filter((f) => f !== 0).length, 0, "uvFlips 0");
+  // right = dir x up is horizontal: moving along x grows u, moving along y (corner 3) leaves u alone
+  assert.ok(obl.uv[2]! > obl.uv[0]!);
+  assert.ok(Math.abs(obl.uv[6]! - obl.uv[0]!) < 1e-6);
+  assert.throws(() => projectUV(c, "planar", { view: { dir: [0, 1, 0], up: [0, 1, 0] } }), UvError);
+  assert.throws(() => projectUV(c, "planar", { view: { dir: [0, 0, 0], up: [0, 1, 0] } }), UvError);
+});
+
 test("cylindrical: outside is upright, the seam is cut so no triangle spans the picture, v runs down the axis", () => {
   const t = tube(12), r = projectUV(t, "cylindrical");
   const s = uvStats(r.uv, r.index);

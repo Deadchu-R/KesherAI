@@ -63,13 +63,33 @@ function axisOf(axis, b, fallback) {
 }
 
 /**
+ * The screen's right and up vectors (unit, orthogonal) for a view: right = dir x up, up re-derived so both are exact.
+ * @param {{dir: ArrayLike<number>, up: ArrayLike<number>}} view  Direction the camera looks along, and its up.
+ * @returns {[number[], number[]]}
+ * @throws {UvError} when a vector is not three finite numbers, is zero, or dir and up are parallel.
+ */
+function viewBasis(view) {
+  const vec = (v, name) => {
+    if (!v || v.length !== 3 || ![0, 1, 2].every((k) => Number.isFinite(v[k]))) throw new UvError("input", `The view ${name} must be three numbers`);
+    return [v[0], v[1], v[2]];
+  };
+  const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-9 ? v.map((x) => x / l) : null; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const f = norm(vec(view?.dir, "direction")), u0 = vec(view?.up, "up");
+  const r = f && norm(cross(f, u0));
+  if (!r) throw new UvError("input", "The view direction and up must be non-zero and not parallel");
+  return [r, cross(r, f)];
+}
+
+/**
  * Projects the picture coordinates of a mesh.
  *
  * @param {{positions: ArrayLike<number>, index?: ArrayLike<number> | null}} mesh  Corners (x,y,z each) and the triangles
  *   (three corners each; without `index` every three corners are a triangle).
  * @param {string} mode  One of MODES.
- * @param {{axis?: string, tile?: number}} [o]  `axis` x, y, z or auto (planar: the direction the picture is taken along;
- *   cylindrical: the cylinder's axis; ignored by box); `tile` a world size one picture covers (not fitted when above 0).
+ * @param {{axis?: string, tile?: number, view?: {dir: number[], up: number[]}}} [o]  `axis` x, y, z or auto (planar: the direction the picture is taken along;
+ *   cylindrical: the cylinder's axis; ignored by box); `view` (planar only, wins over `axis`) the camera's direction and
+ *   up: u follows its right, v its up; `tile` a world size one picture covers (not fitted when above 0).
  * @returns {{positions: Float32Array, index: Uint32Array, uv: Float32Array, remap: Uint32Array}} a new mesh: `remap[i]` is
  *   the original corner of new corner `i`; the input is not changed.
  * @throws {UvError} for a damaged mesh, an unknown mode or axis, or more than LIMITS.tris triangles.
@@ -102,7 +122,25 @@ export function projectUV(mesh, mode, o = {}) {
   };
   const corner = (t, k) => (src ? src[t * 3 + k] : t * 3 + k);
 
-  if (mode === "planar") {
+  if (mode === "planar" && o.view) {
+    // Project From View: u along the view's right, v along its up, so a picture taken from there is never mirrored.
+    const [r, up] = viewBasis(o.view);
+    const pq = new Float64Array(n * 2), lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+    for (let i = 0; i < n; i++) {
+      const p = r[0] * pos[i * 3] + r[1] * pos[i * 3 + 1] + r[2] * pos[i * 3 + 2];
+      const q = up[0] * pos[i * 3] + up[1] * pos[i * 3 + 1] + up[2] * pos[i * 3 + 2];
+      pq[i * 2] = p; pq[i * 2 + 1] = q;
+      lo[0] = Math.min(lo[0], p); hi[0] = Math.max(hi[0], p); lo[1] = Math.min(lo[1], q); hi[1] = Math.max(hi[1], q);
+    }
+    const scale = tile ? 1 / tile : 1 / Math.max(hi[0] - lo[0], hi[1] - lo[1], 1e-12);
+    for (let i = 0; i < n; i++) {
+      const p = pq[i * 2], q = pq[i * 2 + 1];
+      outPos.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+      remap.push(i);
+      outUv.push(tile ? p * scale : (p - lo[0]) * scale, tile ? -q * scale : (hi[1] - q) * scale);
+    }
+    for (let i = 0; i < triCorners; i++) outIndex[i] = corner(Math.floor(i / 3), i % 3);
+  } else if (mode === "planar") {
     const ax = axisOf(o.axis ?? "auto", b), [ua, us, va, vs] = SIDE[ax][1];
     const at = (i) => [us * pos[i * 3 + ua], vs * pos[i * 3 + va]];
     // The picture's own box (in the sign-adjusted coordinates) to fit into 0-1 with one scale for both directions.
