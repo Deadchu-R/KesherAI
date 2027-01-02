@@ -183,17 +183,12 @@ fn broken_format(error: &str) -> bool {
 impl Turns<'_> {
     fn ask(&mut self, chat: &mut Chat, messages: Vec<AgentMessage>, tools: Vec<ToolSpec>, stop: &AtomicBool) -> Result<ModelReply, String> {
         let turn = self.turn;
-        let mut said = Vec::new();
         let first_at = &mut self.first_at;
-        let reply = self.model.turn(&request(messages, tools), stop, &mut |t| {
+        // Each piece goes out as the model writes it; none is saved.
+        self.model.turn(&request(messages, tools), stop, &mut |t| {
             first_at.get_or_insert_with(Instant::now);
-            said.push(t.to_string());
-        });
-        // The sink is the chat's: the pieces go out when the turn ends (a live caller streams from its model).
-        for text in said {
-            chat.push("assistant_delta", vec![("turn", Value::number(f64::from(turn))), ("text", Value::text(text))], false);
-        }
-        reply
+            chat.push("assistant_delta", vec![("turn", Value::number(f64::from(turn))), ("text", Value::text(t))], false);
+        })
     }
 
     /// One step's answer, with the retries.

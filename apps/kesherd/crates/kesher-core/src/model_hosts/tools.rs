@@ -83,7 +83,11 @@ impl HostedSource {
 
 impl ToolSource for HostedSource {
     fn tools(&self, chat: &str, folder: Option<&str>) -> Box<dyn RunTools> {
-        Box::new(HostedTools::new((self.0)(chat, folder)))
+        let tools = Box::new(HostedTools::new((self.0)(chat, folder)));
+        match folder {
+            Some(folder) => Box::new(super::rules::WithRules::new(tools, folder)),
+            None => tools,
+        }
     }
 }
 
