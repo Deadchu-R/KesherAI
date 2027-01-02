@@ -148,9 +148,11 @@ function ownTools(s: KesherServices): Tool[] {
       async run(args, signal) {
         if (!s.config.mcpServer.allowApprovals) throw new Error("The user has not let other apps approve KesherAI's cards (KesherAI → Settings → Use KesherAI from other apps). Ask the user to approve it in KesherAI.");
         const id = String(args.conversation_id ?? "");
-        const opened = await s.conversations.open(id);
-        if (!opened) throw new Error(`No KesherAI conversation ${id}.`);
-        const req = (opened.session.events as unknown as Ev[]).find((e) => e.type === "approval_request" && e.requestId === args.request_id);
+        // A card of a chat the new engine runs: the app opens no session of that chat.
+        const engine = s.conversations.engineCard(id, String(args.request_id)) as unknown as Ev | undefined;
+        const opened = engine ? undefined : await s.conversations.open(id);
+        if (!engine && !opened) throw new Error(`No KesherAI conversation ${id}.`);
+        const req = engine ?? (opened!.session.events as unknown as Ev[]).find((e) => e.type === "approval_request" && e.requestId === args.request_id);
         if (!req) throw new Error("No such approval card.");
         // A command KesherAI marks dangerous (deleting, installing programs…) "always needs your approval": the user's only.
         if (args.decision !== "deny" && /always needs your approval/i.test(String(req.reason))) throw new Error("This command always needs the user's own approval in KesherAI.");
@@ -158,6 +160,11 @@ function ownTools(s: KesherServices): Tool[] {
         // an upload, JavaScript), stay the user's own decision, whoever asks.
         const why = (req.control as { why?: unknown } | undefined)?.why;
         if (args.decision !== "deny" && userOnlyApproval({ tool: String(req.name), reason: String(req.reason), ...(Array.isArray(why) ? { why: why.map(String) } : {}) })) throw new Error("This one is approved only by the user, in KesherAI (screen control or a sensitive step).");
+        if (!opened) {
+          if (args.decision === "edit") throw new Error("This card takes only allow or deny.");
+          if (!(await s.conversations.approveCard(id, String(args.request_id), args.decision === "allow" ? "allow" : "deny"))) throw new Error("The answer was not taken. Open the chat to see the card.");
+          return text("Answered.");
+        }
         const since = opened.session.events.at(-1)?.seq ?? 0;
         if (args.decision === "edit") {
           const r = await editFromApp(opened.session, String(args.request_id), String(args.edited ?? ""), typeof args.feedback === "string" ? args.feedback : undefined);

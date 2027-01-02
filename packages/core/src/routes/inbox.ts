@@ -77,6 +77,15 @@ export async function inboxRoutes(app: FastifyInstance, s: KesherServices): Prom
       if (!r.ok) return reply.code(r.status).send(await r.json().catch(() => ({ error: "That request is no longer waiting." })));
       return { ok: true };
     }
+    // A card of a chat kesherd runs goes there, under the same phone rule.
+    const engine = s.conversations.engineCard(conversationId, requestId);
+    if (engine?.type === "approval_request") {
+      if (phoneApproveBlocked(engine, { setting: s.config.blockHighRiskPhone, local: isLocalRequest(req), decision, forceHigh: !!askRisk(engine) })) {
+        return reply.code(403).send({ error: PHONE_HIGH_RISK_REFUSED, desktopOnly: true });
+      }
+      const ok = await s.conversations.approveCard(conversationId, requestId, decision, isLocalRequest(req));
+      return ok ? { ok: true } : reply.code(409).send({ error: "The answer was not taken. Open the chat to see the card." });
+    }
     const opened = conversationId ? await s.conversations.open(conversationId) : undefined;
     // Settings › Phone › block high-risk approvals: a yes to a HIGH-risk step from another device is refused.
     const ev = opened?.session.events.find((e) => e.type === "approval_request" && e.requestId === requestId);

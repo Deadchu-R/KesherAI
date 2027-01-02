@@ -4,6 +4,7 @@
  * timers, memory), and what a chat reports back (notifications, Telegram). Built once by createKesherServer from the
  * services made before it; the body is the same as when it stood in server.ts.
  */
+import type { EngineCards } from "../hosted-cards.js";
 import { sessionHostSwitch } from "../session-host-switch.js";
 import { flowRunKind, localRuns } from "../local-runs.js";
 import type { FreeCloudPool } from "../free-cloud.js";
@@ -164,6 +165,7 @@ export interface ConversationParts {
   diskTools?: () => AgentTool[];
   /** kesherd holds the chat turns (hosted-turns.ts). */
   turnsAway?: () => Promise<boolean>;
+  engineCards?: EngineCards;
   /** The worker's link to the main app (a window-less KesherAI that runs self-work), if this is the worker. */
   worker: { mainUrl: string; mainRoot: string; version: string } | undefined;
   /** The main app's context share, as the worker last read it. */
@@ -239,6 +241,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     ...(p.freeCloud ? { freeCloud: p.freeCloud } : {}),
     board: taskBoard,
     ...(p.turnsAway ? { turnsAway: p.turnsAway } : {}),
+    ...(p.engineCards ? { engineCards: p.engineCards } : {}),
     registry,
     library,
     assets,

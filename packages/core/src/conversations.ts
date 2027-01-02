@@ -2910,6 +2910,8 @@ export class ConversationManager {
 
   private *liveViews(): Iterable<[string, LiveView]> {
     for (const [id, session] of this.sessions) yield [id, session];
+    // Also beside a session of the app that a read opened: that one asks nothing.
+    yield* this.deps.engineCards?.views() ?? [];
   }
 
   /**
@@ -2967,6 +2969,35 @@ export class ConversationManager {
       for (const e of s.events) if (e.type === "approval_request" && e.control && pending.has(e.requestId)) out.push({ conversationId: id, title: titles.get(id) ?? "", ev: e });
     }
     return out.sort((a, b) => a.ev.at.localeCompare(b.ev.at));
+  }
+
+  /** An open card or question of a chat kesherd runs. */
+  engineCard(id: string, cardId: string): AgentEvent | undefined {
+    return this.deps.engineCards?.card(id, cardId);
+  }
+
+  /** A card's event, wherever the chat runs. */
+  cardEvent(id: string, requestId: string): Extract<AgentEvent, { type: "approval_request" }> | undefined {
+    const engine = this.deps.engineCards?.card(id, requestId);
+    const e = engine ?? this.liveEvents(id)?.find((x) => x.type === "approval_request" && x.requestId === requestId);
+    return e?.type === "approval_request" ? e : undefined;
+  }
+
+  /**
+   * Answers a card from outside the chat (a notification, the watch, a bot).
+   *
+   * @param local - Whether the answer is given at this computer; kesherd's chats refuse more from elsewhere.
+   * @returns Whether a waiting card took it.
+   */
+  async approveCard(id: string, requestId: string, decision: "allow" | "deny", local = false): Promise<boolean> {
+    if (this.engineCard(id, requestId)) return (await this.deps.engineCards!.decide(id, requestId, { decision }, local)).ok;
+    return !!(await this.open(id))?.session.approve(requestId, decision);
+  }
+
+  /** As {@link approveCard}, for a question. */
+  async answerCard(id: string, questionId: string, text: string): Promise<boolean> {
+    if (this.engineCard(id, questionId)) return (await this.deps.engineCards!.decide(id, questionId, { text }, false)).ok;
+    return !!(await this.open(id))?.session.answer(questionId, text);
   }
 
   /** The models "Auto" may pick, with their strengths (Settings › Models › Auto). */

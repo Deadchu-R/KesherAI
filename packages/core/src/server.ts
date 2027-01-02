@@ -913,6 +913,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       services.computer.userSpoke(id);
     },
     gameShot: takeGameShot,
+    // Their cards reach the phone and Telegram as a chat's own do.
+    told: (convId, e) => {
+      notifier.onConversationEvent(convId, () => library.summary(convId)?.title ?? "", e, () => undefined);
+      telegram.onConversationEvent(convId, e);
+    },
   });
   const services: KesherServices = {
     cpuTemp,
@@ -933,6 +938,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     projectFacts,
     conversations: buildConversations({
       turnsAway: () => hostedTurns.away(),
+      engineCards: hostedTurns,
       quickChatTools: (code) => quickChatTools({
         ask: (input) => quickAsk.ask(input),
         setModel: (id, model) => taskInbox.setModel(id, model),
@@ -1945,7 +1951,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         // A chat's own steps and its sub-agents' steps (`helper` names who asks; the hub page shows it as "who").
         ...services.conversations.pendingApprovals().map((a) => {
           const helper = a.helper;
-          return { conversationId: a.conversationId, requestId: a.requestId, title: helper ? `${helper} (sub-agent) · ${a.title}`.slice(0, 200) : a.title, tool: a.tool, preview: a.preview, reason: a.purpose ? `${a.reason} ${a.purpose}`.trim() : a.reason, ...(helper ? { who: helper } : {}), forWhile: !isDangerousReason(a.reason), ...(userOnlyApproval(a) ? { userOnly: true } : {}), ...(a.editField ? { editField: a.editField } : {}), at: a.at };
+          return { conversationId: a.conversationId, requestId: a.requestId, title: helper ? `${helper} (sub-agent) · ${a.title}`.slice(0, 200) : a.title, tool: a.tool, preview: a.preview, reason: a.purpose ? `${a.reason} ${a.purpose}`.trim() : a.reason, ...(helper ? { who: helper } : {}), forWhile: !isDangerousReason(a.reason) && !services.conversations.engineCard(a.conversationId, a.requestId), ...(userOnlyApproval(a) ? { userOnly: true } : {}), ...(a.editField ? { editField: a.editField } : {}), at: a.at };
         }),
         // A background task's step at a Needs-approval gate (0b approval cards): Approve once / Edit / Deny on the phone.
         // No "Allow for a while": every step is asked on its own; Always-allow and Block stay on the PC's own card.
@@ -1971,6 +1977,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
           if (await taskInbox.answerMessage(requestId, decision === "allow" ? "allow" : "deny", `hub:${from.id}`)) return true;
           return !!(await taskInbox.answerRun(requestId, decision, `hub:${from.id}`).catch(() => undefined));
         }
+        // A card of a chat kesherd runs: this once only, and checked as from another device.
+        if (services.conversations.engineCard(conversationId, requestId)) return services.conversations.approveCard(conversationId, requestId, decision === "allow" ? "allow" : "deny");
         // A chat's step: as its own card answers it ("Allow for a while" keeps a timed rule for the chat's tool).
         return answerFromHub(
           {
@@ -2268,11 +2276,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     port: () => config.port,
     approvals: () => services.conversations.pendingApprovals(),
     controlIds: () => new Set(services.conversations.pendingControl().map((c) => c.ev.requestId)),
-    answer: async (conversationId, requestId, decision) => !!(await services.conversations.open(conversationId))?.session.approve(requestId, decision),
+    answer: async (conversationId, requestId, decision) => services.conversations.approveCard(conversationId, requestId, decision),
     // The same gate as a phone's yes (library.ts phoneBlockedAsk): a step the phone may not approve, a watch may not either.
     phoneBlocked: (conversationId, requestId) => {
-      const ev = services.conversations.liveEvents(conversationId)?.find((e) => e.type === "approval_request" && e.requestId === requestId);
-      return !!ev && ev.type === "approval_request" && phoneApproveBlocked(ev, { setting: config.blockHighRiskPhone, local: false, decision: "allow", forceHigh: !!askRisk(ev) });
+      const ev = services.conversations.cardEvent(conversationId, requestId);
+      return !!ev && phoneApproveBlocked(ev, { setting: config.blockHighRiskPhone, local: false, decision: "allow", forceHigh: !!askRisk(ev) });
     },
   });
   // The watch's chats, relayed by the phone with its own key (Roee 12.12; a watch's own key never opens them).
