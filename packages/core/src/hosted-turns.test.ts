@@ -7,7 +7,7 @@ import { HostedTurns } from "./hosted-turns.js";
 const TOKEN = "test-token-0123456789";
 
 /** The app's chat routes with the switch in front, and a kesherd that answers as told. */
-async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean; view?: () => object | undefined; told?: (e: string) => void; busy?: boolean; keep?: unknown[] } = {}) {
+async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean; view?: () => object | undefined; told?: (e: string) => void; busy?: boolean; keep?: unknown[]; commands?: object[] } = {}) {
   const calls: Array<{ call: string; headers: Record<string, string> }> = [];
   let owner = o.left ? "kesherd" : "app";
   const config = { numberMatchAsk: true, blockHighRiskPhone: true, kesherd: { enabled: true, owners: { turns: o.owner ?? "kesherd" } as Record<string, string>, url: "http://127.0.0.1:9", sessions: o.sessions ?? false } };
@@ -32,6 +32,7 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
         if (init?.body) owner = (JSON.parse(String(init.body)) as { owner: string }).owner;
         return new Response(JSON.stringify({ owner, closed: [] }));
       }
+      if (o.commands && url.pathname.endsWith("/commands")) return new Response(JSON.stringify({ commands: o.commands }));
       if (url.pathname.endsWith("/release") && o.busy) return new Response("{}", { status: 409 });
       if (o.view && url.pathname === "/api/turns/chats/c1" && (init?.method ?? "GET") === "GET") {
         const view = o.view();
@@ -389,6 +390,14 @@ test("hosted turns: rename, delete, model and pin are the app's, after kesherd l
   await s.send("/api/conversations/c1/messages");
   const gone = await s.remove("/api/conversations/c1");
   assert.deepEqual(gone.json(), { app: true });
-  assert.equal(asked(s.calls).at(-1), "POST /api/turns/chats/c1/release {}");
+  assert.deepEqual(asked(s.calls).slice(-2), ["POST /api/turns/chats/c1/release {}", "GET /api/turns/chats/c1/commands"]);
+  await s.switched.giveBack();
+});
+
+test("hosted turns: deleting a chat stops what of it still runs in the background in kesherd", async () => {
+  const s = await setup({ commands: [{ id: "ab12", state: "running" }, { id: "cd34", state: "exited" }] });
+  await s.send("/api/conversations/c1/messages");
+  assert.deepEqual((await s.remove("/api/conversations/c1")).json(), { app: true });
+  assert.deepEqual(asked(s.calls).filter((c) => c.startsWith("POST") && c.includes("/commands/")), ["POST /api/turns/chats/c1/commands/ab12/stop {}"]);
   await s.switched.giveBack();
 });

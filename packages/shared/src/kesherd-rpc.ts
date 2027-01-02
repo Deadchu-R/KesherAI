@@ -510,6 +510,15 @@ export type KesherdTurnsCancel = Record<string, never>;
  */
 export type KesherdDownloads = Record<string, never>;
 
+/**
+ * `POST /v1/turn-keys`. {"hello"?, "keys"?: [{"id", "type", "baseUrl"?, "key"}], "bye"?}: the model connections' keys
+ * for the hosted chats, held in memory only and dropped after a goodbye, 10 s of silence or the turns given back. It
+ * never waits. 503 unless kesherd holds the chat turns. Content-Length up to 2 MiB.
+ */
+export interface KesherdTurnKeys {
+  calls: Array<{ id: number; name: string }>;
+}
+
 /** The query string of `GET /v1/engine`. */
 export interface KesherdEngineQuery {
   id: string;
@@ -654,6 +663,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "turns-next", method: "POST", path: "/v1/turns/next", response: { ended: "boolean" } },
   { id: "turns-cancel", method: "POST", path: "/v1/turns/cancel", response: {  } },
   { id: "downloads", method: "POST", path: "/v1/downloads", response: {  } },
+  { id: "turn-keys", method: "POST", path: "/v1/turn-keys", response: { calls: [{ id: "number", name: "string" }] } },
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
@@ -951,6 +961,16 @@ export function isKesherdTurnsCancel(v: unknown): v is KesherdTurnsCancel {
  */
 export function isKesherdDownloads(v: unknown): v is KesherdDownloads {
   return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/turn-keys` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdTurnKeys(v: unknown): v is KesherdTurnKeys {
+  return hasShape(v, { calls: [{ id: "number", name: "string" }] });
 }
 
 /**

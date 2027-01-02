@@ -901,6 +901,9 @@ test("the chat turns group made ready: a message runs in kesherd and streams to 
   await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
   const chat = String((await a.call("POST", "/api/conversations", { kind: "chat", mode: "auto-edit" })).id);
   await a.say(chat, "before");
+  // A connection kesherd can ask: a chat on any other stays the app's. Nothing answers at its address.
+  await a.call("POST", "/api/providers", { id: "away", type: "openai-compatible", location: "cloud", baseUrl: "http://127.0.0.1:1/v1" });
+  await a.call("PATCH", `/api/conversations/${chat}`, { modelId: "away/m" });
   await a.toggle(true);
   a.server.services.config.kesherd.owners = { ...a.server.services.config.kesherd.owners, turns: "kesherd" };
   await a.server.services.saveConfig();
@@ -929,6 +932,7 @@ test("the chat turns group made ready: a message runs in kesherd and streams to 
 
   a.server.services.config.kesherd.owners = {};
   await a.server.services.saveConfig();
+  await a.call("PATCH", `/api/conversations/${chat}`, { modelId: "fake/m" });
   await a.say(chat, "after");
   assert.deepEqual(await userTexts(a, chat), ["before", "in the new engine", "by the app", "after"]);
 });

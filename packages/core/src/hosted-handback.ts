@@ -265,7 +265,10 @@ export class Handback {
       // The mode and web settings of a chat kesherd holds change there, also while a run goes.
       if (here && request.method === "PATCH" && keys.length && keys.every((k) => k === "mode" || k === "web")) return "next";
       const by = await toApp();
-      if (by === "app" && request.method === "DELETE") this.waiting.delete(id);
+      if (by === "app" && request.method === "DELETE") {
+        this.waiting.delete(id);
+        await this.endCommands(id);
+      }
       return by;
     }
     if (path === "/queue" || path.startsWith("/queue/")) {
@@ -326,6 +329,13 @@ export class Handback {
       return "app";
     }
     return "next";
+  }
+
+  /** A deleted chat leaves no background command of it running in kesherd. */
+  private async endCommands(id: string): Promise<void> {
+    const r = await this.e.ask("GET", `/api/turns/chats/${id}/commands`);
+    const { commands } = (r?.value ?? {}) as { commands?: Array<{ id: string; state: string }> };
+    for (const c of commands ?? []) if (c.state === "running") await this.e.ask("POST", `/api/turns/chats/${id}/commands/${encodeURIComponent(c.id)}/stop`, {});
   }
 
   private async busy(id: string): Promise<boolean> {

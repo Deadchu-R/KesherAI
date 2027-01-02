@@ -269,6 +269,13 @@
       "response": {}
     },
     {
+      "id": "turn-keys",
+      "method": "POST",
+      "path": "/v1/turn-keys",
+      "doc": "{\"hello\"?, \"keys\"?: [{\"id\", \"type\", \"baseUrl\"?, \"key\"}], \"bye\"?}: the model connections' keys for the hosted chats, held in memory only and dropped after a goodbye, 10 s of silence or the turns given back. It never waits. 503 unless kesherd holds the chat turns. Content-Length up to 2 MiB.",
+      "response": { "calls": [{ "id": "number", "name": "string" }] }
+    },
+    {
       "id": "engine",
       "method": "GET",
       "path": "/v1/engine",
@@ -316,13 +323,6 @@
       "method": "POST",
       "path": "/v1/task-engine",
       "doc": "{\"hello\"?, \"github\"?, \"done\"?: [{\"id\", \"result\" or \"error\"}], \"wait\"? (seconds, at most 20)}: takes the app's answers and returns the task engine's next calls to it. 503 with no engine. Content-Length up to 8 MiB.",
-      "response": { "calls": [{ "id": "number", "name": "string" }] }
-    },
-    {
-      "id": "turn-keys",
-      "method": "POST",
-      "path": "/v1/turn-keys",
-      "doc": "{\"hello\"?, \"keys\"?: [{\"id\", \"type\", \"baseUrl\"?, \"key\"}], \"bye\"?}: the model connections' keys for the hosted chats, held in memory only and dropped after a goodbye, 10 s of silence or the turns given back. It never waits. 503 unless kesherd holds the chat turns. Content-Length up to 2 MiB.",
       "response": { "calls": [{ "id": "number", "name": "string" }] }
     },
     {
