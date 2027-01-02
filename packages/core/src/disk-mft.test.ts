@@ -180,3 +180,12 @@ test("disk-mft: a link planted in place of the output means no elevated start", 
     await rm(base, { recursive: true, force: true });
   }
 });
+
+test("disk-mft: without a build checksum the default elevated start refuses and gives no index", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-pin-"));
+  try {
+    assert.equal(await buildIndexMft("C:\\", { binary: "x.exe", dir, pollMs: 5, stopWaitMs: 0, maxWaitMs: 50 }), undefined);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

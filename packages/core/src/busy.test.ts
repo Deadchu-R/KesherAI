@@ -95,3 +95,25 @@ test("withBusy clears currentBusy when the job throws", async () => {
   );
   assert.equal(currentBusy(), undefined);
 });
+
+test("JobQueue starts a new job for the same key after the last one finished", async () => {
+  const q = new JobQueue(2);
+  let calls = 0;
+  assert.equal(await q.run("again", async () => ++calls), 1);
+  assert.equal(await q.run("again", async () => ++calls), 2);
+});
+
+test("JobQueue with limit 0 runs one job at a time", async () => {
+  const q = new JobQueue(0);
+  const first = gate();
+  let startedSecond = false;
+  const a = q.run("zero-a", () => first.promise);
+  const b = q.run("zero-b", async () => {
+    startedSecond = true;
+  });
+  await tick();
+  assert.equal(startedSecond, false);
+  first.open();
+  await Promise.all([a, b]);
+  assert.equal(startedSecond, true);
+});
