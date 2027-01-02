@@ -162,6 +162,64 @@ export function cleanMesh(mesh, o = {}) {
 }
 
 /**
+ * Finds edges shared by more than two triangles (non-manifold) and open boundary edges (one triangle), and repairs the
+ * first kind: the first two triangles on such an edge stay, every further one gets its own copy of the edge's two corners
+ * (with the same position, uv and normal), so each edge has at most two triangles. Edges are counted by corner index, so
+ * run `cleanMesh` first when doubled corners should count as one. Open boundary edges are only counted, not closed
+ * (see `fillHoles`). Nothing changes when the mesh is already manifold (the same arrays, in the same order, are returned as copies).
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, nonManifold: number, fixed: number, boundary: number, added: number}}
+ *   `nonManifold`: edges found with more than two triangles; `fixed`: how many of them are now at two or fewer;
+ *   `boundary`: open edges after the repair; `added`: corners that were duplicated
+ * @throws {CleanError} for a broken mesh or too many triangles
+ */
+export function repairNonManifold(mesh) {
+  const idx = check(mesh), n = mesh.positions.length / 3;
+  const key = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`);
+  const faces = new Map();
+  const edgesOf = (t) => [[idx[t], idx[t + 1]], [idx[t + 1], idx[t + 2]], [idx[t + 2], idx[t]]];
+  for (let t = 0; t < idx.length; t += 3) {
+    for (const [a, b] of edgesOf(t)) { const k = key(a, b), l = faces.get(k); if (l) l.push(t); else faces.set(k, [t]); }
+  }
+  // The copies each extra triangle needs: triangle start -> (corner -> new corner).
+  const copies = new Map();
+  let nonManifold = 0, added = 0;
+  const srcOf = [];
+  for (const [k, list] of faces) {
+    if (list.length <= 2) continue;
+    nonManifold++;
+    const [a, b] = k.split(",").map(Number);
+    for (const t of list.slice(2)) {
+      let c = copies.get(t);
+      if (!c) { c = new Map(); copies.set(t, c); }
+      for (const v of [a, b]) if (!c.has(v)) { c.set(v, n + added++); srcOf.push(v); }
+    }
+  }
+  const total = n + added;
+  const positions = new Float32Array(total * 3), index = Uint32Array.from(idx);
+  positions.set(mesh.positions);
+  const uv = mesh.uv ? new Float32Array(total * 2) : null, nm = mesh.normals ? new Float32Array(total * 3) : null;
+  if (uv) uv.set(mesh.uv);
+  if (nm) nm.set(mesh.normals);
+  srcOf.forEach((v, i) => {
+    positions.set(mesh.positions.subarray(v * 3, v * 3 + 3), (n + i) * 3);
+    if (uv) uv.set(mesh.uv.subarray(v * 2, v * 2 + 2), (n + i) * 2);
+    if (nm) nm.set(mesh.normals.subarray(v * 3, v * 3 + 3), (n + i) * 3);
+  });
+  for (const [t, c] of copies) for (let i = 0; i < 3; i++) { const r = c.get(index[t + i]); if (r !== undefined) index[t + i] = r; }
+  // Count again on the repaired index.
+  const after = new Map();
+  for (let t = 0; t < index.length; t += 3) {
+    for (let i = 0; i < 3; i++) { const k = key(index[t + i], index[t + (i + 1) % 3]); after.set(k, (after.get(k) ?? 0) + 1); }
+  }
+  let fixed = 0, boundary = 0;
+  for (const [k, list] of faces) if (list.length > 2 && after.get(k) <= 2) fixed++;
+  for (const c of after.values()) if (c === 1) boundary++;
+  return { positions, index, ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), nonManifold, fixed, boundary, added };
+}
+
+/**
  * Turns every triangle around (swaps two corners), so the front side becomes the back side. Positions and uv do not move.
  * @param {Uint32Array | number[]} index triangle corners
  * @returns {Uint32Array} a new list

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CleanError, OPS, analyze, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords, orientNormals, recalcNormals, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
+import { CleanError, OPS, analyze, cleanMesh, fillHoles, flipWinding, removeLoose, repairNonManifold, meshSize, opFromWords, orientNormals, recalcNormals, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
 
 /** A unit cube from 8 shared corners, 12 triangles, all facing outwards (counter-clockwise seen from outside). */
 function cube() {
@@ -248,4 +248,38 @@ test("removeLoose drops floating bits and keeps the big piece", () => {
   assert.equal(opFromWords("fill the holes"), "fill");
   assert.equal(opFromWords("remove loose pieces"), "loose");
   assert.equal(opFromWords("סגור את החורים"), "fill");
+});
+
+test("repairNonManifold splits the extra faces of a fan of three triangles on one edge", () => {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0]);
+  const uv = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1, 0.5, 0.5]);
+  const r = repairNonManifold({ positions, index: new Uint32Array([0, 1, 2, 1, 0, 3, 0, 1, 4]), uv });
+  assert.equal(r.nonManifold, 1);
+  assert.equal(r.fixed, 1);
+  assert.equal(r.added, 2);
+  assert.equal(r.positions.length / 3, 7);
+  assert.equal(r.uv.length / 2, 7);
+  assert.deepEqual(Array.from(r.index.subarray(0, 6)), [0, 1, 2, 1, 0, 3]);
+  assert.deepEqual(Array.from(r.positions.subarray(15, 21)), [0, 0, 0, 1, 0, 0]);
+  const edge01 = [0, 3, 6].filter((t) => new Set([r.index[t], r.index[t + 1], r.index[t + 2]]).has(0) && new Set([r.index[t], r.index[t + 1], r.index[t + 2]]).has(1));
+  assert.equal(edge01.length, 2);
+  assert.equal(r.boundary, 7);
+});
+
+test("repairNonManifold counts the open edges of a strip and leaves it alone", () => {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+  const r = repairNonManifold({ positions, index: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+  assert.equal(r.nonManifold, 0);
+  assert.equal(r.boundary, 4);
+  assert.equal(r.added, 0);
+  assert.deepEqual(Array.from(r.index), [0, 1, 2, 0, 2, 3]);
+});
+
+test("repairNonManifold leaves a closed cube the same", () => {
+  const c = cube();
+  const r = repairNonManifold(c);
+  assert.equal(r.nonManifold, 0);
+  assert.equal(r.boundary, 0);
+  assert.deepEqual(Array.from(r.positions), Array.from(c.positions));
+  assert.deepEqual(Array.from(r.index), Array.from(c.index));
 });
