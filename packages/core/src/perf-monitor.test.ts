@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { gunzipSync } from "node:zlib";
 import { encodeJson } from "./library.js";
-import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
+import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, noteSlowRoute, resetSlowRouteTally, SLOW_TALLY_MAX, slowRouteLine, slowRouteTally, startLoopLagMonitor } from "./perf-monitor.js";
 
 test("loop-lag line only above the threshold", () => {
   assert.equal(loopLagLine(150, 40), undefined);
@@ -18,6 +18,7 @@ test("slow-route line: only slow answers, never live streams", () => {
 });
 
 test("the hook logs the route pattern, not the address with its ids", async () => {
+  resetSlowRouteTally();
   const app = Fastify();
   const lines: string[] = [];
   logSlowRoutes(app, (l) => lines.push(l));
@@ -31,6 +32,26 @@ test("the hook logs the route pattern, not the address with its ids", async () =
   await app.close();
   assert.equal(lines.length, 1);
   assert.match(lines[0]!, /^\[perf\] slow route=GET \/api\/t\/:id ms=\d+ status=200$/);
+  const tally = slowRouteTally();
+  assert.equal(tally.length, 1);
+  assert.equal(tally[0]!.route, "GET /api/t/:id");
+  assert.equal(tally[0]!.count, 1);
+  assert.ok(tally[0]!.maxMs >= 1000);
+});
+
+test("the slow-route tally counts per pattern, keeps the slowest ones within the cap, and resets", () => {
+  resetSlowRouteTally();
+  noteSlowRoute("GET /a", 1500, 10);
+  noteSlowRoute("GET /a", 1200, 20);
+  const [a] = slowRouteTally();
+  assert.deepEqual(a, { route: "GET /a", count: 2, maxMs: 1500, lastMs: 1200, lastAt: 20 });
+  for (let i = 0; i < SLOW_TALLY_MAX + 10; i++) noteSlowRoute(`GET /r${i}`, 2000 + i, i);
+  const all = slowRouteTally();
+  assert.equal(all.length, SLOW_TALLY_MAX);
+  assert.equal(all[0]!.route, `GET /r${SLOW_TALLY_MAX + 9}`);
+  assert.ok(!all.some((t) => t.route === "GET /a"));
+  resetSlowRouteTally();
+  assert.equal(slowRouteTally().length, 0);
 });
 
 test("the loop-lag watch sees a blocked loop", async () => {

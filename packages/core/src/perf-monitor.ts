@@ -89,6 +89,58 @@ export function slowRouteLine(method: string, route: string, ms: number, status:
   return `[perf] slow route=${method} ${route.slice(0, 120)} ms=${Math.round(ms)} status=${status}`;
 }
 
+/** At most this many route patterns are kept in the slow-route tally (the slowest ones stay). */
+export const SLOW_TALLY_MAX = 50;
+
+/** How one route pattern has done on the slow-route line since the app started. */
+export interface SlowRouteTally {
+  /** The method and the route's pattern (`GET /api/x/:id`), never ids or a query string. */
+  route: string;
+  /** How many answers went over the limit. */
+  count: number;
+  /** The slowest answer (ms). */
+  maxMs: number;
+  /** The latest slow answer (ms). */
+  lastMs: number;
+  /** When the latest slow answer ended (epoch ms). */
+  lastAt: number;
+}
+
+const slowTally = new Map<string, SlowRouteTally>();
+
+/**
+ * Counts one slow answer under its route pattern. When more than {@link SLOW_TALLY_MAX} patterns are known, the one
+ * with the smallest worst time is dropped (possibly the new one).
+ *
+ * @param line - The slow-route line's method and pattern, as `METHOD /pattern`.
+ * @param ms - How long the answer took.
+ * @param at - When it ended (epoch ms).
+ */
+export function noteSlowRoute(line: string, ms: number, at: number): void {
+  const key = line.slice(0, 130);
+  const rounded = Math.round(ms);
+  const was = slowTally.get(key);
+  slowTally.set(key, { route: key, count: (was?.count ?? 0) + 1, maxMs: Math.max(was?.maxMs ?? 0, rounded), lastMs: rounded, lastAt: at });
+  if (slowTally.size <= SLOW_TALLY_MAX) return;
+  let weakest: SlowRouteTally | undefined;
+  for (const t of slowTally.values()) if (!weakest || t.maxMs < weakest.maxMs) weakest = t;
+  if (weakest) slowTally.delete(weakest.route);
+}
+
+/**
+ * The slow-route tally, slowest first (read only; numbers and route patterns).
+ *
+ * @returns Copies, at most {@link SLOW_TALLY_MAX}.
+ */
+export function slowRouteTally(): SlowRouteTally[] {
+  return [...slowTally.values()].sort((a, b) => b.maxMs - a.maxMs).map((t) => ({ ...t }));
+}
+
+/** Empties the tally (for tests). */
+export function resetSlowRouteTally(): void {
+  slowTally.clear();
+}
+
 /**
  * Starts the loop-lag watch (one histogram, read every `everyMs`; unref'd, so it never keeps the app alive).
  *
@@ -130,7 +182,10 @@ export function startLoopLagMonitor(log: (line: string) => void = console.info, 
  */
 export function logSlowRoutes(app: FastifyInstance, log: (line: string) => void = console.info): void {
   app.addHook("onResponse", async (req, reply) => {
-    const line = slowRouteLine(req.method, req.routeOptions?.url ?? (req.url.split("?")[0] ?? ""), reply.elapsedTime, reply.statusCode);
-    if (line) log(line);
+    const route = req.routeOptions?.url ?? (req.url.split("?")[0] ?? "");
+    const line = slowRouteLine(req.method, route, reply.elapsedTime, reply.statusCode);
+    if (!line) return;
+    noteSlowRoute(`${req.method} ${route.slice(0, 120)}`, reply.elapsedTime, Date.now());
+    log(line);
   });
 }
