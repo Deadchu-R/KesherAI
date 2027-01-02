@@ -63,10 +63,10 @@ async function setup(t: TestContext, store: string) {
   };
 }
 
-/** Every file under `folder`, by its path with forward slashes. */
+/** Every JSON file under `folder`, by its path with forward slashes. */
 async function files(dir: string, folder: string): Promise<Record<string, string>> {
   const found: Record<string, string> = {};
-  for (const name of (await readdir(join(dir, folder), { recursive: true, withFileTypes: true })).filter((e) => e.isFile())) {
+  for (const name of (await readdir(join(dir, folder), { recursive: true, withFileTypes: true })).filter((e) => e.isFile() && e.name.endsWith(".json"))) {
     const path = join(name.parentPath, name.name);
     found[path.slice(dir.length + 1).replaceAll("\\", "/")] = await readFile(path, "utf8");
   }
