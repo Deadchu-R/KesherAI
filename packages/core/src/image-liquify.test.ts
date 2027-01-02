@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { freezeDab, liquifyDab, liquifyStrokes, reconstructDab, strokeDabs, MODES } from "../../../plugins/image-editor/ui/liquify.js";
+import { freezeDab, liquifyDab, liquifyStrokes, reconstructDab, strokeDabs, MODES, startLiquifyPreview, previewLiquifyDab, commitLiquifyPreview } from "../../../plugins/image-editor/ui/liquify.js";
 
 /** A w*h opaque picture from f(x, y) -> grey level. */
 function grey(w: number, h: number, f: (x: number, y: number) => number): Uint8ClampedArray {
@@ -133,4 +133,23 @@ test("frozen pixels stay while the rest of the dab moves, and Thaw frees them ag
   assert.deepEqual(d, moved);
   freezeDab(mask, W, W, 30, 20, 20, true);
   assert.equal(mask[20 * W + 30], 0);
+});
+
+test("live preview warps a small copy and the commit equals the full warp of the same strokes", () => {
+  const W = 61;
+  const mk = () => grey(W, W, (x, y) => (x < 30 ? 0 : 248) | (y & 7));
+  const stroke = { mode: "push", x: 20, y: 30, toX: 40, toY: 30, radius: 15, strength: 1 };
+  const full = mk();
+  liquifyStrokes(full, W, W, [stroke]);
+  const base = mk(), keep = base.slice();
+  const pv = startLiquifyPreview(base, W, W, 0.5);
+  assert.ok(pv.sw < W && pv.sh < W);
+  let dirty: { w: number; h: number } | null = null;
+  for (const d of strokeDabs(stroke)) dirty = previewLiquifyDab(pv, d, 15, "push", 1) ?? dirty;
+  assert.deepEqual(base, keep, "the full picture is untouched while dragging");
+  assert.ok(dirty && dirty.w <= pv.sw && dirty.h <= pv.sh);
+  assert.ok(at(pv.small, pv.sw, 17, 15) < 128, "the small copy shows the pushed edge");
+  assert.ok(commitLiquifyPreview(pv, base, W, W) > 3);
+  assert.deepEqual(base, full);
+  assert.equal(previewLiquifyDab(pv, { x: 1, y: 1, dx: 0, dy: 0 }, 5, "melt"), null);
 });

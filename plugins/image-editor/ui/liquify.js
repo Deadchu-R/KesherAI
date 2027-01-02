@@ -199,3 +199,64 @@ export function liquifyStrokes(data, w, h, strokes) {
   }
   return used;
 }
+
+/**
+ * Starts a live preview of a drag: a downscaled copy of the picture that the dabs warp cheaply, plus the list of full-size
+ * dabs (the stroke's accumulated displacement, kept as the dabs that made it). The full picture is not touched until
+ * {@link commitLiquifyPreview}, which replays the same dabs once, so the final pixels equal what {@link liquifyStrokes}
+ * gives for the same strokes.
+ *
+ * @param data - RGBA bytes of the picture (read only here).
+ * @param w - Width.
+ * @param h - Height.
+ * @param scale - Size of the small copy, 0 to 1 (default 0.25).
+ * @returns The preview: `{small, sw, sh, scale, dabs}`; `small` holds the RGBA bytes to show.
+ */
+export function startLiquifyPreview(data, w, h, scale = 0.25) {
+  const sc = Math.max(1 / Math.max(w, h), Math.min(1, +scale || 0.25));
+  const sw = Math.max(1, Math.round(w * sc)), sh = Math.max(1, Math.round(h * sc));
+  const small = new Uint8ClampedArray(sw * sh * 4), px = [0, 0, 0, 0];
+  for (let y = 0; y < sh; y++) {
+    for (let x = 0; x < sw; x++) {
+      sample(data, w, h, ((x + 0.5) * w) / sw - 0.5, ((y + 0.5) * h) / sh - 0.5, px);
+      small.set([px[0], px[1], px[2], px[3]], (y * sw + x) * 4);
+    }
+  }
+  return { small, sw, sh, w, h, scale: sc, dabs: [] };
+}
+
+/**
+ * One dab of the preview: warps only the small copy (inside the dab's box) and records the dab at full size for the commit.
+ *
+ * @param pv - The preview from {@link startLiquifyPreview}.
+ * @param d - The dab `{x, y, dx, dy}` in picture pixels, as {@link strokeDabs} gives.
+ * @param r - Radius in picture pixels.
+ * @param mode - One of {@link MODES}.
+ * @param strength - 0 to 1.
+ * @returns The changed box of the small copy `{x, y, w, h}` (to redraw), or null when the dab did nothing.
+ */
+export function previewLiquifyDab(pv, d, r, mode, strength = 0.5) {
+  if (!MODES.includes(mode) || !(r >= 1)) return null;
+  const rr = Math.min(MAX_RADIUS, r), k = pv.scale;
+  pv.dabs.push({ x: d.x, y: d.y, dx: d.dx || 0, dy: d.dy || 0, r: rr, mode, strength });
+  const sr = Math.max(1, rr * k);
+  if (!liquifyDab(pv.small, pv.sw, pv.sh, d.x * k, d.y * k, sr, mode, strength, (d.dx || 0) * k, (d.dy || 0) * k)) return null;
+  const x = Math.max(0, Math.floor(d.x * k - sr)), y = Math.max(0, Math.floor(d.y * k - sr));
+  return { x, y, w: Math.min(pv.sw, Math.ceil(d.x * k + sr) + 1) - x, h: Math.min(pv.sh, Math.ceil(d.y * k + sr) + 1) - y };
+}
+
+/**
+ * Applies the recorded dabs of a preview to the full picture, once, in order (the same calls as {@link liquifyStrokes}).
+ *
+ * @param pv - The preview.
+ * @param data - RGBA bytes of the full picture as it was when the preview began (changed in place).
+ * @param w - Width.
+ * @param h - Height.
+ * @param frozen - Optional freeze mask (w*h), as for {@link liquifyDab}.
+ * @returns The number of dabs that changed something.
+ */
+export function commitLiquifyPreview(pv, data, w, h, frozen = null) {
+  let used = 0;
+  for (const d of pv.dabs) if (liquifyDab(data, w, h, d.x, d.y, d.r, d.mode, d.strength, d.dx, d.dy, frozen)) used++;
+  return used;
+}
