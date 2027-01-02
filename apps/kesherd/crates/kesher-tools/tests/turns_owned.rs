@@ -115,7 +115,7 @@ impl Setup {
         let env = Env { app: self.data.clone(), username: None, home: None, keys: Box::new(self.link), transports: Box::new(self.net.clone()), gate: Box::new(NoGate) };
         OwnedSessions::open(&self.data, Parts {
             model: Arc::new(HostModel::new(env)),
-            tools: Box::new(HostedSource::new(chat_runners(|_| None))),
+            tools: Box::new(HostedSource::new(chat_runners(|_| None, |_| None))),
             rules: Arc::new(NoRules),
             attachments: Box::new(FolderAttachments(Box::new(NoDocuments))),
             checkpoints: self.data.join("checkpoints"),
