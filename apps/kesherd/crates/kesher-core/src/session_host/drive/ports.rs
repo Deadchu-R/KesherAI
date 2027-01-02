@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 pub use crate::approval_grants::SavedRules;
+use crate::json::Value;
 use crate::session_host::SessionStore;
 use crate::turns::chat_run::{ChatModel, RunTools};
 
@@ -12,6 +13,19 @@ use super::Attachments;
 pub trait ToolSource: Send + Sync {
     /// For one run of this chat, in its folder.
     fn tools(&self, chat: &str, folder: Option<&str>) -> Box<dyn RunTools>;
+}
+
+/// No rule is read or saved: every ask stays a card.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NoSavedRules;
+
+impl SavedRules for NoSavedRules {
+    fn list(&self) -> Vec<Value> {
+        Vec::new()
+    }
+    fn change(&self, _: &dyn Fn(&[Value]) -> Vec<Value>) -> Result<(), String> {
+        Err("Rules are saved by the app.".to_string())
+    }
 }
 
 /// Checkpoints of a code chat's folder.

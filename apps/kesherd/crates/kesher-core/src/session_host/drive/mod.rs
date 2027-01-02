@@ -1,6 +1,6 @@
 //! Hosted chats whose runs happen here: the routes of an open chat (open, message, stop, queue, goal, resume) over
-//! [`SessionHost`](super::SessionHost), with everything outside behind [`Ports`]. **Nothing calls it**: the app still
-//! runs its chats. It replays the recordings `chat-open.jsonl` and `chat-queue.jsonl` (tests/session_scenarios.rs).
+//! [`SessionHost`](super::SessionHost), with everything outside behind [`Ports`]. Only `port/turn_chats.rs` calls it, and
+//! the app still runs its chats. It replays the recordings `chat-open.jsonl` and `chat-queue.jsonl` (tests/session_scenarios.rs).
 //!
 //! A guest's turn gets no tools and only the thread as shown, whatever the owner lets guests do.
 //!
@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 
 pub use attach::{Added, Attachments, FolderAttachments, NoDocuments};
 pub use owned::{OwnedSessions, Parts};
-pub use ports::{Checkpoints, Ports, RunLists, SavedRules, ToolSource};
+pub use ports::{Checkpoints, NoSavedRules, Ports, RunLists, SavedRules, ToolSource};
 pub use real::{FileLists, FolderCheckpoints};
 pub use watch::Watch;
 

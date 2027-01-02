@@ -38,6 +38,11 @@ pub(super) static GROUP: Group = Group {
         // which is checked on every request.
         ("GET", "/api/turns/owner", &[]),
         ("POST", "/api/turns/owner", &[]),
+        // A hosted chat (`port/turn_chats.rs`), only under the same lock: named by id in the data folder. A message's
+        // chat folder comes in the header, and the route asks that the chat's own folder is that one.
+        ("GET", "/api/turns/chats/:id", &[]),
+        ("POST", "/api/turns/chats/:id/messages", &[FOLDER]),
+        ("POST", "/api/turns/chats/:id/stop", &[]),
         // The routes of `port/turn_routes.rs`, which work only while kesherd holds the chat turns. The chat is named
         // by id in the data folder; each file put back comes from a record and is asked of `readable` by the route.
         ("POST", "/api/conversations/:id/undo", &[FOLDER]),

@@ -41,6 +41,9 @@ import { kesherdTarget } from "./kesherd-probe.js";
 import { startKesherdStores } from "./kesherd-stores.js";
 import { machineHandedOver, startKesherdComputer } from "./kesherd-computer.js";
 import { installRustForward } from "./rust-forward.js";
+import { HostedTurns } from "./hosted-turns.js";
+import { takeGameShot } from "./routes/game.js";
+import { turns } from "./rust-groups/turns.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
 import Fastify from "fastify";
 import { constants as zlibConstants } from "node:zlib";
@@ -872,6 +875,23 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       };
   const quickLarge = (action: Parameters<typeof changeQuickLarge>[2], end?: Parameters<typeof changeQuickLarge>[3]) =>
     changeQuickLarge(config.quickAsk, persist, action, end);
+  // The chat turns group (hosted-turns.ts): off unless chosen and ready.
+  const hostedTurns: HostedTurns = new HostedTurns({
+    config,
+    dataDir: paths.root,
+    link: () => services.kesherd ?? options.kesherd,
+    ready: options.turnsReady ?? turns.ready,
+    worker: !!worker,
+    hookCount: () => claudePlugins.hookCommands().length,
+    chat: (id) => library.getConversation(id),
+    leave: (id) => services.conversations.leaveForEngine(id),
+    gateOn: (chatGate) => !!services.conversations.gate?.on(chatGate),
+    spoke: (id) => {
+      services.conversations.touch(id);
+      services.computer.userSpoke(id);
+    },
+    gameShot: takeGameShot,
+  });
   const services: KesherServices = {
     cpuTemp,
     freeCloud,
@@ -890,6 +910,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     library,
     projectFacts,
     conversations: buildConversations({
+      turnsAway: () => hostedTurns.away(),
       quickChatTools: (code) => quickChatTools({
         ask: (input) => quickAsk.ask(input),
         setModel: (id, model) => taskInbox.setModel(id, model),
@@ -2004,6 +2025,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The groups of the move to Rust that are kesherd's: their listed routes are answered there, after every check here
   // (rust-forward.ts). Before any route is registered.
   installRustForward(app, { settings: () => config.kesherd, where: () => ({ target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }), dataDir: paths.root, ...(options.rustForwards ? { groups: options.rustForwards } : {}) });
+  hostedTurns.install(app);
+  void hostedTurns.start();
   // `[perf] slow route=… ms=…` for any answer over a second (the route pattern, never ids or query strings).
   logSlowRoutes(app);
   injectRef.app = app;
