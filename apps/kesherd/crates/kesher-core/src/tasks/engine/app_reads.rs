@@ -538,7 +538,11 @@ impl TaskEngine {
             st.expire_asks(&mut scheduler.lines, now);
             let used = st.used(Day::Today, now);
             put("today", object(vec![("date", Value::Str(day(now))), ("used", Value::number(used))]));
-            for key in ["lastFetch", "lastError", "agQuota", "agQuotaWhy", "cleanup"] {
+            if crate::tasks::worktree::remove::drive_stopped().is_some() {
+                put("cleanupPaused", Value::Bool(true));
+            }
+            // The relay's and Codex's attempts, from which the app makes the page's reports and hour bands.
+            for key in ["relayLog", "relayHealth", "relayHours", "codexLog", "lastFetch", "lastError", "agQuota", "agQuotaWhy", "cleanup"] {
                 if let Some(v) = st.member(key).filter(|v| !matches!(v, Value::Null)) {
                     put(key, v.clone());
                 }

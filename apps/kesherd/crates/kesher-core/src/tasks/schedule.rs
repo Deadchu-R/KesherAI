@@ -915,7 +915,7 @@ impl Scheduler {
     }
 
     /// The next task to start among those `pred` accepts, in line order (`pickNext`).
-    fn pick_next(st: &State, f: &Facts, pred: impl Fn(&Value) -> bool) -> Option<String> {
+    pub(crate) fn pick_next(st: &State, f: &Facts, pred: impl Fn(&Value) -> bool) -> Option<String> {
         let can: Vec<LineTask> = st.tasks().iter().filter(|t| !yes(t, "unqueued") && pred(t)).map(|t| Self::line_task(t, f)).collect();
         line_order(&can).first().map(|&i| can[i].id.clone())
     }

@@ -19,6 +19,8 @@ export interface AgentPlanAsk {
   prompt: string;
   /** GhostCLI's hour bands, when kesherd's state file has them. */
   relayHours?: { bands?: RelayHourBand[] };
+  /** The relay's last reading, when there is one. */
+  relayHealth?: { ok?: boolean; answered?: string[] };
 }
 
 /** `wait`: nothing is sent now; `refuse`: this agent may not get the task (`claude`: it goes to Claude instead). */
@@ -54,12 +56,14 @@ export async function planAgentRun(ask: AgentPlanAsk, settings: Partial<InboxSet
     if (!checks.relayOk) return { refuse: t.kind === "research" ? `Not sent to GhostCLI: the task's text looks sensitive${relayRuleMark(t, prompt, me)}.` : `not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, me)}`, claude: t.kind !== "research" };
     const wait = goodHoursWait(settings, ask.relayHours?.bands ?? [], now);
     if (wait) return { wait };
+    const pin = pinnedModel(t);
+    // While the relay does not answer, only a task the user pinned to it tries (a relay that hangs burns each task).
+    const health = pin ? undefined : ask.relayHealth;
     const listed: string[] = [];
     for (const r of RELAY_PROVIDERS) {
       const c = coder?.free?.[r.id];
-      if (c?.ready()) listed.push(...r.pick(await c.models()));
+      if (c?.ready() && health?.ok !== false) listed.push(...r.pick(await c.models()).filter((m) => !health?.answered || health.answered.includes(m)));
     }
-    const pin = pinnedModel(t);
     const order = ghostcliModelOrder((s as typeof GHOSTCLI_DEFAULTS).models, listed, pin).filter((m) => relayProviderOf(m) && inboxModelAllowed(m, false, true));
     if (pin && !order.length) return { refuse: pinnedReason(pin, "GhostCLI לא מציע אותו", "GhostCLI does not offer it"), claude: false };
     if (!order.length) return { wait: "GhostCLI has no model to offer now (check its key in Settings > Connections)." };

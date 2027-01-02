@@ -9,7 +9,7 @@
  * computer (`pc`). The GitHub sign-in token and the model connections' keys go to a loopback kesherd with an engine only, are never written or logged.
  */
 import { randomBytes } from "node:crypto";
-import { codexSettingsOf, dispatchConfigOf, heldByHours, type ChatCodeView, type ClaudeState, type CodexState, type DispatchLogRow, type DispatchRanking, type DispatchStat, type FailureSummary, type InboxApprovalAsk, type InboxRunAsk, type InboxState, type InboxTaskView, type LeaseEvent, type LimitStatusRow, type OpenWorkItem, type StepRule, type TaskReview } from "@kesher/shared";
+import { stepNote, codexSettingsOf, dispatchConfigOf, heldByHours, type ChatCodeView, type ClaudeState, type CodexState, type DispatchLogRow, type DispatchRanking, type DispatchStat, type FailureSummary, type InboxApprovalAsk, type InboxRunAsk, type InboxState, type InboxTaskView, type LeaseEvent, type LimitStatusRow, type OpenWorkItem, type StepRule, type TaskReview } from "@kesher/shared";
 import type { HandedKey } from "./kesherd-keys.js";
 import type { ChatCodeCheck, ChatCodeFields } from "./chat-code-view.js";
 import { codexCheckBlock, type CodexRunEnd } from "./codex-exec.js";
@@ -17,6 +17,7 @@ import { measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
 import type { MessageAskInfo, TaskEngine } from "./inbox-engine.js";
 import type { TaskInboxDeps } from "./inbox-runner.js";
 import { checkAgentFiles, checkAgentRun, planAgentRun, checkResearchModel } from "./kesherd-agent-run.js";
+import { noteRelayHour, probeRelay, withRelayViews, type RelaySaved } from "./kesherd-relay.js";
 import { guardedCoderRun } from "./kesherd-coder-guard.js";
 import { KesherdHostChannel, kesherdFail as fail, sendKesherd, type KesherdWire } from "./kesherd-host.js";
 import type { KesherdLink, KesherdTarget } from "./kesherd-probe.js";
@@ -224,12 +225,20 @@ export class KesherdTaskEngine implements TaskEngine {
       }
       case "agent.plan":
         return planAgentRun(a as unknown as Parameters<typeof planAgentRun>[0], h.settings(), h.coder, h.me);
+      case "relay.note":
+        return noteRelayHour(a as RelaySaved);
+      case "relay.probe":
+        return probeRelay(a as RelaySaved, h.settings(), h.coder);
       case "coder.run": {
         checkAgentRun(a, h.settings(), h.me);
         await checkAgentFiles(a, h.settings().repo, h.git);
         // The run's limits are held here (kesherd-coder-guard.ts; no rescue hint yet); the model is checked by `run` itself.
         const o = a as unknown as Parameters<NonNullable<KesherdEngineHost["coder"]>["run"]>[0];
-        return guardedCoderRun(need(h.coder), { worktree: str(a.worktree), title: str(a.title), prompt: str(a.prompt), model: str(a.model), ...(o.paths ? { paths: o.paths } : {}), ...(o.run ? { run: o.run } : {}), ...(o.thinking ? { thinking: o.thinking } : {}) }, h.settings(), signal);
+        return guardedCoderRun(need(h.coder), { worktree: str(a.worktree), title: str(a.title), prompt: str(a.prompt), model: str(a.model), ...(o.paths ? { paths: o.paths } : {}), ...(o.run ? { run: o.run } : {}), ...(o.thinking ? { thinking: o.thinking } : {}) }, h.settings(), signal, (n, step) => {
+          const id = (a.run as { taskId?: unknown } | undefined)?.taskId;
+          // The card's "what it does" and its count; a step that cannot be told is left out.
+          if (typeof id === "string") void this.call("coderStep", [id, n, ...(step ? [stepNote(step.tool, step.args, Date.now(), step.error || false)] : [])]).catch(() => undefined);
+        });
       }
       case "research.ready":
         return h.research?.ready() ?? false;
@@ -395,7 +404,7 @@ export class KesherdTaskEngine implements TaskEngine {
 
   /** @inheritdoc */
   state(here: boolean, tzOffsetMinutes?: number): Promise<InboxState> {
-    return this.route("GET", tzOffsetMinutes === undefined ? "" : `?tz=${tzOffsetMinutes}`, undefined, here ? "pc" : undefined);
+    return this.route<InboxState>("GET", tzOffsetMinutes === undefined ? "" : `?tz=${tzOffsetMinutes}`, undefined, here ? "pc" : undefined).then((s) => withRelayViews(s, tzOffsetMinutes));
   }
   /** @inheritdoc */
   list(): Promise<InboxTaskView[]> {

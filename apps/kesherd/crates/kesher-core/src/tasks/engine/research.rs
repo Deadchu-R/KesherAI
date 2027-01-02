@@ -124,13 +124,15 @@ impl TaskEngine {
         let Some(engine) = self.me.upgrade() else { return Ok(()) };
         let Some(running) = self.host.begin_run() else { return Ok(()) };
         {
+            let limit = self.lane_limit(by);
             let mut coding = locked(&self.coding);
-            if coding.iter().any(|(l, _)| l == by) {
+            if coding.iter().filter(|(l, _)| l == by).count() >= limit || coding.iter().any(|(_, t)| *t == id) {
                 return Ok(());
             }
             coding.push((by.to_string(), id.clone()));
         }
-        let free = move |engine: &TaskEngine| locked(&engine.coding).retain(|(l, _)| l != by);
+        let held = id.clone();
+        let free = move |engine: &TaskEngine| locked(&engine.coding).retain(|(_, t)| *t != held);
         let _starting = match self.claim_start(&id) {
             Ok(Claimed::Go(starting)) => starting,
             refused => {
@@ -210,12 +212,23 @@ impl TaskEngine {
                 Ok(())
             })
             .map_err(|e| NoReport::Failed(e.error))?;
-            match researcher.write(&asked, Some(model), wait, stop) {
+            let from = self.host.now();
+            let said = researcher.write(&asked, Some(model), wait, stop);
+            let (status, why) = match &said {
+                Ok(_) => ("done", None),
+                Err(NoReport::Failed(why)) if is_quota_error(why) => ("rate-limited", None),
+                _ => ("failed", stop.load(Ordering::SeqCst).then_some("stop")),
+            };
+            self.note_relay(id, model, status, self.host.now() - from, why).map_err(|e| NoReport::Failed(e.error))?;
+            match said {
                 Err(NoReport::Failed(why)) if !stop.load(Ordering::SeqCst) && (is_quota_error(&why) || is_provider_transient_error(&why)) => {
                     let now = self.host.now();
                     let (until, named) = quota_until(&why, now);
                     let until = if !is_quota_error(&why) { now + BUSY_MS } else if named && until > now { until } else { now + 3_600_000.0 };
                     self.cool(&GHOSTCLI, model, until).map_err(NoReport::Failed)?;
+                    if is_quota_error(&why) {
+                        self.note_limit("ghostcli", &why).map_err(|e| NoReport::Failed(e.error))?;
+                    }
                     last = NoReport::Failed(why);
                 }
                 said => return said,
@@ -318,6 +331,11 @@ impl TaskEngine {
         let ghost_on = !matches!(settings.get("ghostcli").and_then(|g| g.get("enabled")), Some(Value::Bool(false)));
         let to_ghost = !gh && out.status == "deferred-quota" && !out.search && word(&task, "executor") == "auto" && ghost_on && self.writes_about(&task) && self.host.coder().is_some_and(|c| c.has_key("ghostcli"));
         if !gh && out.status == "deferred-quota" && !out.search {
+            if let Some(note) = &out.note {
+                if note.contains("limit was reached") {
+                    self.note_limit("gemini", note)?;
+                }
+            }
             let until = out.retry_at.unwrap_or(now + 3_600_000.0);
             self.change(|st| {
                 st.set_member("geminiUntil", Value::number(until));
@@ -405,6 +423,9 @@ impl TaskEngine {
             scheduler.take_actions()
         };
         self.act(actions)?;
+        if status == "failed" {
+            self.tell_failed_on_most(id)?;
+        }
         if status == "deferred-quota" {
             self.quota_failover()?;
         }

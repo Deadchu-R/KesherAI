@@ -16,9 +16,10 @@ type Coder = NonNullable<TaskInboxDeps["coder"]>;
  * @param ask - The run, without its signal and step callback.
  * @param settings - The inbox settings now.
  * @param signal - Ends when the engine cancels the run.
+ * @param told - Hears each step, for the task's card.
  * @returns The run's answer; a limit reached stops the run and rejects with the app's stop note.
  */
-export async function guardedCoderRun(coder: Coder, ask: Omit<Parameters<Coder["run"]>[0], "signal" | "onStep">, settings: ReturnType<TaskInboxDeps["settings"]>, signal: AbortSignal): ReturnType<Coder["run"]> {
+export async function guardedCoderRun(coder: Coder, ask: Omit<Parameters<Coder["run"]>[0], "signal" | "onStep">, settings: ReturnType<TaskInboxDeps["settings"]>, signal: AbortSignal, told?: Parameters<Coder["run"]>[0]["onStep"]): ReturnType<Coder["run"]> {
   // The task's size is not sent: the budget of a large one, so no run is stopped sooner than the app's runner would.
   const limits = limitsFor(0, { ...settings, maxRequests: requestBudget({ size: "L" }, settings.maxRequests) });
   const watch = new RunWatch(limits, Date.now);
@@ -38,6 +39,7 @@ export async function guardedCoderRun(coder: Coder, ask: Omit<Parameters<Coder["
       ...ask,
       signal: AbortSignal.any([signal, guard.signal]),
       onStep: (n, step) => {
+        told?.(n, step);
         for (; seen < n; seen++) halt(watch.step(seen === n - 1 && step ? step : { tool: "step", args: seen }));
       },
     });

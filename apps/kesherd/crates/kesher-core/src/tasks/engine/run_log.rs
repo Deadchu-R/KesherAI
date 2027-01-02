@@ -112,6 +112,10 @@ impl TaskEngine {
             ("paid", f64::from(u8::from(!free(&task)))),
         ];
         self.usage_append(entry(&task, "run-end", level, numbers, &why), now);
+        // A full drive is not the task's failure: cleaned and put back, without spending its retry.
+        if next.is_none() {
+            self.no_space_retry(id)?;
+        }
         Ok(next)
     }
 }

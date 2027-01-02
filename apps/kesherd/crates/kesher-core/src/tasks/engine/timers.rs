@@ -67,7 +67,10 @@ impl TaskEngine {
                 Tick::Lines => self.lines_tick(),
                 Tick::Sync => self.sync(),
                 Tick::Loop => self.loop_tick(),
-                Tick::Space => self.space_tick(),
+                Tick::Space => {
+                    self.relay_tick();
+                    self.space_tick()
+                }
             };
             first = first.and(done);
         }

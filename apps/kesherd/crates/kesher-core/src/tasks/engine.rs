@@ -38,6 +38,7 @@ mod free;
 mod savings;
 mod seat;
 mod server_cut;
+mod relay;
 mod space;
 mod tenure;
 mod stale;
@@ -63,6 +64,7 @@ pub use tenure::Tenure;
 use super::agy_run::Control;
 use super::api::{QueueExecutor, TaskLines};
 use super::engine_api::{Call, Engine};
+use super::outcome::search_retry_due;
 use super::policy::scan_diff;
 use super::queue_file::QueueFile;
 use super::schedule::{How, Scheduler};
@@ -219,6 +221,10 @@ pub struct TaskEngine {
     again: Mutex<Vec<String>>,
     /// When the work folders were last swept, ms.
     swept_at: Mutex<f64>,
+    /// When the relay's check was last asked for, ms.
+    probed_at: Mutex<f64>,
+    /// GhostCLI runs one at a time until then, after "too many at once" (ms).
+    ghostcli_serial: Mutex<f64>,
     /// The room on the drives (`space.rs`).
     room: Mutex<space::Room>,
     /// Executors held without a running task, and since when (`orphanStops`).
@@ -342,6 +348,8 @@ impl TaskEngine {
             messages: Mutex::default(),
             // The first sweep is due a full period after the start.
             swept_at: Mutex::default(),
+            probed_at: Mutex::default(),
+            ghostcli_serial: Mutex::default(),
             room: Mutex::default(),
             restored: Mutex::default(),
             again: Mutex::default(),
@@ -410,6 +418,16 @@ impl TaskEngine {
                 }
                 let run_by = word(t, "runBy").to_string();
                 let waiting = if matches!(run_by.as_str(), "local" | "opus") { "queued" } else { "waiting" };
+                // Research that failed only because the search found nothing goes back once (`requeueSearchFailures`).
+                if word(t, "status") == "failed" && matches!(run_by.as_str(), "gemini" | "ghostcli") && search_retry_due(word(t, "note"), !word(t, "searchRetry").is_empty()) {
+                    let was: String = word(t, "note").chars().take(300).collect();
+                    set(t, "status", Value::text("deferred-quota"));
+                    set(t, "searchRetry", Value::text("waiting"));
+                    set(t, "retryAt", Value::number(now));
+                    set(t, "resultWritten", Value::Bool(false));
+                    set(t, "note", Value::text(&format!("Back in the queue once: {was} (the web search, not the model).")));
+                    unset(t, "endedAt");
+                }
                 if word(t, "status") == "skipped" && word(t, "note") == MOVING {
                     set(t, "status", Value::text(waiting));
                     unset(t, "endedAt");
@@ -989,6 +1007,14 @@ impl TaskEngine {
                 self.edit(&id, |st| st.set_priority(&id, &priority))
             }
             "list" => self.tasks().map(Value::Arr),
+            // One step of a run the app does (`coder.run`): the card's count and its last 12 steps.
+            "coderStep" => {
+                let (id, steps, note) = match args {
+                    Value::Arr(a) => (arg(0), a.get(1).and_then(Value::as_f64), a.get(2).filter(|n| matches!(n, Value::Obj(_))).cloned()),
+                    _ => (String::new(), None, None),
+                };
+                self.coder_step(&id, steps.unwrap_or(0.0), note)
+            }
             "recheckSensitivity" => self.recheck_sensitivity(),
             "workList" => Ok(self.work_list().map_or(Value::Null, Value::Str)),
             "docFiles" => Ok(self.doc_files(&match args {

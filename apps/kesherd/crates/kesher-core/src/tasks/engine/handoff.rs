@@ -179,7 +179,7 @@ impl TaskEngine {
     pub(super) fn hand_over(&self, id: &str, ended: &run::Ended) -> Result<Option<&'static str>, Refusal> {
         let task = self.task(id)?;
         let status = word(&task, "status").to_string();
-        let worth = ended.hand_on && !ended.stuck && handoff_worth(&status, ended.files, ended.pushed, word(&task, "summary"), ended.blocked);
+        let worth = !self.no_space_due(&task) && ended.hand_on && !ended.stuck && handoff_worth(&status, ended.files, ended.pushed, word(&task, "summary"), ended.blocked);
         if !worth {
             return Ok(None);
         }

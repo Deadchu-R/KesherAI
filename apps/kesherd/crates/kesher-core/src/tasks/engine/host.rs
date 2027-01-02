@@ -97,6 +97,11 @@ impl Coder for AppCoder {
         self.0.ask("agent.plan", ask.clone(), ASK).map_err(|e| format!("{e:?}"))
     }
 
+    fn relay(&self, call: &'static str, ask: &Value) -> Result<Value, String> {
+        // A check tries each model of the relay, so it may take minutes.
+        self.0.ask(call, ask.clone(), RUN).map_err(|e| format!("{e:?}"))
+    }
+
     fn has_key(&self, connection: &str) -> bool {
         let args = object(vec![("id", Value::text(connection)), ("do", Value::text("ready"))]);
         matches!(self.0.ask("coder.free", args, ASK), Ok(Value::Bool(true)))

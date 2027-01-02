@@ -2,11 +2,14 @@
 //! guard (`drive_guard.rs`): no run starts while the project's drive is away or a drive is short of room. Change them
 //! together; `tests/fixtures/task-space.json` holds both runners to the same notes.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::runs::object;
 use super::*;
 use crate::drive_guard::{DriveGuard, LOW_SPACE_NOTE};
+use crate::tasks::worktree::remove::drive_stopped;
 use crate::tasks::schedule::{iso, DRIVE_NOTE};
 
 const GB: u64 = 1 << 30;
@@ -16,6 +19,14 @@ const CLEAN_BELOW: u64 = 60 * GB;
 const MIN_FREE: u64 = 10 * GB;
 /// How a note of a task that waits for room on the work folders' drive begins.
 const SHORT: &str = "Waiting for disk space:";
+const REQUEUED: &str = "The drive was full: the task is back in line and starts once there is room. / הדיסק היה מלא: המשימה חזרה לתור ותתחיל כשיהיה מקום.";
+const PAUSED: &str = "Cleanup paused after a drive error; it resumes by itself. Check the drive. / הניקוי בהשהיה אחרי תקלה בכונן, ויחזור לבד. כדאי לבדוק את הכונן.";
+
+/// Whether a failure's text says a drive was full (git, npm, cargo, Windows).
+fn no_space(text: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    ["enospc", "no space left on device", "not enough space on the disk", "(os error 112)"].iter().any(|w| text.contains(w))
+}
 
 /// What the drives were like, and what the sweeps freed since the start.
 #[derive(Default)]
@@ -26,6 +37,10 @@ pub(super) struct Room {
     total: u64,
     /// The last sweep that freed something: when, and how much.
     last: Option<(f64, u64)>,
+    /// How often each task went back in line after a full drive.
+    tries: HashMap<String, u8>,
+    /// The pause after drive errors was told.
+    pause_told: bool,
 }
 
 impl TaskEngine {
@@ -86,6 +101,73 @@ impl TaskEngine {
         }))
     }
 
+    /// A start that would be held for room sweeps first (`spaceHold`), at most every ten minutes.
+    pub(super) fn make_room(&self) -> Result<(), Refusal> {
+        let settings = self.host.settings();
+        let in_line = self.tasks()?.iter().any(|t| ["waiting", "queued"].contains(&word(t, "status")));
+        if in_line && self.work_free(word(&settings, "repo")).is_some_and(|free| free < MIN_FREE) {
+            self.sweep_now(false)?;
+        }
+        Ok(())
+    }
+
+    /// A task that failed because the drive was full: cleans and puts it back in line (at most twice), where it waits
+    /// until there is room (`retryNoSpace`).
+    pub(super) fn no_space_retry(&self, id: &str) -> Result<(), Refusal> {
+        let task = self.task(id)?;
+        if !self.no_space_due(&task) {
+            return Ok(());
+        }
+        *locked(&self.room).tries.entry(id.to_string()).or_default() += 1;
+        self.sweep_now(true)?;
+        let run_by = word(&task, "runBy").to_string();
+        let status = if run_by == "local" || run_by == "opus" { "queued" } else { "waiting" };
+        self.change(|st| {
+            if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
+                set(t, "status", Value::text(status));
+                set(t, "note", Value::text(REQUEUED));
+                set(t, "resultWritten", Value::Bool(false));
+                unset(t, "endedAt");
+            }
+            Ok(())
+        })?;
+        if run_by == "antigravity" {
+            self.scheduled(|scheduler, st, s, f| {
+                scheduler.make_ask(st, s, f, id, None, false);
+                Ok(())
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Whether the task's failure is a full drive and it may still go back in line.
+    pub(super) fn no_space_due(&self, task: &Value) -> bool {
+        let mut text = word(task, "note").to_string();
+        if let Some(Value::Arr(checks)) = task.get("checks") {
+            for check in checks.iter().filter(|c| !yes(c, "ok")) {
+                text.push(' ');
+                text.push_str(word(check, "note"));
+            }
+        }
+        word(task, "status") == "failed" && no_space(&text) && locked(&self.room).tries.get(word(task, "id")).copied().unwrap_or(0) < 2
+    }
+
+    /// Says once per pause that the cleanup stopped itself after drive errors (`tellCleanupPause`).
+    fn tell_cleanup_pause(&self) {
+        let paused = drive_stopped().is_some();
+        if !std::mem::replace(&mut locked(&self.room).pause_told, paused) && paused {
+            let head = self.en_unless_hebrew("הניקוי בהשהיה: תקלה בכונן", "Cleanup paused: drive error");
+            let body = PAUSED.split(" / ").nth(usize::from(!self.host.english())).unwrap_or(PAUSED);
+            self.host.note(&object(vec![
+                ("notify", Value::text(head)),
+                ("body", Value::text(body)),
+                ("path", Value::text("#/task-inbox")),
+                ("phone", Value::Bool(true)),
+                ("category", Value::text("bigTasks")),
+            ]));
+        }
+    }
+
     /// Every few minutes: sweeps when the work drive runs low, and wakes the agents once there is room again.
     pub(super) fn space_tick(&self) -> Result<(), Refusal> {
         let settings = self.host.settings();
@@ -93,6 +175,7 @@ impl TaskEngine {
         if self.work_free(repo).is_some_and(|free| free < CLEAN_BELOW) {
             self.sweep_now(false)?;
         }
+        self.tell_cleanup_pause();
         if !yes(&settings, "enabled") || yes(&settings, "paused") || !self.waits_for_room()? {
             return Ok(());
         }
@@ -134,6 +217,9 @@ impl TaskEngine {
             out.push(("lastAt".to_string(), Value::Str(iso(at))));
         }
         out.push(("waiting".to_string(), Value::Bool(waiting)));
+        if drive_stopped().is_some() {
+            out.push(("cleanupPaused".to_string(), Value::Bool(true)));
+        }
         Ok(Value::Obj(out))
     }
 }
