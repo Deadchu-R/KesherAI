@@ -215,5 +215,11 @@ test("each hub view draws the fewest and fullest payloads the PC's checked reade
   const { parseTaskChatAnswer } = await import("../../../packages/shared/src/hub-task-chat.js");
   for (const kind of ["reply", "applied", "cancelled", "refused", "undone", "log"]) onChatAnswer(parseTaskChatAnswer({ chatId: `c-${kind}`, kind })!, render);
   draw("task chat", taskChatPanel({ device, render }) as never);
+  // A PC that did not carry out an answer says so: the "sent" mark goes and its words show on the entry.
+  const asked = device.waiting()[0]!;
+  device.approvalActions.set(`${asked.pc.id}/${asked.item.requestId}`, "allow");
+  d.onCommandResult(asked.item.requestId, asked.item.conversationId, false, "Not done: too old.");
+  assert.equal(device.waiting()[0]!.sent, undefined);
+  assert.match(waitingSection({ device, render, openAgent: () => undefined })!.textContent!, /Not done: too old\./);
   assert.deepEqual(loggedErrors.map(String), []);
 });

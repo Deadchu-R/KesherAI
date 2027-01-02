@@ -118,6 +118,8 @@ export class HubDevice {
      */
     approvals = new Map();
     approvalActions = new Map();
+    /** Answers and stops a PC did not carry out, in its words, by request id or run id; gone when sent again. */
+    refused = new Map();
     /**
      * Each PC's shared task board (its newest sealed snapshot, in memory; the PC sends it again when the page connects),
      * and the board commands sent from here by `<pc id>/<task id>`: waiting for the PC, then its answer.
@@ -785,6 +787,9 @@ export class HubDevice {
         const env = await sealMessage({ from: id.deviceId, to: pc.id, kind }, body, id.privateKey, pc.publicKey);
         if (!(await this.sendEnv(env)))
             return false;
+        this.refused.delete(c.runId);
+        if (c.state.waiting)
+            this.refused.delete(c.state.waiting.requestId);
         this.agentActions.set(`${c.deviceId}/${c.runId}`, action);
         this.changed();
         return true;
@@ -1138,6 +1143,8 @@ export class HubDevice {
      * acted answers yes; a "no" is shown only when every PC said no (the last one's words).
      */
     onCommandResult(commandId, taskId, ok, text, ask) {
+        if (!ok && this.onRefusedAnswer(commandId, text))
+            return;
         for (const sent of this.boardActions.values()) {
             if (sent.commandId !== commandId)
                 continue;
@@ -1170,6 +1177,21 @@ export class HubDevice {
             return;
         a.result = { ok, text };
         this.changed();
+    }
+    /** A PC's no to an approval answer or a stop (named by its request or run): it may be pressed again. */
+    onRefusedAnswer(id, text) {
+        let found = false;
+        for (const key of this.approvalActions.keys())
+            if (key.endsWith(`/${id}`))
+                found = this.approvalActions.delete(key);
+        for (const c of this.agents.values())
+            if ((c.runId === id || c.state.waiting?.requestId === id) && this.agentActions.delete(`${c.deviceId}/${c.runId}`))
+                found = true;
+        if (!found)
+            return false;
+        this.refused.set(id, text);
+        this.changed();
+        return true;
     }
     /**
      * Everything waiting for the owner now, on the PCs that are on: their approvals (newest first), with the PC.
@@ -1210,6 +1232,7 @@ export class HubDevice {
         const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "approval_answer" }, { type: "approval_answer", requestId: a.requestId, conversationId: a.conversationId, decision, ...(mins ? { forMinutes: mins } : {}), ...(edit ? { edited: edit } : {}), at: Date.now() }, id.privateKey, pc.publicKey);
         if (!(await this.sendEnv(env)))
             return false;
+        this.refused.delete(a.requestId);
         this.approvalActions.set(`${pc.id}/${a.requestId}`, edit ? "edit" : mins ? "while" : decision);
         this.changed();
         return true;

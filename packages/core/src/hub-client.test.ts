@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateHubKeys, openEnvelope, pairChannel, sealMessage, type HubFrame, type SealedBody, type SealedEnvelope } from "@kesher/shared";
+import { CommandMemory } from "./hub-command-memory.js";
 import type { InboxTaskView } from "@kesher/shared";
 import { afterUtcMidnight, askNoteOf, cleanHubUrl, HubClient, hubInboxTask, QUOTAS_MS, type HubClientDeps, type HubSettings, type HubSocketEvents } from "./hub-client.js";
 import { TaskBoard } from "./task-board.js";
@@ -499,15 +500,48 @@ test("commands with a send time: old or far-future ones are not carried out; wit
   await send("early", now + 6 * 60_000);
   assert.deepEqual(did, []);
   const replies = r.sent.filter((f) => f.t === "send" && (f.env as SealedEnvelope).kind === "command_result").map((f) => f.env as SealedEnvelope);
-  assert.equal(replies.length, 2);
-  const reply = (await openEnvelope(replies[0]!, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "command_result" }>;
-  assert.deepEqual([reply.commandId, reply.ok], ["old", false]);
-  assert.match(reply.text, /clocks/);
+  // The phone is told of each, by the command, the approval asked and the run stopped.
+  const told: Array<Extract<SealedBody, { type: "command_result" }>> = [];
+  for (const env of replies) told.push((await openEnvelope(env, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "command_result" }>);
+  assert.deepEqual(told.map((m) => [m.commandId, m.ok]), ["old", "old", "old", "early", "early", "early"].map((id) => [id, false]));
+  assert.match(told[0]!.text, /clocks/);
   // Waited at the hub for the PC, within what a command may wait there.
   await send("waited", now - 29 * 60_000);
   await send("now", Date.now());
   await send("legacy", undefined);
   assert.deepEqual(did, ["waited", "now", "legacy"].flatMap((id) => ["inbox-run", `answer ${id}`, `cancel ${id}`]));
+});
+
+test("a command delivered again is not carried out again: with a shorter ttl, and after a restart", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "hub-taken-"));
+  const phone = await generateHubKeys(false);
+  const presence = [{ id: "dphone", name: "Phone", kind: "phone", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} }];
+  const did: string[] = [];
+  let now = Date.now();
+  let env: SealedEnvelope | undefined;
+  let key: Awaited<ReturnType<typeof rig>>["s"]["key"];
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  for (const start of ["first", "after a restart"]) {
+    const r = await rig();
+    const deps = (r.client as unknown as { deps: Record<string, unknown> }).deps;
+    deps.inboxCommand = async (action: string) => (did.push(`${start}: ${action}`), { ok: true, text: "Done." });
+    deps.now = () => now;
+    (r.client as unknown as { commands: CommandMemory }).commands = new CommandMemory(join(dir, "taken.json"), () => now);
+    if (key) r.s.key = key;
+    await r.client.pair();
+    for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+    key = r.s.key;
+    const pcPub = await (await import("@kesher/shared")).importPrivateJwk(key!).then((k) => k.publicKey);
+    await r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence }));
+    env ??= await sealMessage({ from: "dphone", to: "dpc", kind: "command" }, { type: "command", commandId: "k1", action: "inbox-run", taskId: "agy-1", at: now }, phone.privateKey, pcPub);
+    // The ttl is outside the seal: whoever passes the envelope on can set it.
+    await r.client.onMessage(JSON.stringify({ t: "deliver", env: { ...env, ttl: 0 } }));
+    now += 20 * 60_000;
+    await r.client.onMessage(JSON.stringify({ t: "deliver", env: { ...env, ttl: 0 } }));
+    r.client.stop();
+    await r.done();
+  }
+  assert.deepEqual(did, ["first: inbox-run"]);
 });
 
 test("board: one sealed snapshot to the online phones, on change only; a board command from a phone is applied as Roee", async (t) => {

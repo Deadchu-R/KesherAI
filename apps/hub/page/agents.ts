@@ -196,6 +196,7 @@ function card(v: AgentsView, c: AgentCard, now: number, pc: HubPresence | undefi
     doing ? doingLine(doing) : null,
     line ? h("div", { class: `sm wrapl${st === "waiting" ? " warn" : ""}`, dir: "auto" }, line) : null,
     label.note ? noteLine(label.note) : null,
+    v.device.refused.has(c.runId) ? h("div", { class: "sm warn wrapl", role: "alert", dir: "auto" }, v.device.refused.get(c.runId)!) : null,
     st === "waiting" ? actions(v, c, pc) : null,
     rw ? runWaitActions(v.device, c, rw) : null,
   );
@@ -414,6 +415,7 @@ function agentDetail(v: AgentsView, c: AgentCard, now: number): HTMLElement {
     h("div", { class: "row wrap" }, h("span", { class: `dot ${rw ? "ask" : STATE[st].dot}`, "aria-hidden": "true" }), h("h1", { class: "grow min0 wrapl", dir: "auto" }, name || s.title), rw ? runWaitTag() : stateTag(st)),
     name ? h("div", { class: "sm mut wrapl", dir: "auto" }, L("משימה: ", "Task: "), s.title) : null,
     h("div", { class: "row wrap mut sm" }, `${src.icon} ${L(src.he, src.en)}`, " · ", `${deviceIcon(pc?.kind)} ${pc?.name ?? L("מחשב", "PC")}`, s.model ? h("span", { class: "chip" }, s.model) : null, " · ", L("התחיל ", "started ") + when(s.startedAt)),
+    v.device.refused.has(c.runId) ? h("div", { class: "note bad-note", role: "alert", dir: "auto" }, v.device.refused.get(c.runId)!) : null,
     st === "waiting" ? h("section", { class: "card pad stack pin" }, h("b", { class: "warn" }, waitText(c)), actions(v, c, pc)) : rw ? h("section", { class: "card pad stack pin" }, h("b", { class: "warn" }, rw.expired ? L("הבקשה להפעיל פגה. המשימה ממתינה ל\"הפעל\".", "The ask to run it expired. The task is waiting for Run.") : L("ממתין ל\"הפעל\"", "Waiting for Run")), runWaitActions(v.device, c, rw)) : st === "stale" ? h("div", { class: "note bad-note" }, s.source === "claude-chat" ? L(`הצ׳אט לא דיווח על הסוכן מאז ${when(c.at)}. ייתכן שהסתיים בלי דיווח.`, `The chat has not reported on this agent since ${when(c.at)}. It may have ended without a report.`) : L(`לא הגיע דופק מהסוכן מאז ${when(c.at)}. ייתכן שנתקע או שהמחשב נרדם.`, `No heartbeat from the agent since ${when(c.at)}. It may be stuck, or the PC is asleep.`)) : null,
     st !== "waiting" ? actions(v, c, pc) : null,
     h(
