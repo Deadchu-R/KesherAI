@@ -60,6 +60,10 @@ impl ChatModel for Held<Arc<dyn ChatModel>> {
         self.held(|_| ()).ok_or(AWAY)?;
         self.inner.turn(request, stop)
     }
+    fn turn_streaming(&self, request: &ModelRequest, stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
+        self.held(|_| ()).ok_or(AWAY)?;
+        self.inner.turn_streaming(request, stop, on_text)
+    }
     fn for_chat(&self, record: &Value) -> Option<Arc<dyn ChatModel>> {
         let inner = self.inner.for_chat(record)?;
         Some(Arc::new(Held { data: self.data.clone(), inner }))

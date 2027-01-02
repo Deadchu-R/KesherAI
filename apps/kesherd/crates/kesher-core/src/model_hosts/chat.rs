@@ -170,15 +170,22 @@ impl ChatModel for HostModel {
     }
 
     fn turn(&self, request: &ModelRequest, stop: &AtomicBool) -> Result<ModelReply, String> {
+        self.turn_streaming(request, stop, &mut |_| {})
+    }
+
+    fn turn_streaming(&self, request: &ModelRequest, stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
         let choice = choose(&self.env.app, &self.facts.model_id)?;
         let settings = std::fs::read_to_string(self.env.app.join("config.json")).ok().and_then(|t| Value::parse(&t)).ok_or("the settings could not be read, so nothing is sent")?;
         let mut call = Call { env: &self.env, facts: &self.facts, choice, settings, stop, held: None };
         let started = Instant::now();
         let clock = move || 1.0 + started.elapsed().as_secs_f64() * 1000.0;
-        let reply = run_turn(&mut call, &TurnHooks::default(), &self.facts.model_id, &request.to_value(), &clock, &mut |_| {}).map_err(|e| e.message)?;
+        let reply = run_turn(&mut call, &TurnHooks::default(), &self.facts.model_id, &request.to_value(), &clock, &mut |text| on_text(text)).map_err(|e| e.message)?;
         ModelReply::from_value(&reply).ok_or_else(|| "the model's answer could not be read".to_string())
     }
 }
+
+/// The most of a refusal that is kept.
+const ERROR_KEPT: usize = 64 * 1024;
 
 /// The key's least part that is looked for where a cut answer may end with it.
 const KEY_PART: usize = 4;
@@ -257,17 +264,28 @@ impl Call<'_> {
             headers: headers.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect(),
             body: anthropic_request::tool_body(asked, &self.choice.model, &settings, TtlMode::Short, false).into_bytes(),
         };
+        // Read as it comes. A refusal's body holds no event, so its text is kept beside for the error.
         let mut answer = Vec::new();
-        let status = self.env.transports.open(&self.choice.base)?.send(&request, self.stop, &mut |piece| answer.extend_from_slice(piece))?;
+        let (mut reader, mut turn) = (SseReader::default(), anthropic_stream::ToolTurn::default());
+        let mut failed = None;
+        let status = self.env.transports.open(&self.choice.base)?.send(&request, self.stop, &mut |piece| {
+            answer.extend_from_slice(&piece[..piece.len().min(ERROR_KEPT.saturating_sub(answer.len()))]);
+            for data in reader.push(piece) {
+                if failed.is_none() {
+                    failed = turn.push(&data, on_text).err();
+                }
+            }
+        })?;
         if !(200..300).contains(&status) {
             let said = without_key(&String::from_utf8_lossy(&answer), Some(key));
             return Err(format!("{status}: {}", kesher_base::js::head(&said, 300)));
         }
-        let (mut reader, mut turn) = (SseReader::default(), anthropic_stream::ToolTurn::default());
-        for data in reader.push(&answer).into_iter().chain(reader.end()) {
-            turn.push(&data, on_text)?;
+        if let Some(data) = reader.end() {
+            if failed.is_none() {
+                failed = turn.push(&data, on_text).err();
+            }
         }
-        Ok(turn.finish())
+        failed.map_or_else(|| Ok(turn.finish()), Err)
     }
 }
 

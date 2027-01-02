@@ -16,6 +16,13 @@ use crate::json::Value;
 pub trait ChatModel: Send + Sync {
     /// One model call: the messages and tools in, text and tool calls out; it ends with an error once `stop` is set.
     fn turn(&self, request: &ModelRequest, stop: &AtomicBool) -> Result<ModelReply, String>;
+    /// [`ChatModel::turn`] with the text handed over as it is written. A model that does not stream hands it over
+    /// when the answer is whole.
+    fn turn_streaming(&self, request: &ModelRequest, stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
+        let reply = self.turn(request, stop)?;
+        on_text(&reply.text);
+        Ok(reply)
+    }
     /// The model of one chat, from its record (`modelId`, `thinking` and the rest); `None` when this one serves every
     /// chat.
     fn for_chat(&self, _record: &Value) -> Option<std::sync::Arc<dyn ChatModel>> {
@@ -95,14 +102,16 @@ struct Model<'a>(&'a dyn ChatModel);
 
 impl ModelTurn for Model<'_> {
     fn turn(&mut self, request: &ModelRequest, stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
-        let reply = self.0.turn(request, stop);
+        let reply = self.0.turn_streaming(request, stop, &mut |text| {
+            if !stop.load(Ordering::Relaxed) {
+                on_text(text);
+            }
+        });
         // An answer that arrives after Stop is not used, nor are its tool calls.
         if stop.load(Ordering::Relaxed) {
             return Err("Stopped.".to_string());
         }
-        let reply = reply?;
-        on_text(&reply.text);
-        Ok(reply)
+        reply
     }
 }
 

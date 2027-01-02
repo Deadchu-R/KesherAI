@@ -906,6 +906,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     worker: !!worker,
     hookCount: () => claudePlugins.hookCommands().length,
     chat: (id) => library.getConversation(id),
+    prompt: (chat, said) => services.conversations.hostedPrompt(chat, said),
     leave: (id) => services.conversations.leaveForEngine(id),
     gateOn: (chatGate) => !!services.conversations.gate?.on(chatGate),
     spoke: (id) => {

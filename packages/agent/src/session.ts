@@ -93,7 +93,8 @@ export function dateFirst(content: string): string {
 }
 
 /** Added to the system prompt in plan mode. */
-const PLAN_NOTE =
+/** What plan mode adds to the instructions. */
+export const PLAN_NOTE =
   "PLAN MODE is on. Do not change anything: no file edits, no commands that change things (those tools are refused). Look around with the read-only tools (list, read and search files) until you understand what is needed, ask the user with ask_user if a choice is theirs, then call present_plan with a clear, numbered plan. After that, stop and wait.";
 import { stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";

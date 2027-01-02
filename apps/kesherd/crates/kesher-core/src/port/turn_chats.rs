@@ -13,6 +13,10 @@
 //! rules. The caller says whether the answer comes from this computer (`local`, else it counts as another device's) and
 //! gives the two phone settings (`facts`, each on unless said `false`).
 //!
+//! `system` of a message is the app's system prompt for the run (memory, skills and project instructions in it): the
+//! model gets it before the conversation, and it is not saved with the chat. A look also tells `writing`, the text of
+//! the answer being written.
+//!
 //! Not here: the queue's buttons, goal, resume, retry.
 
 use std::collections::HashMap;
@@ -151,6 +155,7 @@ fn message(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
             let why = "The chat is still answering. Send again when it is done.";
             return (409, Value::Obj(vec![("error".into(), Value::Str(why.into()))]));
         }
+        chats.brief(chat, body.get("system").and_then(Value::as_str));
         chats.message(chat, &body)
     })
 }

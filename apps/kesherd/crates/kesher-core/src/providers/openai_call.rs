@@ -63,12 +63,33 @@ fn send(transport: &mut dyn Transport, request: &HttpRequest, stop: &AtomicBool,
     let mut body = Vec::new();
     let status = transport.send(request, stop, &mut |piece| body.extend_from_slice(piece)).map_err(Failure::said)?;
     if !(200..300).contains(&status) {
-        let text = String::from_utf8_lossy(&body[..body.len().min(MAX_REFUSAL)]);
-        let message = format!("{} {} → {status} : {}", request.method, request.url, js::head(&text, 300));
-        return Err(Failure { message, status: Some(status), headers: transport.rate_headers() });
+        return Err(refused(transport, request, status, &body[..body.len().min(MAX_REFUSAL)]));
     }
     on_bytes(&body);
     Ok(())
+}
+
+/// [`send`] with each piece handed on as it arrives. The status is known only at the end: a refusal's body has no
+/// event lines, so a reader of events takes nothing from it.
+fn send_live(transport: &mut dyn Transport, request: &HttpRequest, stop: &AtomicBool, on_bytes: &mut dyn FnMut(&[u8])) -> Result<(), Failure> {
+    let mut start = Vec::new();
+    let status = transport
+        .send(request, stop, &mut |piece| {
+            start.extend_from_slice(&piece[..piece.len().min(MAX_REFUSAL.saturating_sub(start.len()))]);
+            on_bytes(piece);
+        })
+        .map_err(Failure::said)?;
+    if !(200..300).contains(&status) {
+        return Err(refused(transport, request, status, &start));
+    }
+    Ok(())
+}
+
+/// The failure of a status that is not 2xx, with the answer's start.
+fn refused(transport: &dyn Transport, request: &HttpRequest, status: u16, body: &[u8]) -> Failure {
+    let text = String::from_utf8_lossy(body);
+    let message = format!("{} {} → {status} : {}", request.method, request.url, js::head(&text, 300));
+    Failure { message, status: Some(status), headers: transport.rate_headers() }
 }
 
 /// The connection's models (`listModels`).
@@ -115,16 +136,20 @@ pub fn tool_turn(
             let turns: Vec<(&str, &Value)> = written.iter().filter_map(|m| Some((m.get("role")?.as_str()?, m.get("content")?))).collect();
             call.headers.push(("x-opencode-session".to_string(), conversation_key(&turns)));
         }
-        let mut answer = Vec::new();
-        match send(transport, &call, stop, &mut |b| answer.extend_from_slice(b)) {
+        let (mut reader, mut turn) = (SseReader::default(), ToolTurn::new(None));
+        let (mut done, mut failed) = (false, None);
+        // Read as it comes, so the text is handed over while the model writes.
+        match send_live(transport, &call, stop, &mut |b| {
+            for data in reader.push(b) {
+                done |= data == "[DONE]";
+                if !done && failed.is_none() {
+                    failed = turn.push(&data, on_text).err();
+                }
+            }
+        }) {
             Ok(()) => {
-                let mut reader = SseReader::default();
-                let mut turn = ToolTurn::new(None);
-                for data in reader.push(&answer) {
-                    if data == "[DONE]" {
-                        break;
-                    }
-                    turn.push(&data, on_text).map_err(Failure::said)?;
+                if let Some(why) = failed {
+                    return Err(Failure::said(why));
                 }
                 let cloud = !crate::providers::registry::is_own_network_url(endpoint.base_url, "");
                 return turn.finish(cloud, !request.tools.is_empty(), new_id, on_text).map_err(Failure::said);

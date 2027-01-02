@@ -34,3 +34,9 @@ cards and questions have theirs in [chat-turns-cards.md](chat-turns-cards.md).
 - Read tools and attachments: limited to the chat's checked folder. `search` skips files named as secrets; `read_file`
   reads them as the app's does. The privacy guard of the settings applies to what is sent to a model.
 - A chat held open by `/v1/sessions` is declined, and the app does not use the switch while chat storage is kesherd's.
+
+## Added after this review, not reviewed yet
+
+The app's system prompt sent with each message (`hosted-prompt.ts`, `drive/brief.rs`), `use_skill` over the user's and
+the project's skills (`chat_skills.rs`), path rules in tool results (`model_hosts/rules.rs`) and the answer's text while
+it is written (`writing` in a look, `hosted-stream.ts`). The `turns` group stays `ready: false`.

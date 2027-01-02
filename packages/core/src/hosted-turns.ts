@@ -16,6 +16,7 @@ import { join } from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AgentEvent, AgentSessionInfo, Conversation } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
+import { StreamedText, type Writing } from "./hosted-stream.js";
 import { keepTurnsWithApp } from "./kesherd-chat-engine.js";
 import { isLoopbackUrl, kesherdTarget, pickKesherd, type KesherdLink } from "./kesherd-probe.js";
 import { isLocalRequest } from "./request-origin.js";
@@ -35,6 +36,8 @@ export interface HostedTurnsDeps {
   chat: (id: string) => Promise<Conversation | undefined>;
   /** Drops the app's own copy of the chat, so that kesherd is its only writer; else why it must stay. */
   leave: (id: string) => string | undefined;
+  /** The system prompt of a run of this chat, for this message: memory, skills and project instructions in it. */
+  prompt?: (chat: Conversation, said: string) => Promise<string>;
   /** Whether the chat gate runs for a chat with this setting. */
   gateOn?: (chatGate: boolean) => boolean;
   /** What the app's message route does for a message of the person (the counts it starts again). */
@@ -198,7 +201,9 @@ export class HostedTurns {
     if (act === "messages" && (typeof body.text !== "string" || !body.text.trim())) return reply.code(400).send({ error: "Empty message" });
     if (act === "messages" && body.voice) return refuse(TURNS_AWAY);
     if (taken && this.o.gameShot?.(id)) return refuse(`The new engine does not take the picture of the game: send again to ask without it. ${TURNS_AWAY}`);
-    const sent = act === "messages" ? { text: (body.text as string).trim(), ...(body.web === true ? { web: true } : {}) } : body.after === "next" || body.after === "clear" ? { after: body.after } : {};
+    const said = act === "messages" ? (body.text as string).trim() : "";
+    const system = taken ? await this.o.prompt?.(taken.chat, said) : undefined;
+    const sent = act === "messages" ? { text: said, ...(body.web === true ? { web: true } : {}), ...(system ? { system } : {}) } : body.after === "next" || body.after === "clear" ? { after: body.after } : {};
     const headers: Record<string, string> = taken ? checkedFor(taken.chat) : {};
     if (taken) this.o.spoke?.(id);
     const r = await this.ask("POST", `/api/turns/chats/${id}/${act}`, sent, headers);
@@ -287,7 +292,7 @@ export class HostedTurns {
     })();
   }
 
-  /** The chat's events as the app streams them, read from kesherd by looking again and again. No text deltas. */
+  /** The chat's events as the app streams them, read from kesherd by looking again and again. */
   private events(request: FastifyRequest, reply: FastifyReply, chat: Conversation): FastifyReply {
     let after = Number((request.query as { after?: string }).after ?? 0) || 0;
     const sse = startSSE(request, reply);
@@ -295,15 +300,18 @@ export class HostedTurns {
     let told = "";
     let since = Date.now();
     let pinged = Date.now();
+    const streamed = new StreamedText();
     void (async () => {
       while (!sse.closed.aborted && this.held) {
         const r = await this.ask("GET", `/api/turns/chats/${chat.id}?after=${after}`);
         if (r?.status !== 200) break;
-        const view = r.value as { status: AgentSessionInfo["status"]; queued?: AgentSessionInfo["queued"]; queuePaused?: boolean; events: AgentEvent[]; pendingApprovals?: string[]; pendingQuestions?: string[] };
+        const view = r.value as { status: AgentSessionInfo["status"]; queued?: AgentSessionInfo["queued"]; queuePaused?: boolean; events: AgentEvent[]; writing?: Writing; pendingApprovals?: string[]; pendingQuestions?: string[] };
         for (const e of view.events) {
           sse.send(e);
           after = Math.max(after, e.seq);
         }
+        const piece = streamed.next(view.events, view.writing);
+        if (piece) sse.send(piece);
         const state = JSON.stringify([view.status, view.queued, view.queuePaused, view.pendingApprovals, view.pendingQuestions]);
         if (state !== told || view.events.length) {
           if (state !== told) since = Date.now();

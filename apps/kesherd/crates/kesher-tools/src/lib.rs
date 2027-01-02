@@ -21,6 +21,7 @@ use kesher_core::tools_api::{AgentTools, CodeIntelRequest, CodeReader, DocumentR
 pub mod design_png;
 pub mod image_progress;
 pub mod chat_hosts;
+pub mod chat_skills;
 pub use kesher_core::tasks::{chat_code, chat_code_view};
 pub mod code_intel;
 pub mod connector_answer;

@@ -29,6 +29,7 @@ use kesher_core::work::seated::seat_app_work;
 use kesher_core::{parse_args, read_token, seat_turns, serve_with, Command, ServiceStatus, StateError, StateStore, DATA_DIR_ENV, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
 use kesher_games::KesherGames;
 use kesher_tools::chat_hosts::chat_runners;
+use kesher_tools::chat_skills::with_skills;
 use kesher_tools::KesherTools;
 
 /// The launcher's status, saved in `dir` when there is one. Without a usable store it only lives in memory: a locked
@@ -142,10 +143,10 @@ fn main() -> ExitCode {
     // saved rules, no web pages, and documents stay with the app.
     seat_turns(Box::new(|data| Parts {
         model: Arc::new(HostModel::new(Env::system(data, &APP))),
-        tools: Box::new(HostedSource::new(chat_runners(|_| None, {
+        tools: Box::new(HostedSource::new(with_skills(chat_runners(|_| None, {
             let data = data.to_path_buf();
             move |chat| RunRecords::new(&data, chat)
-        }))),
+        }), data.to_path_buf()))),
         rules: Arc::new(NoSavedRules),
         attachments: Box::new(FolderAttachments(Box::new(NoDocuments))),
         checkpoints: data.join("checkpoints"),

@@ -10,4 +10,5 @@ pub mod chat;
 pub mod choice;
 pub mod presets;
 pub mod records;
+mod rules;
 pub mod tools;

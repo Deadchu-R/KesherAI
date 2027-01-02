@@ -30,6 +30,8 @@ struct Net {
     answers: Arc<Mutex<VecDeque<String>>>,
     /// Held by the test to keep a run going.
     hold: Arc<Mutex<()>>,
+    /// Held by the test to keep an answer half written: at the `|` of its body.
+    half: Arc<Mutex<()>>,
 }
 
 impl Transport for Net {
@@ -37,7 +39,10 @@ impl Transport for Net {
         self.sent.lock().unwrap().push(String::from_utf8_lossy(&request.body).into_owned());
         let body = self.answers.lock().unwrap().pop_front().ok_or("no answer was scripted")?;
         drop(self.hold.lock().unwrap());
-        on_bytes(body.as_bytes());
+        let (first, rest) = body.split_once('|').unwrap_or((&body, ""));
+        on_bytes(first.as_bytes());
+        drop(self.half.lock().unwrap());
+        on_bytes(rest.as_bytes());
         Ok(200)
     }
 }
@@ -152,6 +157,34 @@ fn a_message_runs_through_the_routes_only_under_the_lock() {
     let (_, later) = ask("GET", &format!("/api/turns/chats/c1?after={last}"), "", "");
     assert_eq!(later.get("events"), Some(&Value::Arr(Vec::new())));
     assert_eq!(ask("POST", "/api/turns/chats/c1/stop", "", "").0, 200);
+
+    // The app's prompt goes before the conversation and is not kept; the text is told while it is written.
+    let delta = |text: &str| format!("data: {{\"choices\":[{{\"delta\":{{\"content\":\"{text}\"}}}}]}}\n\n");
+    net.answers.lock().unwrap().push_back(format!("{}|{}", delta("half of "), stream(r#"{"content":"it"}"#, "stop")));
+    let held = net.half.lock().unwrap();
+    assert_eq!(ask("POST", send, &all, r#"{"text":"slowly","system":"made-up app prompt"}"#).0, 200);
+    let end = Instant::now() + Duration::from_secs(20);
+    loop {
+        let (_, view) = ask("GET", "/api/turns/chats/c1", "", "");
+        if view.get("writing").and_then(|w| w.get("text")).and_then(Value::as_str) == Some("half of ") {
+            break;
+        }
+        assert!(Instant::now() < end, "{view:?}");
+        thread::sleep(Duration::from_millis(20));
+    }
+    drop(held);
+    loop {
+        let (_, view) = ask("GET", "/api/turns/chats/c1", "", "");
+        if view.get("status").and_then(Value::as_str) == Some("idle") {
+            assert!(view.get("writing").is_none() && view.write().contains("half of it"), "{view:?}");
+            break;
+        }
+        assert!(Instant::now() < end, "{view:?}");
+        thread::sleep(Duration::from_millis(20));
+    }
+    let asked = net.sent.lock().unwrap().last().unwrap().clone();
+    assert!(asked.find("made-up app prompt").unwrap() < asked.find("slowly").unwrap(), "{asked}");
+    assert!(!fs::read_to_string(&file).unwrap().contains("made-up app prompt"));
 
     // A chat set to run everything: each change and command still gets a card.
     let auto = chat.replace(r#""id":"c1""#, r#""id":"c4""#).replace(r#""mode":"ask""#, r#""mode":"auto""#);

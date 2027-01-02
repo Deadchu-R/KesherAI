@@ -22,6 +22,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LightJobs, worthRewriting } from "./light-model.js";
 import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type SessionCarry, type TeamMember, type TurnDelegate } from "@kesher/agent";
+import { HOSTED_TOOLS_NOTE, hostedSystem } from "./hosted-prompt.js";
 import { kesherdTarget } from "./kesherd-probe.js";
 import { kesherdTurns } from "./kesherd-turns.js";
 import { kesherdCodeIntel, kesherdCodeSearch, withFastSearch } from "./kesherd-search.js";
@@ -982,14 +983,29 @@ export class ConversationManager {
     return out;
   }
 
-  private async promptFor(c: Pick<Conversation, "id" | "kind" | "workspace" | "projectId" | "personaId">, notes: string[]): Promise<string> {
+  /**
+   * The system prompt of a run that kesherd makes for this chat (hosted-turns.ts): as the app's own, with the memory,
+   * skills and project instructions it would have. The folder named is the one kesherd's tools work in: the chat's own
+   * record's. A guest's chat gets none of the owner's memory.
+   *
+   * @param c - The chat as its file has it.
+   * @param said - The message being sent.
+   * @returns The prompt.
+   */
+  async hostedPrompt(c: Conversation, said: string): Promise<string> {
+    await this.deps.personas?.load();
+    const prompt = await this.promptFor(c, [HOSTED_TOOLS_NOTE], { folder: c.workspace, guest: c.source === "guest" });
+    return hostedSystem(prompt, c.mode, said);
+  }
+
+  private async promptFor(c: Pick<Conversation, "id" | "kind" | "workspace" | "projectId" | "personaId">, notes: string[], hosted?: { folder: string | undefined; guest: boolean }): Promise<string> {
     const project = c.projectId ? this.deps.library.getProject(c.projectId) : undefined;
     const persona = this.deps.personas?.get(c.personaId);
-    const workspace = this.workspaceOf(c);
+    const workspace = hosted ? hosted.folder : this.workspaceOf(c);
     // A turn a guest's message started (shared-chat.ts): none of the owner's memory goes into the prompt (about them,
     // what the coach learned, memory topics), and skills and the project's facts only when guests may use tools.
-    const guest = this.guestTurns.get(c.id);
-    const extra = guest && !guest.tools ? [] : [...[(await this.deps.skills?.promptSection(c.kind === "code" ? workspace : undefined)) ?? ""].filter(Boolean), ...(c.kind === "code" && workspace ? [(await this.deps.projectFacts?.note(workspace).catch(() => undefined)) ?? ""].filter(Boolean) : [])];
+    const guest = this.guestTurns.get(c.id) ?? (hosted?.guest ? { name: "", tools: false } : undefined);
+    const extra = guest && !guest.tools ? [] : [...[(await this.deps.skills?.promptSection(c.kind === "code" ? workspace : undefined, !!hosted)) ?? ""].filter(Boolean), ...(c.kind === "code" && workspace ? [(await this.deps.projectFacts?.note(workspace).catch(() => undefined)) ?? ""].filter(Boolean) : [])];
     return buildSystemPrompt({
       productName: branding.productName,
       ...(workspace ? (c.kind === "code" ? { workspace } : { outputsFolder: workspace }) : {}),

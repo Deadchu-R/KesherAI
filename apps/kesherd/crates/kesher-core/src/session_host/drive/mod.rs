@@ -8,6 +8,7 @@
 //! be read here ([`Attachments`]). Not here: guests' tools and resume, helpers, and making a chat.
 
 mod attach;
+mod brief;
 mod goal;
 mod guest;
 mod lists;
@@ -16,6 +17,7 @@ mod ports;
 mod real;
 mod watch;
 mod worker;
+mod writing;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -80,11 +82,15 @@ struct Live {
     /// The open cards' answers.
     asks: HashMap<String, Option<(String, String)>>,
     workers: usize,
+    /// The app's system prompt for the chat's runs.
+    brief: Option<Arc<str>>,
+    /// The text of the answer being written.
+    writing: writing::Writing,
 }
 
 impl Default for Live {
     fn default() -> Self {
-        Live { stop: Arc::default(), shown: ("idle".to_string(), SystemClock.now_iso()), status: "idle".to_string(), turns: 0, taint: UNTAINTED, checking: false, asks: HashMap::new(), workers: 0 }
+        Live { stop: Arc::default(), shown: ("idle".to_string(), SystemClock.now_iso()), status: "idle".to_string(), turns: 0, taint: UNTAINTED, checking: false, asks: HashMap::new(), workers: 0, brief: None, writing: writing::Writing::default() }
     }
 }
 
@@ -237,6 +243,8 @@ impl Sessions {
 
     /// The chat as it is now: `status`, `queued`, `queuePaused`, `interrupted` and `events`.
     pub fn view(&self, id: &str) -> Answer {
+        // Before the events: a whole answer that is not among them yet is then still here.
+        let writing = locked(&self.0.live).get(id).and_then(|l| l.writing.to_value());
         let (status, opened) = self.0.open(id);
         if status != 200 {
             return (status, opened);
@@ -250,6 +258,7 @@ impl Sessions {
         if lists::interrupted(self.0.ports.lists.as_ref(), id).is_some() {
             members.push(("interrupted", Value::Bool(true)));
         }
+        members.extend(writing.map(|w| ("writing", w)));
         members.push(("events", opened.get("record").and_then(|r| r.get("events")).cloned().unwrap_or(Value::Arr(Vec::new()))));
         (200, object(members))
     }

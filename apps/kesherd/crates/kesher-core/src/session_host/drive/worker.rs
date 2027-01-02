@@ -118,8 +118,9 @@ impl Inner {
         let ruled = !guest && text(record, "source") != "telegram";
         let port = Port { inner: self, id, ids: RefCell::default(), model: ruled.then(|| text(record, "modelId").to_string()) };
         let chosen = self.ports.model.for_chat(record);
-        let model = chosen.as_deref().unwrap_or(self.ports.model.as_ref());
-        let end = run_chat(start, model, tools, &port, &stop);
+        let model = self.briefed(id, chosen.as_deref().unwrap_or(self.ports.model.as_ref()));
+        let end = run_chat(start, &model, tools, &port, &stop);
+        locked(&self.live).entry(id.to_string()).or_default().writing.clear();
         if !guest {
             self.keep_messages(id, &had, &end.messages);
         } else if let Some(added) = end.messages.strip_prefix(had.as_slice()).filter(|added| !added.is_empty()) {
@@ -256,6 +257,7 @@ impl RunPort for Port<'_> {
                 live.shown = (status.to_string(), now());
             }
         }
+        locked(&self.inner.live).entry(self.id.to_string()).or_default().writing.take(&event);
         if !persist {
             self.inner.host.tell(self.id, &event);
             return;

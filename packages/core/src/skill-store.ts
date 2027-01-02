@@ -66,7 +66,12 @@ export class SkillStore {
   }
 
   private roots(workspace?: string): string[] {
-    return [this.dir, ...(workspace ? [join(workspace, ".kesher", "skills"), join(workspace, ".claude", "skills"), join(workspace, "docs", "skills")] : []), ...this.extra()];
+    return [...this.localRoots(workspace), ...this.extra()];
+  }
+
+  /** The user's own folder and the project's. */
+  private localRoots(workspace?: string): string[] {
+    return [this.dir, ...(workspace ? [join(workspace, ".kesher", "skills"), join(workspace, ".claude", "skills"), join(workspace, "docs", "skills")] : [])];
   }
 
   /**
@@ -223,9 +228,12 @@ export class SkillStore {
    * @param workspace - The session's project, if any.
    * @returns The section, or an empty string.
    */
-  async promptSection(workspace?: string): Promise<string> {
+  async promptSection(workspace?: string, local = false): Promise<string> {
     // Hidden characters never reach the prompt through a skill's name or description (r-20261205-279).
-    const list = (await this.list(workspace).catch(() => [])).map((s) => {
+    // `local`: only the user's and the project's own, which a hosted chat can load (kesherd's chat_skills.rs).
+    const found = await this.list(workspace).catch(() => []);
+    const roots = this.localRoots(workspace).map((r) => resolve(r) + sep);
+    const list = (local ? found.filter((s) => roots.some((r) => resolve(s.dir).startsWith(r))) : found).map((s) => {
       const name = sanitizeInstructionText(s.name, `${s.dir}/SKILL.md`);
       const desc = sanitizeInstructionText(s.description, `${s.dir}/SKILL.md`);
       if (name.warning || desc.warning) console.warn(`[skills] ${desc.warning || name.warning}`);

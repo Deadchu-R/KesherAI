@@ -7,7 +7,7 @@ import { HostedTurns } from "./hosted-turns.js";
 const TOKEN = "test-token-0123456789";
 
 /** The app's chat routes with the switch in front, and a kesherd that answers as told. */
-async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean } = {}) {
+async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean; view?: object[] } = {}) {
   const calls: Array<{ call: string; headers: Record<string, string> }> = [];
   let owner = o.left ? "kesherd" : "app";
   const config = { numberMatchAsk: true, blockHighRiskPhone: true, kesherd: { enabled: true, owners: { turns: o.owner ?? "kesherd" } as Record<string, string>, url: "http://127.0.0.1:9", sessions: o.sessions ?? false } };
@@ -20,6 +20,7 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
     hookCount: () => o.hooks ?? 0,
     chat: async () => chat,
     leave: () => o.kept,
+    prompt: async (c, said) => `made-up prompt of ${c.id} for ${said}`,
     pollMs: [1, 1],
     fetch: async (input, init) => {
       const url = new URL(String(input));
@@ -28,6 +29,7 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
         if (init?.body) owner = (JSON.parse(String(init.body)) as { owner: string }).owner;
         return new Response(JSON.stringify({ owner, closed: [] }));
       }
+      if (o.view && url.pathname === "/api/turns/chats/c1") return new Response(JSON.stringify(o.view.shift() ?? {}), { status: o.view.length ? 200 : 503 });
       return new Response(JSON.stringify(o.running ? { ok: true, status: "running" } : { ok: true }), { status: o.message ?? 200 });
     },
   });
@@ -45,6 +47,7 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
   app.post("/api/conversations/:id/answers/:questionId", own);
   app.patch("/api/conversations/:id", own);
   app.get("/api/conversations/:id", own);
+  app.get("/api/conversations/:id/events", own);
   await switched.start();
   const send = (url: string, payload: object = { text: " hi " }, method: "POST" | "PATCH" | "GET" = "POST", headers: Record<string, string> = {}) => app.inject({ method, url, headers, ...(method === "GET" ? {} : { payload }) });
   return { switched, calls, ran, send, config, lose: () => (owner = "app") };
@@ -67,7 +70,7 @@ test("hosted turns: a message and Stop are kesherd's, and the app runs nothing o
   assert.deepEqual((await s.send("/api/conversations/c1/messages")).json(), { ok: true });
   assert.deepEqual((await s.send("/api/conversations/c1/stop", { after: "clear", more: 1 })).json(), { ok: true });
   const posts = s.calls.filter((c) => c.call.startsWith("POST /api/turns/chats/"));
-  assert.deepEqual(asked(posts), ['POST /api/turns/chats/c1/messages {"text":"hi"}', 'POST /api/turns/chats/c1/stop {"after":"clear"}']);
+  assert.deepEqual(asked(posts), ['POST /api/turns/chats/c1/messages {"text":"hi","system":"made-up prompt of c1 for hi"}', 'POST /api/turns/chats/c1/stop {"after":"clear"}']);
   assert.equal(posts[0]!.headers["x-kesher-clear"], encodeURIComponent("hooks,guard,gate"));
   assert.equal(posts[0]!.headers["x-kesher-folder"], encodeURIComponent("/made up"));
   for (const [url, method] of [["/api/conversations/c1/approvals/a1", "POST"], ["/api/conversations/c1", "PATCH"]] as const) {
@@ -89,7 +92,7 @@ test("hosted turns: Stop passes whatever became of the chat, and a hook switched
   const o = { hooks: 0, running: true };
   const s = await setup(o);
   await s.send("/api/conversations/c1/messages", { text: "hi", steer: true });
-  assert.ok(asked(s.calls).includes('POST /api/turns/chats/c1/messages {"text":"hi"}'), "nothing joins a running turn");
+  assert.ok(asked(s.calls).includes('POST /api/turns/chats/c1/messages {"text":"hi","system":"made-up prompt of c1 for hi"}'), "nothing joins a running turn");
   o.hooks = 1;
   const stop = 'POST /api/turns/chats/c1/stop {"after":"clear"}';
   for (let i = 0; i < 200 && !asked(s.calls).includes(stop); i++) await new Promise((done) => setTimeout(done, 5));
@@ -151,5 +154,15 @@ test("hosted turns: a yes and an answer are checked again, a no always passes, a
   const away = { "x-forwarded-for": "203.0.113.5" };
   await s.send("/api/conversations/c1/approvals/a1", { decision: "allow", local: true, facts: { blockHighRiskPhone: false } }, "POST", away);
   assert.equal(asked(cards()).at(-1), 'POST /api/turns/chats/c1/approvals/a1 {"decision":"allow","local":false,"facts":{"numberMatch":true,"blockHighRiskPhone":true}}');
+  await s.switched.giveBack();
+});
+
+test("hosted turns: the answer reaches the page while it is written", async () => {
+  const event = { type: "assistant", turn: 1, text: "made-up answer", seq: 1, at: "" };
+  const look = (text: string) => ({ status: "running", events: [], writing: { turn: 1, text } });
+  const s = await setup({ view: [look("made-up"), look("made-up answer"), { status: "idle", events: [event] }, {}] });
+  const page = await s.send("/api/conversations/c1/events", {}, "GET");
+  const sent = page.body.split("\n").filter((l) => l.startsWith("data:")).map((l) => JSON.parse(l.slice(5)) as { type: string; text?: string });
+  assert.deepEqual(sent.filter((e) => e.type !== "info" && e.type !== "ping").map((e) => [e.type, e.text]), [["assistant_delta", "made-up"], ["assistant_delta", " answer"], ["assistant", "made-up answer"]]);
   await s.switched.giveBack();
 });
