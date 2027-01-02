@@ -87,6 +87,56 @@ export function isTyped(a: TextAnim): boolean {
  */
 export type Piece = [number, number, number, number];
 
+/** The per-letter motions (not in the in/out kinds): wave and bounce. */
+export const LETTER_MOTIONS: readonly string[] = ["wave", "bounce"];
+
+/** Settings of a per-letter motion; a missing or bad field takes its default. */
+export interface LetterMotionOpts {
+  /** Height of the motion as a share of the frame's height (0 = no motion). */
+  amplitude?: number;
+  /** Cycles per second (wave) or jumps per second (bounce). */
+  speed?: number;
+  /** Seconds each next letter starts after the one before (letter order is the string's order, also for RTL). */
+  delay?: number;
+  /** How fast a bounce dies away, per second (bounce only). */
+  decay?: number;
+}
+
+const motionNum = (v: unknown, def: number, max: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : def);
+
+/**
+ * Wave: each letter's vertical offset at time `t` (seconds from the text's start), a sine shifted by the letter's index.
+ * Positive is down, like the slide's `dy`. The page's `KTextAnim.waveOffsets` does the same sums.
+ *
+ * @param n - How many letters, in string order.
+ * @param t - Seconds since the text came in.
+ * @param o - Amplitude (default 0.02), speed (1.5), delay (0.08).
+ * @returns `n` offsets, as shares of the frame's height.
+ */
+export function waveOffsets(n: number, t: number, o: LetterMotionOpts = {}): number[] {
+  const amp = motionNum(o.amplitude, 0.02, 0.5), speed = motionNum(o.speed, 1.5, 20), delay = motionNum(o.delay, 0.08, 5);
+  const time = Number.isFinite(t) ? t : 0;
+  return Array.from({ length: Math.max(0, Math.floor(n) || 0) }, (_, i) => (amp === 0 ? 0 : amp * Math.sin(2 * Math.PI * speed * (time - i * delay))));
+}
+
+/**
+ * Bounce: each letter jumps up (a negative offset) once its own delay has passed, the jumps dying away.
+ * The page's `KTextAnim.bounceOffsets` does the same sums.
+ *
+ * @param n - How many letters, in string order.
+ * @param t - Seconds since the text came in.
+ * @param o - Amplitude (default 0.03), speed (2), delay (0.08), decay (3).
+ * @returns `n` offsets (0 or less), as shares of the frame's height.
+ */
+export function bounceOffsets(n: number, t: number, o: LetterMotionOpts = {}): number[] {
+  const amp = motionNum(o.amplitude, 0.03, 0.5), speed = motionNum(o.speed, 2, 20), delay = motionNum(o.delay, 0.08, 5), decay = motionNum(o.decay, 3, 50);
+  const time = Number.isFinite(t) ? t : 0;
+  return Array.from({ length: Math.max(0, Math.floor(n) || 0) }, (_, i) => {
+    const u = time - i * delay;
+    return amp === 0 || u < 0 ? 0 : -amp * Math.exp(-decay * u) * Math.abs(Math.sin(Math.PI * speed * u));
+  });
+}
+
 /**
  * Safe pieces from anything sent: at most MAX_PIECES rectangles of whole numbers inside a 16384 px frame.
  *

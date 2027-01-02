@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanTextAnim, textAnimFilter, textAnimSeconds, TEXT_ANIM_TRAVEL, cleanPieces, isTyped, pieceTimes, MAX_PIECES, LETTER_FADE, type Piece } from "./video-textanim.js";
+import { waveOffsets, bounceOffsets } from "./video-textanim.js";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -147,6 +148,40 @@ test("a real FFmpeg run of a typed text with keys finishes", { skip: !hasFfmpeg(
   execFileSync("ffmpeg", cutArgs(src, out2, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [{ ...text, anim: { anim: "type" }, keys: undefined }]), { stdio: "pipe" });
   execFileSync("ffmpeg", cutArgs(src, out3, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [{ file: png, start: 0.2, end: 1.8, keys }]), { stdio: "pipe" });
   assert.ok(statSync(out2).size > 1000 && statSync(out3).size > 1000);
+});
+
+// ---- wave and bounce per letter ----
+type LM = { waveOffsets(n: number, t: number, o?: object): number[]; bounceOffsets(n: number, t: number, o?: object): number[] };
+const LMK = (globalThis as unknown as { KTextAnim: LM }).KTextAnim;
+const near = (a: number[], b: number[]) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]!) < 1e-9, `${i}: ${x} vs ${b[i]}`)); };
+
+test("wave gives each of 5 letters a sine offset shifted by its index", () => {
+  const o = { amplitude: 0.1, speed: 1, delay: 0.25 };
+  near(waveOffsets(5, 0.25, o), [0.1, 0, -0.1, 0, 0.1]);
+  near(waveOffsets(5, 0, o), [0, -0.1, 0, 0.1, 0]);
+  assert.equal(waveOffsets(5, 1).length, 5);
+});
+
+test("bounce: a letter stays still until its delay, then jumps up and dies away", () => {
+  const o = { amplitude: 0.1, speed: 1, delay: 0.5, decay: 0 };
+  near(bounceOffsets(5, 0.5, o), [-0.1, 0, 0, 0, 0]);
+  near(bounceOffsets(5, 1, o), [0, -0.1, 0, 0, 0]);
+  const d = bounceOffsets(1, 0.5, { amplitude: 0.1, speed: 1, decay: 2 })[0]!;
+  assert.ok(d < 0 && Math.abs(d) < 0.1 * Math.exp(-1) + 1e-9);
+});
+
+test("zero amplitude gives no offset; bad numbers fall back to the defaults", () => {
+  assert.deepEqual(waveOffsets(5, 0.3, { amplitude: 0 }), [0, 0, 0, 0, 0]);
+  assert.deepEqual(bounceOffsets(5, 0.3, { amplitude: 0 }), [0, 0, 0, 0, 0]);
+  assert.deepEqual(waveOffsets(3, 0.3, { amplitude: NaN, speed: "x" as unknown as number }), waveOffsets(3, 0.3));
+  assert.deepEqual(waveOffsets(0, 1), []);
+});
+
+test("the page's wave and bounce match the export's", () => {
+  for (const t of [0, 0.13, 0.7, 2]) for (const o of [{}, { amplitude: 0.05, speed: 3, delay: 0.2, decay: 1 }]) {
+    near(LMK.waveOffsets(5, t, o), waveOffsets(5, t, o));
+    near(LMK.bounceOffsets(5, t, o), bounceOffsets(5, t, o));
+  }
 });
 
 function hasFfmpeg(): boolean { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; } }

@@ -100,5 +100,28 @@
     return out;
   }
 
-  globalThis.KTextAnim = { KINDS, SPEEDS, TRAVEL, TYPE_CPS, TYPE_SHARE, LETTER_FADE, MAX_PIECES, clean, seconds, at, isTyped, pieceTimes, pieceAlpha, piecesOf };
+  /** The per-letter motions (not in KINDS): wave and bounce. */
+  const LETTER_MOTIONS = ["wave", "bounce"];
+  const motionNum = (v, def, max) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : def);
+
+  /** Wave: each letter's dy (share of frame height, down is positive) at `t` seconds, a sine shifted by the letter's index (string order, also for RTL). Same sums as waveOffsets in video-textanim.ts. */
+  function waveOffsets(n, t, o) {
+    const g = o || {};
+    const amp = motionNum(g.amplitude, 0.02, 0.5), speed = motionNum(g.speed, 1.5, 20), delay = motionNum(g.delay, 0.08, 5);
+    const time = Number.isFinite(t) ? t : 0;
+    return Array.from({ length: Math.max(0, Math.floor(n) || 0) }, (_, i) => (amp === 0 ? 0 : amp * Math.sin(2 * Math.PI * speed * (time - i * delay))));
+  }
+
+  /** Bounce: each letter jumps up (dy <= 0) once its own delay has passed, dying away. Same sums as bounceOffsets in video-textanim.ts. */
+  function bounceOffsets(n, t, o) {
+    const g = o || {};
+    const amp = motionNum(g.amplitude, 0.03, 0.5), speed = motionNum(g.speed, 2, 20), delay = motionNum(g.delay, 0.08, 5), decay = motionNum(g.decay, 3, 50);
+    const time = Number.isFinite(t) ? t : 0;
+    return Array.from({ length: Math.max(0, Math.floor(n) || 0) }, (_, i) => {
+      const u = time - i * delay;
+      return amp === 0 || u < 0 ? 0 : -amp * Math.exp(-decay * u) * Math.abs(Math.sin(Math.PI * speed * u));
+    });
+  }
+
+  globalThis.KTextAnim = { KINDS, SPEEDS, TRAVEL, TYPE_CPS, TYPE_SHARE, LETTER_FADE, MAX_PIECES, LETTER_MOTIONS, clean, seconds, at, isTyped, pieceTimes, pieceAlpha, piecesOf, waveOffsets, bounceOffsets };
 })();
