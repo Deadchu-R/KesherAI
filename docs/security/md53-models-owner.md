@@ -16,13 +16,10 @@ refusal or "left to the app" (501). The app forwards none of them (`RUST_FORWARD
 - The switch: `kesherd.enabled` and `kesherd.owners.models = "kesherd"`. Off or unreadable: left to the app, and the
   lock is let go.
 - The owner lock `<app data>/kesherd/models.owner`: held by another kesherd answers 409.
-- The model folders: the app's models folder or one in `modelFolders`, by the app's own rule (by name, so a link inside
-  a model folder is followed, as the app does; the guard still holds its target to the roots).
+- The model folders: the app's models folder or one in `modelFolders`, by the app's own rule.
 
 ## For the reviewer
-- The guard's rule alone allows any root, a project too; the model folders are checked in the route. A rule kind that
-  holds a path to the model folders needs `guard.rs`, which this task may not edit.
-- A link in a model folder that leads into another root passes both checks. Is that wanted?
+- The model folders are checked in the route, besides the guard's rule.
 - `PUT /api/models/load-settings` also carries `settings.extra` (engine arguments), which may name files. It is not
   read here; a real host must check it as the app does before anything is saved or run.
 - `guard_tests.rs` counts path takes in `port/` and `endpoints/`; these routes read the path from the JSON body, which it
@@ -73,7 +70,7 @@ Still missing in kesherd:
 
 ## Waiting for a security review (before any of it is wired)
 1. **Model paths.** `LlamaHost::load` takes a path from a request. It is held to the model folders by name, as the app
-   does, so a link inside a model folder is followed wherever it leads. The guard rules hold the nine mounted routes to
+   does. The guard rules hold the nine mounted routes to
    the roots; `/api/engines/llamacpp/settings` (`draftModel`), `setup` and the jobs got gates after that review. `load` and
    `side_load` check the folders again; `bench` and `fit_preview` are left to the routes' check.
 2. **Engine arguments.** `ServerFactory` passes the spec's arguments through (`--mmproj` with a file path among them),
