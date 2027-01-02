@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveMarkers, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge, trimReadout } from "./video-timeline.js";
+import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveMarkers, moveSpans, renameMarker, rippleDelete, rulerTicks, rollEdge, snap, stepMarker, trimChange, trimEdge, trimReadout } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -195,4 +195,27 @@ test("the trim readout: the length now and the change", () => {
   assert.deepEqual(trimReadout(2, 2.5), { len: "2.5", delta: "+0.5" });
   assert.deepEqual(trimReadout(2, 2.01), { len: "2.0", delta: "0.0" });
   for (const [a, b] of [[4, 3.2], [2, 2.5]]) assert.deepEqual(P.KTimeline.trimReadout!(a, b), trimReadout(a!, b!));
+});
+
+test("ruler ticks: three zooms, two frame rates, no labels overlap, both copies agree", () => {
+  for (const fps of [24, 30]) {
+    const steps: number[] = [];
+    for (const pps of [2000, 100, 1]) {
+      const r = rulerTicks(pps, 0, 3000 / pps, fps);
+      steps.push(r.step);
+      assert.ok(r.major.length > 1, `ticks at ${pps} px/s`);
+      for (let i = 1; i < r.major.length; i++) {
+        const gap = (r.major[i]!.t - r.major[i - 1]!.t) * pps;
+        assert.ok(gap >= 64, `gap ${gap} at ${pps} px/s, ${fps} fps`);
+        assert.ok(gap >= r.major[i]!.label.length * 6 + 8, "a label fits before the next");
+      }
+      const all = [...r.major.map((k) => k.t), ...r.minor].sort((a, b) => a - b);
+      for (let i = 1; i < all.length; i++) assert.ok((all[i]! - all[i - 1]!) * pps >= 8 - 1e-6, "minor ticks keep their gap");
+      assert.deepEqual(P.KTimeline.rulerTicks!(pps, 0, 3000 / pps, fps), r);
+    }
+    assert.ok(steps[0]! < 1 && steps[1]! >= 1 && steps[2]! >= 60, `frames, then seconds, then minutes: ${steps.join()}`);
+  }
+  assert.equal(rulerTicks(2000, 0, 2, 24).major[1]!.label, "0s1f");
+  assert.equal(rulerTicks(100, 60, 70, 30).major[0]!.label, "1:00");
+  assert.deepEqual(rulerTicks(0, 0, 5, 30).major, []);
 });

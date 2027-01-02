@@ -365,6 +365,68 @@ export function cutMusic(cuts: MusicCuts | undefined, start: number, duration: n
   return out;
 }
 
+/** A major (labelled) ruler tick: its time and its label. */
+export interface RulerTick { t: number; label: string }
+
+/** Steps a ruler may use (seconds) and how each splits into minor ticks, largest split first; frame steps are added per frame rate. */
+const RULER_STEPS: ReadonlyArray<readonly [number, readonly number[]]> = [[1, [5, 2]], [2, [2]], [5, [5]], [10, [5, 2]], [15, [3]], [30, [3]], [60, [6, 2]], [120, [2]], [300, [5]], [600, [5, 2]], [900, [3]], [1800, [3]], [3600, [6, 2]], [7200, [2]]];
+
+/** A ruler label: frames below one second's step ("3s12f"), else m:ss or h:mm:ss. */
+function rulerLabel(t: number, step: number, fps: number): string {
+  const nominal = Math.max(1, Math.round(fps)), f = Math.round(t * fps);
+  if (step < 1) {
+    const s = Math.floor(f / nominal), ff = f % nominal;
+    return ff === 0 ? `${s}s` : `${s}s${ff}f`;
+  }
+  const total = Math.round(t), h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = total % 60;
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+/**
+ * Ruler ticks for the seconds start..end shown at `pps` pixels per second and `fps` frames a second: frames at deep zoom,
+ * then seconds, then minutes. Labelled (major) ticks are never closer than `minGap` pixels nor than their widest label
+ * (6 px a character), minor ticks never closer than `minMinor` pixels. A tick's place is (t - start) * pps.
+ *
+ * @param pps - Pixels per second.
+ * @param start - First visible second.
+ * @param end - Last visible second.
+ * @param fps - Frames per second.
+ * @param minGap - Least pixels between labelled ticks.
+ * @param minMinor - Least pixels between minor ticks.
+ */
+export function rulerTicks(pps: number, start: number, end: number, fps: number, minGap = 64, minMinor = 8): { step: number; major: RulerTick[]; minor: number[] } {
+  const out: { step: number; major: RulerTick[]; minor: number[] } = { step: 0, major: [], minor: [] };
+  if (!(pps > 0) || !(end > start) || !(fps > 0) || !Number.isFinite(start + end)) return out;
+  const nominal = Math.max(1, Math.round(fps));
+  const cands: Array<{ step: number; divs: readonly number[] }> = [];
+  for (const k of [1, 2, 5, 10]) if (k < nominal) cands.push({ step: k / fps, divs: k === 1 ? [] : k === 2 ? [2] : k === 5 ? [5] : [5, 2] });
+  for (const [s, d] of RULER_STEPS) cands.push({ step: s, divs: d });
+  const ticksFor = (step: number): RulerTick[] => {
+    const list: RulerTick[] = [];
+    for (let i = Math.ceil(start / step - 1e-9), last = Math.floor(end / step + 1e-9); i <= last && list.length < 2000; i++) {
+      const t = Math.round(i * step * 1e6) / 1e6;
+      list.push({ t, label: rulerLabel(t, step, fps) });
+    }
+    return list;
+  };
+  let pick = cands[cands.length - 1]!;
+  for (const c of cands) {
+    const need = Math.max(minGap, 6 * Math.max(...ticksFor(c.step).map((k) => k.label.length), 1) + 8);
+    if (c.step * pps >= need) { pick = c; break; }
+  }
+  out.step = pick.step;
+  out.major = ticksFor(pick.step);
+  const div = pick.divs.find((d) => pick.step / d * pps >= minMinor);
+  if (div) {
+    const ms = pick.step / div;
+    for (let j = Math.ceil(start / ms - 1e-9), last = Math.floor(end / ms + 1e-9); j <= last && out.minor.length < 8000; j++) {
+      if (j % div !== 0) out.minor.push(Math.round(j * ms * 1e6) / 1e6);
+    }
+  }
+  return out;
+}
+
 /**
  * Safe cuts from what a page sends: pairs of finite times in order and apart, at most 100.
  *
