@@ -71,6 +71,7 @@ use super::schedule::{How, Scheduler};
 use super::sensitivity::{safe_for_relay, task_sensitivity};
 use super::state::{day, max_id_of_day, Day, NewTask, Refusal, State};
 use super::task_file::{self, Defaults, Spec};
+use super::views::{summarize_failures, FailureRow, Summary, SIDES};
 use super::worktree::pool::Pool;
 use super::worktree::{cut, valid_branch, Folders, Git};
 use crate::json::Value;
@@ -946,6 +947,45 @@ impl TaskEngine {
         Ok(task)
     }
 
+    /// `setAllowedPaths`: what a task may change, between runs, inside the settings' paths.
+    fn set_allowed_paths(&self, id: &str, paths: &Value) -> Result<Value, Refusal> {
+        let own: Vec<String> = match paths {
+            Value::Arr(a) => a.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+            _ => Vec::new(),
+        };
+        let settings = self.host.settings();
+        let allowed = Defaults::from_settings(&settings).allowed;
+        let busy = locked(&self.coding).iter().any(|(_, t)| t == id);
+        let mut edited = self.task(id)?;
+        set(&mut edited, "allowedPaths", Value::Arr(own.iter().map(|p| Value::text(p.trim())).filter(|p| p.as_str() != Some("")).collect()));
+        let marked = mark(members_of(&edited), &self.host.me());
+        let task = self.edit(id, |st| st.set_allowed_paths(id, &own, &allowed, busy, marked))?;
+        if word(&task, "from") != "hub" {
+            self.mirror(id, task_file::task_file_text(members_of(&task)), &settings)?;
+        }
+        self.task(id)
+    }
+
+    /// "Check now" of Claude Code or Codex: looked for again, then its card (`installed: false` when it is not on this PC, as the app answers).
+    fn check_again(&self, which: &str) -> Result<Value, Refusal> {
+        self.host.recheck();
+        let missing = || Value::Obj(vec![("installed".into(), Value::Bool(false)), ("used".into(), Value::number(0.0))]);
+        Ok(self.lane_states()?.into_iter().find(|(k, _)| k == which).map_or_else(missing, |(_, card)| card))
+    }
+
+    /// Why tasks fail over the last days (`summarizeFailures`).
+    fn failures(&self, days: f64) -> Result<Value, Refusal> {
+        let rows: Vec<FailureRow> = self
+            .tasks()?
+            .iter()
+            .filter_map(|t| {
+                let f = t.get("failure")?;
+                Some(FailureRow { id: word(t, "id").into(), title: word(t, "title").into(), run_by: word(t, "runBy").into(), side: word(f, "side").into(), code: word(f, "code").into(), detail: f.get("detail").and_then(Value::as_str).map(str::to_string), at: f.get("at").and_then(Value::as_f64)? })
+            })
+            .collect();
+        Ok(failures_value(days, &summarize_failures(&rows, days, self.host.now())))
+    }
+
     /// `recheckSensitivity`: every task's mark worked out again, saved where its level or reasons changed.
     fn recheck_sensitivity(&self) -> Result<Value, Refusal> {
         let me = self.host.me();
@@ -1112,6 +1152,25 @@ fn first_arg(args: &Value) -> Value {
 
 /// `freshTaskId`: whether an id is not older than 14 days before the newest dated one. One dated more than two days
 /// ahead of the clock does not count, unless all are.
+/// A [`Summary`] as the app's `FailureSummary`.
+fn failures_value(days: f64, s: &Summary) -> Value {
+    let n = |x: usize| Value::number(x as f64);
+    let sides = |by: &[usize; 5]| Value::Obj(SIDES.iter().zip(by).map(|(k, v)| (k.to_string(), n(*v))).collect());
+    let obj = |m: Vec<(&str, Value)>| Value::Obj(m.into_iter().map(|(k, v)| (k.to_string(), v)).collect());
+    let codes: Vec<Value> = s
+        .by_code
+        .iter()
+        .map(|c| {
+            let (id, title, executor, detail) = &c.example;
+            let mut example = vec![("id", Value::text(id)), ("title", Value::text(title)), ("executor", Value::text(executor))];
+            example.extend(detail.as_ref().map(|d| ("detail", Value::text(d))));
+            obj(vec![("code", Value::text(&c.code)), ("side", Value::text(&c.side)), ("count", n(c.count)), ("example", obj(example))])
+        })
+        .collect();
+    let executors = s.by_executor.iter().map(|e| obj(vec![("executor", Value::text(&e.executor)), ("total", n(e.total)), ("bySide", sides(&e.by_side)), ("topCode", Value::text(&e.top_code))])).collect();
+    obj(vec![("days", Value::number(days)), ("total", n(s.total)), ("bySide", sides(&s.by_side)), ("top", Value::Arr(codes.iter().take(5).cloned().collect())), ("byCode", Value::Arr(codes)), ("byExecutor", Value::Arr(executors))])
+}
+
 fn fresh_ids(ids: &[String], now: f64) -> impl Fn(&str) -> bool {
     fn day_of(id: &str) -> Option<&str> {
         id.split('-').skip(1).zip(id.split('-').skip(2).map(Some).chain([None])).find_map(|(d, after)| (after.is_some() && d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit())).then_some(d))
@@ -1172,6 +1231,14 @@ impl Engine for TaskEngine {
             Call::AnswerRun { request, decision, by } if self.asks_to_run() => self.answer_run(&request, decision, &by),
             Call::AnswerMessage { request, allow, by } => self.answer_message(&request, allow, &by).map(Value::Bool),
             Call::AnswerRun { .. } => Ok(Value::Null),
+            Call::QueueAdd { id, by } => {
+                self.scheduled(|scheduler, st, settings, facts| scheduler.queue_add(st, settings, facts, &id, &by).map_or(Ok(()), Err))?;
+                self.task(&id)
+            }
+            Call::SetAllowedPaths { id, paths } => self.set_allowed_paths(&id, &paths),
+            Call::CheckClaude => self.check_again("claude"),
+            Call::CheckCodex => self.check_again("codex"),
+            Call::Failures { days } => self.failures(days),
             _ => Err(Refusal::new(501, NOT_HERE)),
         }
     }

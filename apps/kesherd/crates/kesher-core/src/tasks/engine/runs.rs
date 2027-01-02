@@ -94,6 +94,8 @@ pub trait Agents {
     fn coder(&self) -> Option<Arc<dyn Coder>> {
         None
     }
+    /// Forgets what was found of the programs and their sign-ins, so the next ask looks again ("Check now").
+    fn recheck(&self) {}
     /// Whether this PC has Antigravity.
     fn has_agy(&self) -> bool {
         false
@@ -425,6 +427,16 @@ impl TaskEngine {
             home: me.1,
             ..Facts::default()
         }
+    }
+
+    /// [`Self::wake`] on a thread of its own: a plan asks the app, and the caller's answer does not wait for it.
+    pub(super) fn wake_soon(&self) {
+        let Some(engine) = self.me.upgrade() else { return };
+        std::thread::spawn(move || {
+            if let Err(e) = engine.wake() {
+                eprintln!("[tasks] the waiting tasks were not started: {}", e.error);
+            }
+        });
     }
 
     /// Wakes the pumps of the agents this PC has, and starts what they say.

@@ -2854,9 +2854,8 @@ highest-numbered `<store>.engine.<n>` (`owner`, `pid`, `at`, `token`, and `free`
 
 ### The switch (TR11: `task-engine-switch.ts`, `engine/{seat,tenure}.rs`)
 The setting is `taskInbox.engine` in config.json: unset or `app` (default), or `kesherd`; it counts only with
-`kesherd.enabled` on. The `tasks` group of the settings card reads and writes it (`rust-groups/tasks.ts`); the group
-stays unavailable there, so the card and `PUT /api/rust-groups/tasks` cannot turn it on, only off again. It
-takes effect at the next start of the app.
+`kesherd.enabled` on. The `tasks` group of the settings card turns it on and off (`rust-groups/tasks.ts`,
+`PUT /api/rust-groups/tasks`); it is off by default and takes effect at the next start of the app.
 - **Never chosen** (no `.engine.<n>` file): the app's runner is built as before. No lock, no file, no timer.
 - **Chosen:** the app builds only the adapter (TR9). It first leaves a free record, so that every later start knows to
   ask. The desktop starts the background kesherd with `--task-engine`; kesherd claims the lock before it reads the
@@ -2877,6 +2876,12 @@ takes effect at the next start of the app.
 - **Checked on Linux** with a built kesherd (`kesherd-switch.test.ts`): the switch and back, with kesherd running and
   with kesherd gone, keeps every task and every field in the queue file. CI runs it on Linux and Windows on a pull
   request and on `main`.
+- **End to end** (`kesherd-tasks-e2e.test.ts`, a scripted model and a folder as the remote): the card's switch, a
+  GhostCLI task to its pushed branch with the relay check and the phone's progress note, review, Stop, the page's
+  routes with the same status on both runners, and off again. The runs kesherd starts itself (Claude Code, Codex,
+  Antigravity) are held by the recorded scenarios only.
+- **As the app:** an added or released task starts at once (`Seat::call`), and the first look and the relay's check
+  run when the engine is seated.
 
 ### The settings file's owner (KS-14, KS-15: `port/settings_owner.rs`, `core/kesherd-settings-owner.ts`)
 The setting is `kesherd.owners.settings` (`settings.owner` in the plans): unset or `app` (default), or `kesherd`; it

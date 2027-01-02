@@ -65,7 +65,11 @@ impl TaskEngine {
         for tick in ticks {
             let done = match tick {
                 Tick::Lines => self.lines_tick(),
-                Tick::Sync => self.sync(),
+                // As the app's `sync`, which also checks the relay when it is due.
+                Tick::Sync => {
+                    self.relay_tick();
+                    self.sync()
+                }
                 Tick::Loop => self.loop_tick(),
                 Tick::Space => {
                     self.relay_tick();

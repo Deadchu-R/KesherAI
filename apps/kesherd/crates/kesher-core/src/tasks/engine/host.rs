@@ -186,6 +186,12 @@ impl AppHost {
 }
 
 impl Agents for AppHost {
+    fn recheck(&self) {
+        if let Some(installed) = &self.installed {
+            installed.forget();
+        }
+    }
+
     fn free_bytes(&self, folder: &std::path::Path) -> Option<u64> {
         crate::drive_guard::free_bytes_of(folder).map(|free| free as u64)
     }
