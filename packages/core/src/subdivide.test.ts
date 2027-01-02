@@ -91,3 +91,21 @@ test("edge creases: a fully creased cube keeps its corners and volume, and the c
   // Every corner of the sharp result lies on the cube's surface.
   for (let i = 0; i < sharp.positions.length; i += 3) assert.ok([0, 1, 2].some((k) => sharp.positions[i + k] === 0 || sharp.positions[i + k] === 1));
 });
+
+test("partial creases: weight 1 is a full crease, 0 is none, 0.5 lies between", async () => {
+  const { subdivide: sd } = await import("../../../plugins/model-editor/ui/subdivide.js");
+  const positions = Float32Array.from([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]);
+  const index = Uint32Array.from([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5]);
+  const pairs = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const at = (wt?: number) => sd({ positions, index, creases: pairs.map(([a, b]) => (wt === undefined ? [a, b] : [a, b, wt])) }, 1);
+  const none = sd({ positions, index }, 1), full = at(), one = at(1), zero = at(0), half = at(0.5);
+  assert.deepEqual([...one.positions], [...full.positions]);
+  assert.deepEqual([...zero.positions], [...none.positions]);
+  assert.equal(zero.creases, undefined);
+  assert.equal(half.creases.length, 24);
+  assert.equal(half.creases[0][2], 0.5);
+  // The corner at the origin moves inward when smooth and stays put when fully creased.
+  const pull = (p: Float32Array) => p[0] + p[1] + p[2];
+  assert.equal(pull(full.positions), 0);
+  assert.ok(pull(none.positions) > pull(half.positions) && pull(half.positions) > pull(full.positions));
+});
