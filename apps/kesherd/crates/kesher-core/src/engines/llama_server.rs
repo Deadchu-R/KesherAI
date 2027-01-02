@@ -1,7 +1,7 @@
 //! One llama-server process: started on a free loopback port with a key of its own, waited for on `/health`, stopped
 //! with everything it started (`startOnce` and `stop` of packages/core/src/llamacpp.ts).
 //!
-//! **A library: no route starts one.** It opens the model file it is given and hands the program the arguments it is
+//! It opens the model file it is given and hands the program the arguments it is
 //! given; the caller holds both to their rules (docs/security/md53-models-owner.md, "Waiting for a security review").
 
 use std::io::Read;
@@ -346,8 +346,9 @@ impl LlamaServer {
 
     /// The address (with `/v1`) and key of the running server; empty without one.
     pub fn endpoint(&self) -> (String, String) {
-        let held = lock(&self.held);
-        if held.process.is_none() {
+        let mut held = lock(&self.held);
+        // A server that ended left its port free: its address and key are no longer the engine's.
+        if held.process.as_mut().is_none_or(|p| p.exited().is_some()) {
             return (String::new(), String::new());
         }
         (format!("http://127.0.0.1:{}/v1", held.port), held.key.clone())

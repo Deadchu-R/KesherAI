@@ -191,7 +191,7 @@ test("kesherd down: the app answers reads and changes", async () => {
 
 test("routes with their own keys or for guests may not be listed, and no route twice", () => {
   const install = (groups: RustForwardGroup[]) => () => installRustForward(Fastify(), { settings: () => ({ enabled: false }), where: () => ({ target: { url: "" } }), dataDir: "", groups });
-  for (const url of ["/api/pair", "/api/guest/x", "/api/join/:token", "/api/quick-run/:code", "/api/google/callback", "/api/plugin-files/:token/*", "/api/x/*", "/v1/models", "/mcp", "/comfy-ui/x"]) {
+  for (const url of ["/api/pair", "/api/guest/x", "/api/join/:token", "/api/quick-run/:code", "/api/google/callback", "/api/engines/app/key", "/api/engines/app/load", "/api/plugin-files/:token/*", "/api/x/*", "/v1/models", "/mcp", "/comfy-ui/x"]) {
     assert.throws(install([{ id: "demo", routes: [{ method: "GET", url, allow: "hooks" }] }]), /may not be forwarded/, url);
   }
   const twice = { method: "GET" as const, url: "/api/x", allow: "hooks" as const };

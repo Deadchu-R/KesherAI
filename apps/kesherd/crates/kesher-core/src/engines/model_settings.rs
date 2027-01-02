@@ -161,6 +161,7 @@ impl ModelSettings {
     }
 
     /// Why the last save did not reach the disk.
+    #[cfg(test)]
     pub(crate) fn error(&self) -> Option<String> {
         self.held().error.clone()
     }

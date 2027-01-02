@@ -395,6 +395,9 @@ test("while the new engine runs the local models, the app loads nothing on the c
     }
     const drafted = new LlamaEngine({ label: "test", dir: "/none", port: 1, args: ["-ngl", "0"], parallel: 1, draftModel: "/m/d.gguf" });
     await assert.rejects(drafted.load("/m/a.gguf", { kind: "request" }), /run in the new engine/);
+    // Nor do llama.cpp's measuring programs, which take the card too.
+    await assert.rejects(engine([]).benchRaw([]), /run in the new engine/);
+    await assert.rejects(engine([]).fitPreview("/m/a.gguf"), /run in the new engine/);
   } finally {
     LlamaEngine.elsewhere = undefined;
   }

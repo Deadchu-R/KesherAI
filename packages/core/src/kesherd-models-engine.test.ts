@@ -28,7 +28,7 @@ function settings(owner: string): KesherConfig {
 }
 
 function options(config: KesherConfig, fetcher: typeof fetch, log: string[]): ModelsEngineOptions {
-  return { config, dataDir: "/data", fetch: fetcher, everyMs: 3_600_000, save: async () => void log.push("saved"), register: (url, key) => void log.push(`register ${url} ${key.length}`) };
+  return { config, dataDir: "/data", ready: true, fetch: fetcher, everyMs: 3_600_000, save: async () => void log.push("saved"), register: (url, key) => void log.push(`register ${url} ${key.length}`) };
 }
 
 test("with the models the app's, or in a worker, nothing is asked", () => {
@@ -36,6 +36,37 @@ test("with the models the app's, or in a worker, nothing is asked", () => {
   assert.equal(modelsEngine(options(settings("app"), fetcher, [])), undefined);
   assert.equal(modelsEngine({ ...options(settings("kesherd"), fetcher, []), worker: true }), undefined);
   assert.equal(seen.length, 0);
+});
+
+test("while the group is not ready, a hand-edited settings file hands over nothing", () => {
+  const { fetcher, seen } = kesherd({});
+  const { ready: _, ...shipped } = options(settings("kesherd"), fetcher, []);
+  assert.equal(modelsEngine(shipped), undefined);
+  assert.equal(seen.length, 0);
+});
+
+test("an engine that stopped, or a kesherd that stopped answering, leaves no address or key behind", async () => {
+  const log: string[] = [];
+  let state: Record<string, unknown> | undefined = { hosted: true, keyHeld: true, baseUrl: "http://127.0.0.1:2/v1" };
+  const { fetcher } = kesherd({
+    "GET /api/engines/app": () => state,
+    "POST /api/engines/app/key": () => ({ ok: true }),
+  });
+  const engine = modelsEngine(options(settings("kesherd"), fetcher, log))!;
+  await engine.hosted();
+  const registered = "register http://127.0.0.1:2/v1 64";
+  const dropped = "register http://127.0.0.1:0/v1 0";
+  await engine.sync();
+  state = { hosted: true, keyHeld: true, baseUrl: "" };
+  await engine.sync();
+  await engine.sync();
+  assert.deepEqual(log, [registered, dropped]);
+  state = { hosted: true, keyHeld: true, baseUrl: "http://127.0.0.1:2/v1" };
+  await engine.sync();
+  state = undefined;
+  await engine.sync();
+  assert.deepEqual(log, [registered, dropped, registered, dropped]);
+  await engine.close();
 });
 
 test("a kesherd that does not run the engines gets no key, and the app keeps them", async () => {
@@ -93,4 +124,24 @@ test("an engine address off this computer gets no key", async () => {
     await engine.close();
     assert.deepEqual(log, [], baseUrl);
   }
+});
+
+test("a load says why, the answer's refusal is told, and stopping unloads", async () => {
+  let loaded = false;
+  const { fetcher, seen } = kesherd({
+    "GET /api/engines/app": () => ({ hosted: true, keyHeld: true, baseUrl: loaded ? "http://127.0.0.1:2/v1" : "" }),
+    "POST /api/engines/app/key": () => ({ ok: true }),
+    "POST /api/engines/app/load": () => (loaded ? { ok: false, error: "model load refused: m.gguf" } : { ok: (loaded = true) }),
+    "POST /api/engines/app/stop": () => ({ ok: !(loaded = false) }),
+    "GET /api/engines/app/outbox": () => ({ seq: 0, changes: [] }),
+  });
+  const engine = modelsEngine(options(settings("kesherd"), fetcher, []))!;
+  assert.equal(await engine.hosted(), true);
+  await engine.load("/m/m.gguf", { kind: "chat", byUser: true }, false);
+  assert.equal(engine.running(), true);
+  assert.deepEqual(seen.find((s) => s.path === "/api/engines/app/load")?.body, { modelPath: "/m/m.gguf", kind: "chat", byUser: true, game: false });
+  await assert.rejects(engine.load("/m/m.gguf", { kind: "request" }, true), /model load refused/);
+  await engine.stop();
+  assert.equal(engine.running(), false);
+  await engine.close();
 });

@@ -96,6 +96,7 @@ fn ask(setup: &Setup, method: &str, pattern: &str, sources: &[Src], path: &Path)
             Sessions(name) => query.push(format!("{name}={}", encode(path.to_str().unwrap()))),
             Header(name) => headers.push((name, path.to_path_buf())),
             Body(at) => body = body_with(at, path),
+            Data => headers.push((crate::api::DATA_HEADER, setup.app.clone())),
             Inside(..) | Found | Run => unreachable!("tested on their own"),
         }
     }
@@ -128,7 +129,8 @@ fn every_route_with_a_path_refuses_what_is_not_allowed() {
     ];
     let mut families = 0;
     for (method, pattern, sources) in rules() {
-        if sources.is_empty() || sources.iter().any(|x| matches!(x, Inside(..) | Found | Run)) {
+        // `Data` names no path.
+        if sources.iter().all(|x| matches!(x, Data)) || sources.iter().any(|x| matches!(x, Inside(..) | Found | Run)) {
             continue;
         }
         families += 1;

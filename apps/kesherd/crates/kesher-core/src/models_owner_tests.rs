@@ -93,8 +93,8 @@ impl Drop for Setup {
 fn every_path_route_takes_only_model_folders() {
     let s = Setup::new("folders");
     let at = |p: &str| s.top.join(p).to_str().unwrap().to_string();
-    assert_eq!(naming_a_model().count(), 9);
-    assert_eq!(ROUTES.len(), 12);
+    assert_eq!(naming_a_model().count(), 8);
+    assert_eq!(ROUTES.len(), 11);
     for route in naming_a_model() {
         let ask = |path: &str| s.ask(route, path, &s.app);
         let name = format!("{} {}", route.method, route.pattern);
@@ -167,4 +167,37 @@ fn engine_arguments_and_the_draft_model_are_checked() {
     assert_eq!(s.send("GET", "/api/models/jobs", ""), Some(501));
     s.config(false);
     assert_eq!(save(r#"["--host","x"]"#), Some(501));
+}
+
+/// The mounted routes (`port/models_engines.rs`): nothing without the app's data folder named, and nothing passed on.
+#[test]
+fn the_mounted_engine_routes_need_the_data_folder_and_come_from_the_app() {
+    let s = Setup::new("mounted");
+    let routes = crate::port::ROUTES.iter().flat_map(|m| m.iter()).filter(|r| r.pattern.starts_with("/api/engines/app") || r.pattern.starts_with("/api/engines/llamacpp") || r.pattern.starts_with("/api/engines/beside"));
+    let model = text(&s.top.join("app/models/m.gguf"));
+    let body = format!(r#"{{"modelPath":{model},"kind":"chosen","key":"{}"}}"#, "k".repeat(40));
+    let named = |data: &Path| (crate::api::DATA_HEADER.to_ascii_lowercase(), encode(data.to_str().unwrap()));
+    let mut seen = 0;
+    for route in routes.filter(|r| r.pattern != "/api/engines/llamacpp/settings" && r.pattern != "/api/engines/beside/load") {
+        seen += 1;
+        let mut head = protocol::Request { method: route.method.into(), path: route.pattern.into(), query: String::new(), headers: Vec::new() };
+        let may = |head: &protocol::Request| permits(head, body.as_bytes(), Some(&s.app));
+        assert!(!may(&head), "{} {} without the data folder", route.method, route.pattern);
+        head.headers = vec![named(&s.top)];
+        assert!(!may(&head), "{} {} with another folder", route.method, route.pattern);
+        head.headers = vec![named(&s.app)];
+        assert!(may(&head), "{} {}", route.method, route.pattern);
+        let host = crate::api::FakeHost { data: Some(s.app.clone()), ..Default::default() };
+        let status = |head: &protocol::Request| (route.handle)(&Request { head, params: Vec::new(), body: body.clone().into_bytes() }, &host).status;
+        for passed in ["forwarded", "x-forwarded-for", "x-real-ip", "x-kesher-front", "x-kesher-front-peer"] {
+            let mut head = head.clone();
+            head.headers.push((passed.into(), "192.0.2.1".into()));
+            assert_eq!(status(&head), 403, "{} {passed}", route.pattern);
+        }
+        // With the models the app's, every one is left to the app.
+        s.config(false);
+        assert_eq!(status(&head), 501, "{} {}", route.method, route.pattern);
+        s.config(true);
+    }
+    assert_eq!(seen, 12);
 }

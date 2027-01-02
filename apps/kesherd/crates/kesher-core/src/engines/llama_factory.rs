@@ -1,11 +1,12 @@
 //! The on-demand llama.cpp engines (the vision slot, distillation): a real [`LlamaFactory`] over [`LlamaServer`]
 //! (MD-13). Each load is a request's, so the load rules decide through the gate the caller gives.
 //!
-//! **A library: nothing outside the tests makes one.** It starts a program, opens the model it is given and passes on
+//! [`super::hosted`] makes the factory with the app's key and stops its engines on goodbye; nothing asks it for an
+//! engine yet. It starts a program, opens the model it is given and passes on
 //! the spec's arguments (docs/security/md53-models-owner.md, "Waiting for a security review"). No graphics card is
 //! pinned here.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
 use crate::engines::app_key::AppKey;
@@ -22,12 +23,14 @@ pub struct ServerFactory {
     gate: LoadGate,
     files: Files,
     key: Option<Arc<AppKey>>,
+    /// The servers of the engines made and not dropped.
+    made: Mutex<Vec<Weak<LlamaServer>>>,
 }
 
 impl ServerFactory {
     /// `files`: where a spec's arguments may take a file from.
     pub fn new(launch: Arc<dyn Launch>, gate: LoadGate, files: Files) -> Self {
-        ServerFactory { launch, gate, files, key: None }
+        ServerFactory { launch, gate, files, key: None, made: Mutex::default() }
     }
 
     /// Its engines ask the app's key ([`LlamaServer::with_app_key`]).
@@ -35,11 +38,17 @@ impl ServerFactory {
         self.key = Some(key);
         self
     }
+
+    /// Stops the server of every engine made here, also one still loading.
+    pub fn stop_all(&self, why: &str) {
+        let made = self.made.lock().unwrap_or_else(PoisonError::into_inner);
+        made.iter().filter_map(Weak::upgrade).for_each(|server| server.stop(why));
+    }
 }
 
 struct Handle {
     spec: LlamaSpec,
-    server: LlamaServer,
+    server: Arc<LlamaServer>,
     gate: LoadGate,
     files: Files,
 }
@@ -82,6 +91,10 @@ impl LlamaFactory for ServerFactory {
         if let Some(key) = &self.key {
             server = server.with_app_key(key.clone());
         }
+        let server = Arc::new(server);
+        let mut made = self.made.lock().unwrap_or_else(PoisonError::into_inner);
+        made.retain(|s| s.strong_count() > 0);
+        made.push(Arc::downgrade(&server));
         Arc::new(Handle { spec, server, gate: self.gate.clone(), files: self.files.clone() })
     }
 }
@@ -160,6 +173,21 @@ mod tests {
             assert!(engine.load(bad, "a picture").err().unwrap().starts_with("Only models"), "{bad}");
         }
         assert!(fake.starts.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn every_engine_made_is_stopped_at_once() {
+        let fake = Arc::new(FakeEngine::default());
+        let key = Arc::new(AppKey::default());
+        assert!(key.set(&"a".repeat(40)));
+        let factory = ServerFactory::new(fake.clone(), Arc::new(|_| Ok(())), models()).with_app_key(key);
+        let engines = [factory.create(spec(&factory)), factory.create(spec(&factory))];
+        for engine in &engines {
+            engine.load(&model(), "a picture").unwrap();
+        }
+        assert_eq!(fake.running(), 2);
+        factory.stop_all("goodbye");
+        assert_eq!(fake.running(), 0);
     }
 
     #[test]

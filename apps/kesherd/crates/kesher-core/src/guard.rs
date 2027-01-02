@@ -42,9 +42,11 @@ enum Src {
     Found,
     /// The body of `POST /v1/runs`, by its `kind`.
     Run,
+    /// Not a path: the request must name the app's data folder (`x-kesher-data`), which is checked as every time.
+    Data,
 }
 
-use Src::{Body, Found, Header, Inside, Lines, Query, Repo, Run, Sessions};
+use Src::{Body, Data, Found, Header, Inside, Lines, Query, Repo, Run, Sessions};
 
 const FOLDER: Src = Header("x-kesher-folder");
 const PROJECT: Src = Query("project");
@@ -320,6 +322,7 @@ impl Guard {
             }
             Body(at) => json().is_none_or(|b| self.body(&b, at)),
             Found => self.found(head),
+            Data => head.header(crate::api::DATA_HEADER).is_some(),
             Run => {
                 let Some(body) = json() else { return true };
                 let kind = body.get("kind").and_then(Json::as_str);

@@ -132,6 +132,7 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
     // The next start skips loading the last model and starting ComfyUI, so the computer stays free.
     await writeFile(join(s.paths.root, TERMINATED_FILE), new Date().toISOString()).catch(() => undefined);
     await s.comfy.stop().catch(() => undefined);
+    await s.modelsEngine?.stop().catch(() => undefined);
     await s.engine.stop().catch(() => undefined);
     if (s.restartApp) {
       // The restart closes the rest (chats, Antigravity) and exits within 10 s.

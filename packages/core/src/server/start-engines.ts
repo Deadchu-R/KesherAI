@@ -100,8 +100,10 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
     name: "chat model",
     providers: ["llamacpp"],
     // While the start-up load is still going, a message waits for it instead of failing.
-    loaded: () => engine.status().running && !startLoad,
+    // kesherd's model counts too: the card is the same one.
+    loaded: () => (engine.status().running || services.modelsEngine?.running() === true) && !startLoad,
     unload: async () => {
+      await services.modelsEngine?.stop();
       await engine.stop("unused for a while (Settings → graphics card: unload after)");
       // Remembered, so a restart (an update) does not load it again into a card nobody is using.
       config.engines.lastUnloaded = true;

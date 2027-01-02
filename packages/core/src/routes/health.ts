@@ -276,6 +276,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       enginesDir: s.paths.engines,
       gpuApps,
       unload: async () => {
+        await s.modelsEngine?.stop();
         await s.engine.stop();
       },
     };

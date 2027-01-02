@@ -5,20 +5,28 @@
  * key, and the app loads nothing on the card after handing it over, so there is one engine and never two. The key is
  * made anew at each start and goes to kesherd in memory only (RUST_DECISIONS 2), on this computer.
  *
- * kesherd mounts no route for any of this yet (the security review comes first), so the app keeps its engines.
+ * kesherd answers these routes only with the models chosen for it, the app's data folder named and its owner lock held
+ * (kesherd's port/models_engines.rs). While the group is not ready (rust-groups/models.ts) the app asks nothing and hands
+ * over no key, whatever the settings file says.
  */
 import { randomBytes } from "node:crypto";
 import type { KesherConfig } from "./config.js";
+import type { LoadReason } from "./llamacpp.js";
 import { askKesherdRoute, type KesherdPortOptions, type KesherdRequest } from "./kesherd-port.js";
 import { isLoopbackUrl, kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
 import { applyModelSettings } from "./rust-groups/models-settings.js";
+import { models } from "./rust-groups/models.js";
 
 const STATE = "/api/engines/app";
 const KEY = "/api/engines/app/key";
 const OUTBOX = "/api/engines/app/outbox";
-const LOAD = "/api/engines/llamacpp/load";
+const LOAD = "/api/engines/app/load";
+const STOP = "/api/engines/app/stop";
+const VIEW = "/api/engines/llamacpp";
 /** Well inside kesherd's lease of the key (60 s). */
 const EVERY_MS = 5_000;
+/** What the local connection points at while kesherd has no engine: port 0 takes no request, and there is no key. */
+const NOWHERE = "http://127.0.0.1:0/v1";
 /** A load takes minutes. */
 const LOAD_MS = 15 * 60_000;
 
@@ -35,6 +43,8 @@ export interface ModelsEngineOptions {
   /** Registers kesherd's engine as the local model connection; the address moves with each load. */
   register: (baseUrl: string, apiKey: string) => void;
   /** Tests. */
+  ready?: boolean;
+  /** Tests. */
   fetch?: typeof fetch;
   everyMs?: number;
 }
@@ -43,8 +53,14 @@ export interface ModelsEngineOptions {
 export interface ModelsEngine {
   /** Resolves once it is known: true when kesherd runs them. */
   hosted: () => Promise<boolean>;
-  /** Loads a model in kesherd. Only when {@link hosted}. Throws when kesherd did not. */
-  load: (modelPath: string) => Promise<void>;
+  /** Loads a model in kesherd. Only when {@link hosted}; `game`: whether a game runs. Throws when kesherd did not. */
+  load: (modelPath: string, why: LoadReason, game: boolean) => Promise<void>;
+  /** Unloads kesherd's models. Nothing while the app has the engines. Throws when kesherd did not answer. */
+  stop: () => Promise<void>;
+  /** Whether kesherd had a model loaded at the last look. */
+  running: () => boolean;
+  /** kesherd's engine as the Models page shows it; undefined when it did not answer. */
+  view: () => Promise<Record<string, unknown> | undefined>;
   /** One round: the key again if kesherd lost it, the address, the waiting settings. */
   sync: () => Promise<void>;
   /** The app is closing: kesherd forgets the key and stops its engines. */
@@ -65,11 +81,11 @@ function parse(text: string | undefined): Record<string, unknown> | undefined {
  * Call once when the app starts, before anything can load a model.
  *
  * @param o - Settings, where kesherd is, and how to save and register.
- * @returns Nothing when the settings leave the models with the app: nothing is asked then.
+ * @returns Nothing when the group is not ready or the settings leave the models with the app: nothing is asked then.
  */
 export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
   const { config } = o;
-  if (o.worker || config.kesherd.enabled !== true || config.kesherd.owners?.["models"] !== "kesherd") return undefined;
+  if (o.worker || !(o.ready ?? models.ready) || config.kesherd.enabled !== true || config.kesherd.owners?.["models"] !== "kesherd") return undefined;
   const key = randomBytes(32).toString("hex");
   const ask = async (path: string, send?: KesherdRequest, timeoutMs?: number) => {
     const link = o.link?.();
@@ -82,6 +98,7 @@ export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
   let closed = false;
   let timer: NodeJS.Timeout | undefined;
   let address = "";
+  let running = false;
 
   const started = (async () => {
     if ((await ask(STATE))?.["hosted"] !== true) return false;
@@ -91,17 +108,27 @@ export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
     return false;
   })();
 
+  // A port an engine left is free for any program: the key and the chats must not go there.
+  const drop = () => {
+    if (!address) return;
+    o.register(NOWHERE, "");
+    address = "";
+  };
+
   const round = async () => {
     if (!(await started) || closed) return;
     const state = await ask(STATE);
-    if (!state) return;
-    if (state["keyHeld"] === false && !(await give())) return;
+    // No answer: the engine may be gone. The next answer registers it again.
+    if (!state) return drop();
     const baseUrl = state["baseUrl"];
+    running = typeof baseUrl === "string" && baseUrl !== "";
     // The provider gets the key and the chats: an engine on this computer only.
-    if (typeof baseUrl === "string" && isLoopbackUrl(baseUrl) && baseUrl !== address) {
+    if (typeof baseUrl !== "string" || !isLoopbackUrl(baseUrl)) drop();
+    else if (baseUrl !== address) {
       o.register(baseUrl, key);
       address = baseUrl;
     }
+    if (state["keyHeld"] === false && !(await give())) return drop();
     const applied = applyModelSettings(config, await ask(OUTBOX));
     if (!applied) return;
     // Saved first: a change kesherd forgot and the app lost would be gone.
@@ -122,15 +149,26 @@ export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
 
   return {
     hosted: () => started,
-    load: async (modelPath) => {
-      if (!(await ask(LOAD, { method: "POST", body: { modelPath } }, LOAD_MS))) throw new Error("The new engine did not load the model. See its log, or give the local models back to the app.");
+    load: async (modelPath, why, game) => {
+      const body = { modelPath, kind: why.kind, ...(why.byUser ? { byUser: true } : {}), game };
+      const answer = await ask(LOAD, { method: "POST", body }, LOAD_MS);
+      if (answer?.["ok"] !== true) throw new Error(typeof answer?.["error"] === "string" ? answer["error"] : "The new engine did not load the model. See its log, or give the local models back to the app.");
       await sync();
     },
+    stop: async () => {
+      if (!(await started) || closed) return;
+      if ((await ask(STOP, { method: "POST", body: {} }))?.["ok"] !== true) throw new Error("The new engine did not answer, so its model may still be loaded.");
+      running = false;
+      await sync();
+    },
+    running: () => running,
+    view: () => ask(VIEW),
     sync,
     close: async () => {
       closed = true;
       if (timer) clearInterval(timer);
       await last;
+      drop();
       if (mine || (await started)) await goodbye();
     },
   };

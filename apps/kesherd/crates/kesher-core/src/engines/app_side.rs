@@ -1,8 +1,8 @@
 //! What the app asks of kesherd's engines (the app's side: packages/core/src/kesherd-models-engine.ts): the hand-over
 //! of the engine key, and the settings outbox ([`ModelSettings`]).
 //!
-//! **Not mounted**: no route calls [`answer`]. The app asks [`STATE`] before anything else and, with no answer, keeps its
-//! own engines and hands over nothing. Mounting waits for a security review (docs/security/md53-models-owner.md).
+//! The routes are `port/models_engines.rs`. The app asks [`STATE`] before anything else and, with no answer, keeps its
+//! own engines and hands over nothing.
 
 use crate::engines::app_key::AppKey;
 use crate::engines::model_settings::ModelSettings;
