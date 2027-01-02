@@ -46,6 +46,25 @@ export class TokenRefreshGate {
   }
 }
 
+/**
+ * Who renews and holds the sign-ins besides the app (kesherd-signins.ts). Without one the app does both, as always.
+ */
+export interface SignInKeeper {
+  /**
+   * @param stale - The access token saved now; one already replaced is not renewed again.
+   * @returns `"app"` when the app must renew itself, else whether a fresh token is now saved.
+   */
+  renew(id: string, stale: string): Promise<boolean | "app">;
+  /**
+   * Runs a sign-out or a removal: the other side's newest token is taken back first, and it forgets the server.
+   *
+   * @param forget - The app's own removal.
+   */
+  drop<T>(id: string, forget: () => Promise<T>): Promise<T>;
+  /** The app made or replaced a sign-in. Never fails. */
+  changed(): Promise<void>;
+}
+
 /** What decides which of two copies of a sign-in is newer. */
 export interface SignInStamp {
   refreshToken?: string;

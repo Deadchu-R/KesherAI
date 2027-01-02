@@ -7,7 +7,7 @@ import { childEnv } from "./child-env.js";
 import { HttpTransport, McpNeedsSignIn, McpNotSent, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
 import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pickAuthMethod, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type ClientAuthMethod, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
-import { atomicWriter, diskIsNewer, TokenRefreshGate } from "./mcp-token-store.js";
+import { atomicWriter, diskIsNewer, TokenRefreshGate, type SignInKeeper } from "./mcp-token-store.js";
 import { remoteBridge } from "./mcp-import.js";
 import { checkPin, cleanSchema, makePin, stripInvisible, stripTagChars, toolsSha256, type McpPin } from "./mcp-pin.js";
 import { writeFileSafe } from "./replace-file.js";
@@ -307,6 +307,9 @@ export class McpManager {
   private signingIn = new Map<string, () => void>();
   /** Refreshes in flight, by server (two at once would spend a rotated refresh token twice; mcp-token-store.ts). */
   private readonly refreshGate = new TokenRefreshGate();
+  private keeper?: SignInKeeper;
+  /** The app's own token requests that are running. */
+  private readonly ownRefreshes = new Set<Promise<boolean>>();
   /** Writes the sign-in file one save at a time, each renamed over the old (a half-written file loses a rotated token). */
   private authWriter?: (text: string) => Promise<void>;
   private loaded?: Promise<void>;
@@ -355,6 +358,29 @@ export class McpManager {
   setResolver(resolve: ((cfg: McpServerConfig) => Promise<McpServerConfig>) | undefined): void {
     this.resolver = resolve;
   }
+
+  /**
+   * Sets who else holds and renews the sign-ins (kesherd). Call it before {@link load}.
+   *
+   * @param keeper - The other side.
+   */
+  setSignInKeeper(keeper: SignInKeeper): void {
+    this.keeper = keeper;
+  }
+
+  /** The sign-ins as the keeper hands them over and takes them back (kesherd-signins.ts). */
+  readonly signInStore = {
+    all: (): Record<string, SavedAuth> => ({ ...this.auth }),
+    put: async (id: string, signIn: SavedAuth | undefined): Promise<void> => {
+      if (signIn) this.auth[id] = signIn;
+      else delete this.auth[id];
+      await this.saveAuth();
+    },
+    /** Resolves once no token request of the app's own is running: its answer is saved before anything is handed over. */
+    settled: async (): Promise<void> => {
+      await Promise.allSettled([...this.ownRefreshes]);
+    },
+  };
 
   /** Loads the saved list and connects the enabled servers in the background. */
   load(): Promise<void> {
@@ -579,7 +605,7 @@ export class McpManager {
     const secret = cfg.oauth?.clientSecret?.trim();
     if (moved) {
       this.signingIn.get(cfg.id)?.();
-      delete this.auth[cfg.id];
+      await this.dropSignIn(cfg.id, async () => void delete this.auth[cfg.id]);
       delete this.clients[cfg.id];
       delete this.clientSecrets[cfg.id];
     }
@@ -597,12 +623,15 @@ export class McpManager {
     this.disconnect(id);
     this.servers = this.servers.filter((s) => s.id !== id);
     this.signingIn.get(id)?.();
-    const saved = this.auth[id];
-    delete this.auth[id];
-    delete this.clientSecrets[id];
-    delete this.clients[id];
-    delete this.pins[id];
-    await Promise.all([this.save(), this.saveAuth(), this.saveToolCache(), this.savePins()]);
+    const saved = await this.dropSignIn(id, async () => {
+      const was = this.auth[id];
+      delete this.auth[id];
+      delete this.clientSecrets[id];
+      delete this.clients[id];
+      delete this.pins[id];
+      await Promise.all([this.save(), this.saveAuth(), this.saveToolCache(), this.savePins()]);
+      return was;
+    });
     // Removing a connector also cancels its sign-in at the service, when the service allows it (best effort).
     if (saved) void revokeSignIn(saved, this.fetcher);
   }
@@ -615,14 +644,21 @@ export class McpManager {
    *   `failed` (the service did not answer; forgotten here anyway).
    */
   async signOut(id: string): Promise<"revoked" | "forgotten" | "failed"> {
-    const saved = this.auth[id];
-    delete this.auth[id];
-    await this.saveAuth();
+    const saved = await this.dropSignIn(id, async () => {
+      const was = this.auth[id];
+      delete this.auth[id];
+      await this.saveAuth();
+      return was;
+    });
     this.disconnect(id);
     if (this.servers.find((s) => s.id === id)?.enabled) void this.connect(id).catch(() => undefined);
     if (!saved) return "forgotten";
     const r = await revokeSignIn({ ...saved, ...(this.clientSecrets[id] && !saved.clientSecret ? { clientSecret: this.clientSecrets[id]! } : {}) }, this.fetcher);
     return r === "revoked" ? "revoked" : r === "failed" ? "failed" : "forgotten";
+  }
+
+  private dropSignIn<T>(id: string, forget: () => Promise<T>): Promise<T> {
+    return this.keeper ? this.keeper.drop(id, forget) : forget();
   }
 
   private disconnect(id: string) {
@@ -909,14 +945,26 @@ export class McpManager {
       this.auth[id] = a = disk;
       if (!disk.expiresAt || disk.expiresAt > Date.now() + 60_000) return true;
     }
-    if (!a.refreshToken) return false;
+    if (this.keeper) {
+      // One side spends a rotating token: kesherd when it holds the sign-in, else the app.
+      const theirs = await this.keeper.renew(id, a.accessToken);
+      if (theirs !== "app") return theirs && !!this.auth[id];
+      a = this.auth[id];
+    }
+    if (!a?.refreshToken) return false;
+    const own = this.spendRefreshToken(id, a, a.refreshToken);
+    this.ownRefreshes.add(own);
+    return own.finally(() => this.ownRefreshes.delete(own));
+  }
+
+  private async spendRefreshToken(id: string, a: SavedAuth, refreshToken: string): Promise<boolean> {
     try {
-      const t = await refreshTokens(a.tokenEndpoint, { clientId: a.clientId, ...(a.clientSecret ? { clientSecret: a.clientSecret } : {}), ...(a.authMethod ? { authMethod: a.authMethod } : {}) }, a.refreshToken, a.resource);
+      const t = await refreshTokens(a.tokenEndpoint, { clientId: a.clientId, ...(a.clientSecret ? { clientSecret: a.clientSecret } : {}), ...(a.authMethod ? { authMethod: a.authMethod } : {}) }, refreshToken, a.resource);
       // Signed out or moved while the refresh ran: the answer is not kept.
       if (this.auth[id] !== a) return false;
       const { expiresAt: _old, ...rest } = a;
       // Rotation: a new refresh token replaces the old one; the old one is kept only when none came.
-      this.auth[id] = { ...rest, accessToken: t.accessToken, refreshToken: t.refreshToken ?? a.refreshToken, ...(t.expiresAt ? { expiresAt: t.expiresAt } : {}), ...(t.scope ? { scope: t.scope } : {}) };
+      this.auth[id] = { ...rest, accessToken: t.accessToken, refreshToken: t.refreshToken ?? refreshToken, ...(t.expiresAt ? { expiresAt: t.expiresAt } : {}), ...(t.scope ? { scope: t.scope } : {}) };
       await this.saveAuth();
       return true;
     } catch (e) {
@@ -1007,6 +1055,7 @@ export class McpManager {
           at: Date.now(),
         };
         await this.saveAuth();
+        await this.keeper?.changed();
         this.disconnect(id);
         // Connected again: the tool calls that waited for this sign-in run now.
         void this.connect(id).then(() => true, () => false).then((ok) => {

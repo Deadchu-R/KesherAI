@@ -17,6 +17,7 @@ const TOKEN: &str = "test-token-0123456789";
 const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/connectors/owner", ""),
     ("POST", "/api/connectors/owner", r#"{"owner":"app"}"#),
+    ("POST", "/api/connectors/sign-ins", r#"{"op":"changes"}"#),
     ("GET", "/api/jobs", ""),
     ("GET", "/api/updates/progress", ""),
     ("POST", "/api/skills", r#"{"roots":[]}"#),

@@ -17,7 +17,10 @@ test("/api/kesherd says a background kesherd runs, and stop-background tells the
   try {
     const get = async () => (await server.app.inject({ method: "GET", url: "/api/kesherd" })).json() as { background?: boolean };
     assert.equal((await get()).background, true);
+    server.services.config.kesherd.owners = { connectors: "kesherd" };
     assert.deepEqual((await server.app.inject({ method: "POST", url: "/api/kesherd/stop-background" })).json(), { stopped: true });
+    // A Stop turns the connectors switch off, so no sign-in is handed over again until the owner turns it on.
+    assert.equal(server.services.config.kesherd.owners.connectors, "app");
     assert.equal("background" in (await get()), false);
   } finally {
     await server.app.close();

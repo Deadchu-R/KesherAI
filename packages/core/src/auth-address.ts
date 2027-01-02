@@ -28,6 +28,23 @@ async function addressesOf(url: URL, lookup: Lookup): Promise<string[] | undefin
 const isLocal = (ip: string) => LOCAL.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4");
 
 /**
+ * Whether an https address is on this computer or the home network (a name only a local network has counts).
+ *
+ * @param url - The address.
+ * @param lookup - How names become addresses.
+ */
+export async function isHomeHttps(url: string, lookup: Lookup = systemLookup): Promise<boolean> {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return false;
+    const addresses = await addressesOf(u, lookup);
+    return addresses === undefined || addresses.some(isLocal);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The rule for one MCP server: its own origin is always fine. Another address must be https and public, unless the
  * server itself is on this computer or the home network.
  *

@@ -2,15 +2,15 @@
 //! /api/connectors/owner`, over the owner lock of [`crate::group_lock`] (RS-02). The app's side is
 //! packages/core/src/kesherd-connectors.ts: while kesherd holds the lock the app must not write the group's files.
 //!
-//! Nothing takes it yet: the group's writes have no route, so every answer names them in `closed` and the app keeps the
-//! group while that list is not empty. No other route looks at the lock.
+//! Nothing takes it yet: the group's work is not all here, so every answer names what is missing in `closed` and the app
+//! keeps the group while that list is not empty. Of the other routes only `connectors_sign_ins` looks at the lock.
 //!
 //! The owner record is `connectors.engine.<n>` in the app's data folder. The folder is the request's `x-kesher-data`,
 //! which the guard has matched with kesherd's own app folder; nothing else of a request names a path.
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::api::{Host, Json, Request, Response};
@@ -45,8 +45,13 @@ fn held() -> MutexGuard<'static, Option<HashMap<PathBuf, GroupLock>>> {
 }
 
 /// The request's data folder, one spelling per folder: the locks are told apart by it.
-fn folder(host: &dyn Host) -> Option<PathBuf> {
+pub(super) fn folder(host: &dyn Host) -> Option<PathBuf> {
     host.data_dir().filter(|d| d.is_dir()).and_then(|d| fs::canonicalize(d).ok())
+}
+
+/// Whether this process holds the lock of this data folder now.
+pub(super) fn holds(data: &Path) -> bool {
+    held().as_ref().and_then(|all| all.get(data)).is_some_and(GroupLock::held)
 }
 
 /// `{ owner, closed }`: who holds the group as far as this kesherd knows, and the work it does not do.
@@ -57,7 +62,7 @@ fn answer(owned: bool) -> Response {
 
 fn state(_: &Request<'_>, host: &dyn Host) -> Response {
     let Some(data) = folder(host) else { return Response::declined() };
-    answer(held().as_ref().and_then(|all| all.get(&data)).is_some_and(GroupLock::held))
+    answer(holds(&data))
 }
 
 /// `{"owner":"kesherd"}` takes the lock, `{"owner":"app"}` gives it back.

@@ -4,10 +4,11 @@ This is the authors' own review, not an independent one; a review by someone els
 Date: 01.01.2027. Scope: `kc/guard_rules/connectors.rs`, the routes it names, and the group's unmounted route
 libraries. Made-up data only.
 
-**State:** one pair of routes is new, `GET` and `POST /api/connectors/owner` (the owner lock), with its two access rules.
-No other route or rule was added or changed. `RUST_FORWARDS` lists nothing for the group. Nothing in the app imports the
-lock's client (`kesherd-connectors.ts`), and kesherd answers that it does not do the group's writing work, so the app
-keeps the group. The slot stays `ready: false`.
+**State:** the routes added are `GET` and `POST /api/connectors/owner` (the owner lock) and, since 02.01,
+`POST /api/connectors/sign-ins` (reviewed 02.01, see [oauth-signins.md](oauth-signins.md)), each with its access
+rule. `RUST_FORWARDS` lists nothing for the group. The lock's client (`kesherd-connectors.ts`) is used by the sign-ins
+only, and kesherd answers that it does not do all of the group's work, so the app keeps the group. The slot stays
+`ready: false`.
 
 ## What holds
 
@@ -16,10 +17,11 @@ keeps the group. The slot stays `ready: false`.
 | No token, a wrong one, a paired device's key, a token in the address or an `Origin` header: refused on every route | `no_sign_in_another_devices_key_or_a_browser_gets_nothing` |
 | Another data folder: declined on every route | `another_data_folder_is_declined_on_every_route` |
 | Skill folders and the update status file: allowed folders only; no `..`, link out or secret file | the three tests of paths |
-| Nothing that installs, updates, runs a plugin, signs in or syncs has a route | `installing_updating_running_plugins_signing_in_and_syncing_have_no_route` |
+| Nothing that installs, updates, runs a plugin, starts a sign-in or syncs has a route | `installing_updating_running_plugins_signing_in_and_syncing_have_no_route` |
 
-Every other route reads, or answers a settings patch that the app saves. The owner lock writes only its own record
-(`connectors.engine.<n>` in the app's data folder). None starts a program or holds a sign-in.
+Every other route reads, answers a settings patch that the app saves, or is the sign-ins route, which holds tokens in
+memory. The owner lock writes only its own record (`connectors.engine.<n>` in the app's data folder). None starts a
+program.
 
 ## For the reviewer
 
@@ -50,15 +52,11 @@ Each part below is built or partly built and not wired.
 ### Plugin host (`plugins/`)
 - See [plugin-host.md](plugin-host.md): it leaves the owner a decision.
 
-### Sign-ins (`oauth/`, `oauth/routes.rs`)
-- Who may reach the two routes, and that `Caller.paired` means what the app's remote browser owner means.
-- Stop: waiting listeners close and nothing that arrives later is kept, also through `link`'s `stop`.
-- The probe and discovery requests go only to allowed addresses.
-- Only one side refreshes, and an owner's Stop also stops the app handing over ([oauth-signins.md](oauth-signins.md)).
-- Mount them off any shared lock: they wait on the network.
-- Needed first: `takeBackSignIns` takes only changes to a sign-in the app already has, so a sign-in first made in
-  kesherd is not saved; `Connectors` has no implementation over the MCP manager; the app must hand its sign-ins over
-  before a sign-out is forwarded.
+### Sign-ins (`port/connectors_sign_ins.rs`, `kesherd-signins.ts`) - mounted, off, reviewed
+- See [oauth-signins.md](oauth-signins.md).
+- `oauth/routes.rs` (kesherd starting a sign-in itself) is not mounted. Before it is: who may reach its two routes, that
+  `Caller.paired` means what the app's remote browser owner means, `Connectors` over the MCP manager, and saving a
+  sign-in first made in kesherd (`takeBackSignIns` takes only changes to a sign-in the app already has).
 
 ### Connector programs (`mcp/stdio.rs`) and extensions (`extension_routes.rs`)
 - The `connect` and `ProgramHost` implementations: what starts, with which environment and sandbox.

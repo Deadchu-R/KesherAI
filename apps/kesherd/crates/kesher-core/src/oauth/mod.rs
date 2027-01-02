@@ -8,7 +8,7 @@
 //! - [`link`]: what the app says to hand over, take back and stop (packages/core/src/kesherd-signins.ts).
 //! - [`routes`]: `/api/mcp/servers/:id/sign-in` and `sign-out` (routes/mcp.ts). Not mounted.
 //!
-//! Nothing calls it yet. Nothing here writes a file or a log; the sealed `mcp-auth.json` stays the app's.
+//! The app reaches [`link`] and [`refresh`] by `port/connectors_sign_ins.rs`. Nothing here writes a file or a log; the sealed `mcp-auth.json` stays the app's.
 //! Security notes: docs/security/oauth-signins.md.
 
 pub mod flow;

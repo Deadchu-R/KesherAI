@@ -1315,6 +1315,13 @@ function setupTray(coreUrl: string): void {
     }
     await runInstaller(file).catch((err: Error) => mainLog?.(`restart and update: ${err.message}`));
   };
+  // The server's Stop first: it takes back what kesherd holds for connectors and does not hand it over again. Then
+  // the direct stop, which also works when the server does not answer.
+  const stopTasks = async () => {
+    await fetch(`${base}/api/kesherd/stop-background`, { method: "POST", signal: AbortSignal.timeout(25_000) }).catch(() => undefined);
+    await background?.stop("now");
+    refreshTrayMenu?.();
+  };
   const menu = () =>
     Menu.buildFromTemplate([
       { label: `Open ${branding.productName}`, click: () => showWindow() },
@@ -1323,7 +1330,7 @@ function setupTray(coreUrl: string): void {
       ...(phoneInControl ? [{ label: "📱 Your phone is controlling this computer", enabled: false }, { label: "Disconnect the phone", click: () => post("/api/remote-desktop/end") }] : []),
       ...(installers.staged ? [{ label: `Restart and update${installers.staged.version ? ` to v${installers.staged.version}` : ""}`, click: () => void askThenUpdate() }] : []),
       // Only with the task engine in kesherd (kesherd-background.ts): it goes on after Quit, so its stop is here.
-      ...(background?.running ? [{ label: inHebrew() ? "עצירת משימות הרקע" : "Stop background tasks", click: () => void background?.stop("now").then(() => refreshTrayMenu?.()) }] : []),
+      ...(background?.running ? [{ label: inHebrew() ? "עצירת משימות הרקע" : "Stop background tasks", click: () => void stopTasks() }] : []),
       { type: "separator" },
       { label: "Quit (stops chats and downloads)", click: () => { quitting = true; app.quit(); } },
     ]);

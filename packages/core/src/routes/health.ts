@@ -310,6 +310,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (!enabled) {
       // The chats kesherd holds (`kesherd.sessions`) come back to the app before it stops.
       await s.conversations.endHosting();
+      // The connector sign-ins it holds come back and leave its memory.
+      await s.signIns?.release(s.config.kesherd.owners?.connectors === "kesherd");
       // The stores kesherd owns come back too, before it stops.
       await kesherdStoresChanged(s.paths.root);
       s.kesherd?.stop?.();
@@ -319,7 +321,18 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     return (await s.kesherd?.background?.()) ? { ...status, background: true } : status;
   };
   app.get("/api/kesherd", async () => kesherdNow());
-  app.post("/api/kesherd/stop-background", async () => ({ stopped: (await s.kesherd?.stopBackground?.()) === true }));
+  app.post("/api/kesherd/stop-background", async () => {
+    // A Stop: no sign-in is handed to kesherd again until the owner turns the connectors switch back on.
+    const held = s.config.kesherd.owners?.connectors === "kesherd";
+    if (held) {
+      s.config.kesherd.owners = { ...s.config.kesherd.owners, connectors: "app" };
+      await s.saveConfig();
+    }
+    await s.signIns?.release(held);
+    const stopped = (await s.kesherd?.stopBackground?.()) === true;
+    if (stopped) s.signIns?.gone();
+    return { stopped };
+  });
   app.put<{ Body: { enabled?: boolean } }>("/api/kesherd", async (req, reply) => {
     if (typeof req.body?.enabled !== "boolean") return reply.code(400).send({ error: "kesherd: on or off." });
     s.config.kesherd.enabled = req.body.enabled;

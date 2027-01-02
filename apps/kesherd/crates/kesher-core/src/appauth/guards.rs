@@ -12,7 +12,7 @@ pub const BODY_LIMIT: usize = 25 * 1024 * 1024;
 pub const ANDROID_APP_ORIGIN: &str = "https://app.kesherai.invalid";
 
 /// Headers a tunnel or proxy adds: a request with one came from outside.
-const FORWARDED: [&str; 9] = [
+pub(crate) const FORWARDED: [&str; 9] = [
     "cf-connecting-ip",
     "cf-ray",
     "x-forwarded-for",
