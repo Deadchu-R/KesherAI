@@ -194,8 +194,9 @@ impl LeadRunner {
     /// Before a close: writes the resume note when the lead works now. `last` is the app's own last life sign; the
     /// app is closing, so it is not asked again.
     pub(crate) fn before_restart(&mut self, reason: &str, last: Option<f64>, now: f64) {
-        if let Some(at) = last {
-            self.seen(at);
+        // A life sign is never from later than now: a later one would count the lead as working for as long.
+        if let Some(at) = last.filter(|at| at.is_finite()) {
+            self.seen(at.min(now));
         }
         let _ = self.session.before_restart(reason, None, now, &mut self.files);
     }

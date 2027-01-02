@@ -13,7 +13,7 @@ test("groups: each once, with both names; the helpers, chat storage, settings an
   const ids = RUST_GROUPS.map((g) => g.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const g of RUST_GROUPS) assert.ok(g.he && g.en && g.dependsOn.every((d) => ids.includes(d)), g.id);
-  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), ["helpers", "chats", "settings", "data"]);
+  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), ["helpers", "chats", "settings", "agents", "data"]);
   assert.deepEqual(rustGroupStates(settings(true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "settings", "data"]);
   // On by config.json: the switch is there to turn it off.
   assert.deepEqual(rustGroupStates(settings(true, true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "settings", "data"]);
@@ -162,22 +162,21 @@ test("route: an old config.json loads unchanged; the phone reads and cannot chan
   assert.deepEqual([saved.enabled, saved.owners ?? {}], [false, {}]);
 });
 
-test("owners: unattended agents are not ready, and show on only while the task runner is on the new engine", () => {
+test("owners: unattended agents are offered, and show on, only with the task runner on the new engine", () => {
   const k = settings(true);
   const cfg: SlotSettings = { taskInbox: {} };
   const state = () => rustGroupStates(k, cfg).find((g) => g.id === "agents")!;
-  assert.equal(setRustOwner(k, "agents", "kesherd", RUST_GROUPS, cfg)?.status, 409);
-  assert.deepEqual([state().on, state().switchable], [false, false]);
+  assert.match(setRustOwner(k, "agents", "kesherd", RUST_GROUPS, cfg)?.error ?? "", /tasks/);
+  assert.deepEqual([state().ready, state().on, state().switchable], [false, false, false]);
   // Named in config.json by hand: no loop is kesherd's while the task inbox runs in the app, and the card says so.
   k.owners["agents"] = "kesherd";
   assert.equal(state().on, false);
   cfg.taskInbox.engine = "kesherd";
-  assert.deepEqual([state().on, state().switchable], [true, true]);
-  // Once ready, the same slot waits for the task runner.
-  const ready = RUST_GROUPS.map((g) => (g.id === "agents" ? { ...g, ready: true } : g));
-  assert.match(setRustOwner(k, "agents", "kesherd", ready, { taskInbox: {} })?.error ?? "", /tasks/);
+  assert.deepEqual([state().ready, state().on, state().switchable], [true, true, true]);
   assert.equal(setRustOwner(k, "agents", "app", RUST_GROUPS, cfg), undefined);
   assert.equal(state().on, false);
+  assert.equal(setRustOwner(k, "agents", "kesherd", RUST_GROUPS, cfg), undefined);
+  assert.equal(state().on, true);
 });
 
 test("owners: chat tools are not ready: the card can only turn them off", () => {

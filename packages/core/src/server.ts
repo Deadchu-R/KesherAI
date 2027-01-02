@@ -266,6 +266,7 @@ import { buildGameEngines, buildJournal, buildPipelines, buildRoutines, buildSel
 import { routinesDesk } from "./kesherd-routines.js";
 import { morningDesk } from "./kesherd-morning.js";
 import { resumeDesk } from "./kesherd-resume.js";
+import { wakeLeadForKesherd } from "./kesherd-lead.js";
 import { routineLocalHeld } from "./routines.js";
 import { Study } from "./study.js";
 import { VisionService, visionServiceOf } from "./vision-service.js";
@@ -1156,10 +1157,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       selfWorkCurrent: () => services.selfWork?.current,
       releaseHold: () => services.updateGuard?.releaseHoldNow(),
       leadLastSeen: () => services.leadSession?.last(),
-      leadWake: async (prompt) => {
-        if (!services.leadSession) throw new Error("No lead session here.");
-        await services.leadSession.restart(prompt);
-      },
+      leadWake: (prompt) => wakeLeadForKesherd(services.leadSession, work, prompt),
       resumeArea: async (call) => {
         if (!services.resume?.area) throw new Error("No resume card here.");
         return services.resume.area(call);

@@ -212,3 +212,12 @@ fn a_closing_app_gets_its_note_and_nothing_runs_for_it_afterwards() {
     lead.tick(NOW + 100_000.0 + 11.0 * 60_000.0);
     assert!(app.asked().contains(&"lead.wake".to_string()) && !data.join("lead-session.json").exists());
 }
+
+#[test]
+fn a_life_sign_from_later_than_now_counts_as_now() {
+    let data = folder("later");
+    let (_, port) = app_with(&format!(r#"{{"startedAt":{NOW}}}"#));
+    SharedLead::new(&data, port, NOW).closing("restart", Some(NOW * 2.0), NOW);
+    let note = json(&std::fs::read_to_string(data.join("lead-session.json")).unwrap());
+    assert_eq!(note.get("lastSeen").and_then(Value::as_f64), Some(NOW));
+}

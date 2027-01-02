@@ -384,7 +384,8 @@ test("the unattended agents' switch off, on and off again: the routines, their f
   const old = await listed();
   assert.deepEqual(inKesherd(), [], "the app keeps the routines while the group is off");
 
-  // As config.json would hold it: the card does not offer the two groups yet (not ready).
+  // As config.json would hold it: the card does not offer the task runner yet (not ready), which this group waits for.
+  assert.equal((await a.server.app.inject({ method: "PUT", url: "/api/rust-groups/agents", payload: { owner: "kesherd" } })).statusCode, 409);
   a.server.services.config.taskInbox.engine = "kesherd";
   Object.assign(a.server.services.config.kesherd, { owners: { agents: "kesherd" } });
   await a.server.services.saveConfig();
@@ -412,6 +413,15 @@ test("the unattended agents' switch off, on and off again: the routines, their f
   assert.equal((JSON.parse(await readFile(note, "utf8")) as { reason: string }).reason, "shutdown");
   assert.ok(a.wrote.includes("POST /api/work/resume") && a.wrote.includes("POST /api/work/lead/note"), "kesherd wrote both");
   assert.equal(a.server.services.leadSession!.looking(), false, "the app's own lead look is not started");
+  // Continue and drop go through kesherd's card to the app's own area, which hears from the app who asked.
+  const did: string[] = [];
+  a.server.services.resume!.add("download", { alive: () => true, continue: async (i, c) => void did.push(`continue ${i.ref} ${c.local}`), drop: async (i) => void did.push(`drop ${i.ref}`) });
+  await until(async () => (await a.server.app.inject({ method: "GET", url: "/api/resume" })).body.includes(item.id), "the item on kesherd's card");
+  assert.equal((await a.server.app.inject({ method: "POST", url: `/api/resume/${encodeURIComponent(item.id)}`, payload: { action: "continue" } })).statusCode, 200);
+  await a.server.services.resume!.push({ ...item, id: "download:pushed", ref: "pushed" });
+  assert.equal((await a.server.app.inject({ method: "POST", url: "/api/resume/drop-waiting" })).json<{ dropped: number }>().dropped, 1);
+  assert.deepEqual(did, ["continue made-up true", "drop pushed"]);
+  await assert.rejects(a.server.services.resume!.area!({ op: "drop", name: "download", item }), /Nobody asked/);
   // The lead calls again after the start: kesherd's look (every minute) asks the app, says it is back and drops the note.
   a.server.services.leadSession!.seen();
   const end = Date.now() + 150_000;

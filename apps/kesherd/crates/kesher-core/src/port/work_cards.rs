@@ -1,5 +1,5 @@
 //! The lead's resume note and the "Continue what was running" card while kesherd has them (`core/kesherd-resume.ts`,
-//! `core/kesherd-lead.ts`). Only the app on this computer may call these: it names itself as `pc` in [`BY`], and its own
+//! `core/server/build-lead-session.ts`). Only the app on this computer may call these: it names itself as `pc` in [`BY`], and its own
 //! routes check who asked before they forward. Each answers only while the app has handed that part over, for the app's
 //! own data folder.
 

@@ -68,6 +68,42 @@ test("a handed-over card is asked in kesherd and the app writes no record; else 
   assert.match(await readFile(file, "utf8"), /made-up goal/);
 });
 
+test("kesherd continues or drops only what the app is asking it for, and the app says who asked", async (t) => {
+  const { own, did } = await board(t);
+  const other = { ...item, id: "self-work:other" };
+  const refused = /Nobody asked/;
+  // kesherd's card, which claims every request came from this computer.
+  const ask = (op: string, i: ResumeItem = item) => desk.area!({ op, name: "self-work", item: i, local: true });
+  const r = work(true, async (_, body) => {
+    if (body?.op === "act") {
+      await assert.rejects(ask(body.action === "drop" ? "continue" : "drop"), refused);
+      await assert.rejects(ask(String(body.action), other), refused);
+      await ask(String(body.action));
+      await assert.rejects(ask(String(body.action)), refused);
+      return { found: true };
+    }
+    if (body?.op === "drop-waiting") {
+      await assert.rejects(ask("continue"), refused);
+      await ask("drop");
+      await ask("drop", other);
+      await assert.rejects(ask("drop"), refused);
+      return { dropped: 2 };
+    }
+    return { items: [item, { ...item, id: "x", link: "javascript:made-up" }] };
+  });
+  const desk: ReturnType<typeof resumeDesk> = resumeDesk(own, r.s);
+  await assert.rejects(ask("continue"), refused);
+  await assert.rejects(ask("drop"), refused);
+  await desk.act(item.id, "continue", { local: false });
+  await desk.act(item.id, "drop", { local: false });
+  assert.equal(await desk.dropWaiting(), 2);
+  assert.deepEqual(did, ["continue false", "drop", "drop", "drop"]);
+  await assert.rejects(ask("drop"), refused);
+  assert.deepEqual((await desk.list()).items, [item]);
+  await assert.rejects(desk.area!({ op: "snapshot", name: "self-work", reason: "made-up" }), /Unknown reason/);
+  await assert.rejects(resumeDesk(own, work(false, () => ({})).s).area!({ op: "found", name: "self-work" }), /not kesherd's/);
+});
+
 test("the lead's note is kesherd's to write while it runs the lead session", async () => {
   const asked: unknown[] = [];
   let there = true;
