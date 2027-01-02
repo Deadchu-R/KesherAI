@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveMarkers, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge, trimReadout } from "./video-timeline.js";
+import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveMarkers, moveSpans, renameMarker, rippleDelete, rollEdge, rulerTicks, slideClip, slipClip, snap, stepMarker, trimChange, trimEdge, trimReadout } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -155,6 +155,46 @@ test("the page's trim and roll give the same answers", () => {
   for (const dt of [3, -4, 99, -99]) assert.deepEqual(P.KTimeline.rollEdge!(clips, 0, dt, [30, 60], slice), rollEdge(clips, 0, dt, [30, 60]));
 });
 
+test("slipClip: the source moves, place and length stay, clamped at both ends, input untouched", () => {
+  const clips: Clip[] = [{ from: 0, to: 10 }, { from: 20, to: 30, speed: 2 }, { from: 40, to: 50 }];
+  const before = JSON.stringify(clips);
+  const total = editLength(clips);
+  const r = slipClip(clips, 0 + 1, 2, 60);
+  assert.deepEqual(r.clips.map((c) => [c.from, c.to]), [[0, 10], [24, 34], [40, 50]], "2 played s at speed 2 = 4 s of source");
+  assert.equal(r.moved, 2);
+  assert.equal(editLength(r.clips), total);
+  assert.equal(JSON.stringify(clips), before);
+  assert.deepEqual(slipClip(clips, 2, 99, 55).clips[2], { from: 45, to: 55 }, "stops at the end of the file");
+  assert.equal(slipClip(clips, 2, 99, 55).moved, 5);
+  assert.deepEqual(slipClip(clips, 1, -99, 60).clips[1], { from: 0, to: 10, speed: 2 }, "stops at the start of the file");
+  assert.equal(slipClip(clips, 0, -1, 60).moved, 0, "already at the start");
+  assert.equal(slipClip(clips, 9, 1, 60).moved, 0);
+  const page = P.KTimeline.slipClip!;
+  for (const dt of [3, -4, 99, -99]) assert.deepEqual(page(clips, 1, dt, 33), slipClip(clips, 1, dt, 33));
+});
+
+test("slideClip: the clip moves, the neighbours trim, the track stays gap-free, clamped", () => {
+  const clips: Clip[] = [{ id: 1, from: 0, to: 10 }, { id: 2, from: 20, to: 30 }, { id: 3, from: 40, to: 50, speed: 2 }];
+  const before = JSON.stringify(clips);
+  const total = editLength(clips);
+  const r = slideClip(clips, 1, 2, [60, 60]);
+  assert.deepEqual(r.clips.map((c) => [c.from, c.to]), [[0, 12], [20, 30], [44, 50]], "the next clip starts 2 played s = 4 s of source later");
+  assert.equal(r.moved, 2);
+  assert.equal(editLength(r.clips), total);
+  assert.equal(JSON.stringify(clips), before);
+  const back = slideClip(clips, 1, -3, [60, 60]);
+  assert.deepEqual(back.clips.map((c) => [c.from, c.to]), [[0, 7], [20, 30], [34, 50]]);
+  // Limits: the previous clip's file, and 0.1 s left in a neighbour.
+  assert.equal(slideClip(clips, 1, 99, [11, 60]).moved, 1);
+  assert.equal(slideClip(clips, 1, 99, [60, 60]).clips[2]!.from, 49.9);
+  assert.equal(slideClip(clips, 1, -99, [60, 60]).clips[0]!.to, 0.1);
+  assert.equal(slideClip(clips, 0, 1, [60, 60]).moved, 0, "the first clip has no neighbour before it");
+  assert.equal(slideClip(clips, 2, 1, [60, 60]).moved, 0, "the last clip has no neighbour after it");
+  const page = P.KTimeline.slideClip!;
+  const slice = P.KRamp.slice;
+  for (const dt of [3, -4, 99, -99]) assert.deepEqual(page(clips, 1, dt, [30, 60], slice), slideClip(clips, 1, dt, [30, 60]));
+});
+
 test("mapTime / moveSpans: texts follow a ripple delete and a ripple trim; the page copy agrees", () => {
   const gap = { kind: "gap", lo: 10, hi: 14 } as const;
   assert.equal(mapTime(5, gap), 5);
@@ -195,4 +235,27 @@ test("the trim readout: the length now and the change", () => {
   assert.deepEqual(trimReadout(2, 2.5), { len: "2.5", delta: "+0.5" });
   assert.deepEqual(trimReadout(2, 2.01), { len: "2.0", delta: "0.0" });
   for (const [a, b] of [[4, 3.2], [2, 2.5]]) assert.deepEqual(P.KTimeline.trimReadout!(a, b), trimReadout(a!, b!));
+});
+
+test("ruler ticks: three zooms, two frame rates, no labels overlap, both copies agree", () => {
+  for (const fps of [24, 30]) {
+    const steps: number[] = [];
+    for (const pps of [2000, 100, 1]) {
+      const r = rulerTicks(pps, 0, 3000 / pps, fps);
+      steps.push(r.step);
+      assert.ok(r.major.length > 1, `ticks at ${pps} px/s`);
+      for (let i = 1; i < r.major.length; i++) {
+        const gap = (r.major[i]!.t - r.major[i - 1]!.t) * pps;
+        assert.ok(gap >= 64, `gap ${gap} at ${pps} px/s, ${fps} fps`);
+        assert.ok(gap >= r.major[i]!.label.length * 6 + 8, "a label fits before the next");
+      }
+      const all = [...r.major.map((k) => k.t), ...r.minor].sort((a, b) => a - b);
+      for (let i = 1; i < all.length; i++) assert.ok((all[i]! - all[i - 1]!) * pps >= 8 - 1e-6, "minor ticks keep their gap");
+      assert.deepEqual(P.KTimeline.rulerTicks!(pps, 0, 3000 / pps, fps), r);
+    }
+    assert.ok(steps[0]! < 1 && steps[1]! >= 1 && steps[2]! >= 60, `frames, then seconds, then minutes: ${steps.join()}`);
+  }
+  assert.equal(rulerTicks(2000, 0, 2, 24).major[1]!.label, "0s1f");
+  assert.equal(rulerTicks(100, 60, 70, 30).major[0]!.label, "1:00");
+  assert.deepEqual(rulerTicks(0, 0, 5, 30).major, []);
 });

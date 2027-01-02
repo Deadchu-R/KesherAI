@@ -233,6 +233,50 @@ export function rollEdge<T extends TimelineClip>(clips: readonly T[], i: number,
   return { clips: out, moved: round3(d) };
 }
 
+/**
+ * Slip edit: the clip keeps its place and length on the timeline, but shows another part of its file (both source in and
+ * out move by the same time). Limited by the file (0 to `sourceLen`). The input is not changed.
+ *
+ * @param clips - The clips in order.
+ * @param i - Which clip.
+ * @param dt - How far to slip, in seconds as played (positive = later in the file).
+ * @param sourceLen - The length of the clip's file (`Infinity` for a picture).
+ * @returns The new clips and how far the source really moved (s as played; 0 when it could not).
+ */
+export function slipClip<T extends TimelineClip>(clips: readonly T[], i: number, dt: number, sourceLen: number): { clips: T[]; moved: number } {
+  const c = clips[i];
+  if (!c || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+  const speed = c.speed ?? 1;
+  const d = Math.min(sourceLen - c.to, Math.max(-c.from, dt * speed));
+  if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+  // Same place and length: the curves stay as they are.
+  const out = clips.map((x, j) => (j === i ? { ...x, from: round3(x.from + d), to: round3(x.to + d) } : x));
+  return { clips: out, moved: round3(d / speed) };
+}
+
+/**
+ * Slide edit: the clip moves along the track with its content unchanged; the end of the clip before it and the start of
+ * the clip after it trim by the same time, so the track stays gap-free and the edit's length the same. Needs both
+ * neighbours. Neighbours keep at least 0.1 s of source and stay inside their files. The input is not changed.
+ *
+ * @param clips - The clips in order.
+ * @param i - Which clip slides.
+ * @param dt - How far to slide (s as played; positive = later).
+ * @param lens - The source length of the previous and of the next clip's file (`Infinity` for a picture).
+ * @returns The new clips and how far the clip really moved (0 when it could not).
+ */
+export function slideClip<T extends TimelineClip>(clips: readonly T[], i: number, dt: number, lens: readonly [number, number]): { clips: T[]; moved: number } {
+  const a = clips[i - 1], b = clips[i + 1];
+  if (!clips[i] || !a || !b || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+  const ka = a.speed ?? 1, kb = b.speed ?? 1;
+  const lo = Math.max((a.from + MIN_SOURCE - a.to) / ka, -b.from / kb);
+  const hi = Math.min((lens[0] - a.to) / ka, (b.to - MIN_SOURCE - b.from) / kb);
+  const d = lo > hi ? 0 : Math.min(hi, Math.max(lo, dt));
+  if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+  const out = clips.map((x, j) => (j === i - 1 ? trimmed(x, 0, d * ka) : j === i + 1 ? trimmed(x, d * kb, 0) : x));
+  return { clips: out, moved: round3(d) };
+}
+
 /** A change to the edit's length that texts, music and other things on the timeline must follow: `gap` = the range `lo`..`hi` was cut out; `open` = `by` seconds were added at `at`. */
 export type TimeChange = { kind: "gap"; lo: number; hi: number } | { kind: "open"; at: number; by: number };
 
@@ -361,6 +405,68 @@ export function cutMusic(cuts: MusicCuts | undefined, start: number, duration: n
     const last = out[out.length - 1];
     if (last && x <= last[1] + 0.001) last[1] = Math.max(last[1], y);
     else out.push([x, y]);
+  }
+  return out;
+}
+
+/** A major (labelled) ruler tick: its time and its label. */
+export interface RulerTick { t: number; label: string }
+
+/** Steps a ruler may use (seconds) and how each splits into minor ticks, largest split first; frame steps are added per frame rate. */
+const RULER_STEPS: ReadonlyArray<readonly [number, readonly number[]]> = [[1, [5, 2]], [2, [2]], [5, [5]], [10, [5, 2]], [15, [3]], [30, [3]], [60, [6, 2]], [120, [2]], [300, [5]], [600, [5, 2]], [900, [3]], [1800, [3]], [3600, [6, 2]], [7200, [2]]];
+
+/** A ruler label: frames below one second's step ("3s12f"), else m:ss or h:mm:ss. */
+function rulerLabel(t: number, step: number, fps: number): string {
+  const nominal = Math.max(1, Math.round(fps)), f = Math.round(t * fps);
+  if (step < 1) {
+    const s = Math.floor(f / nominal), ff = f % nominal;
+    return ff === 0 ? `${s}s` : `${s}s${ff}f`;
+  }
+  const total = Math.round(t), h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = total % 60;
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+/**
+ * Ruler ticks for the seconds start..end shown at `pps` pixels per second and `fps` frames a second: frames at deep zoom,
+ * then seconds, then minutes. Labelled (major) ticks are never closer than `minGap` pixels nor than their widest label
+ * (6 px a character), minor ticks never closer than `minMinor` pixels. A tick's place is (t - start) * pps.
+ *
+ * @param pps - Pixels per second.
+ * @param start - First visible second.
+ * @param end - Last visible second.
+ * @param fps - Frames per second.
+ * @param minGap - Least pixels between labelled ticks.
+ * @param minMinor - Least pixels between minor ticks.
+ */
+export function rulerTicks(pps: number, start: number, end: number, fps: number, minGap = 64, minMinor = 8): { step: number; major: RulerTick[]; minor: number[] } {
+  const out: { step: number; major: RulerTick[]; minor: number[] } = { step: 0, major: [], minor: [] };
+  if (!(pps > 0) || !(end > start) || !(fps > 0) || !Number.isFinite(start + end)) return out;
+  const nominal = Math.max(1, Math.round(fps));
+  const cands: Array<{ step: number; divs: readonly number[] }> = [];
+  for (const k of [1, 2, 5, 10]) if (k < nominal) cands.push({ step: k / fps, divs: k === 1 ? [] : k === 2 ? [2] : k === 5 ? [5] : [5, 2] });
+  for (const [s, d] of RULER_STEPS) cands.push({ step: s, divs: d });
+  const ticksFor = (step: number): RulerTick[] => {
+    const list: RulerTick[] = [];
+    for (let i = Math.ceil(start / step - 1e-9), last = Math.floor(end / step + 1e-9); i <= last && list.length < 2000; i++) {
+      const t = Math.round(i * step * 1e6) / 1e6;
+      list.push({ t, label: rulerLabel(t, step, fps) });
+    }
+    return list;
+  };
+  let pick = cands[cands.length - 1]!;
+  for (const c of cands) {
+    const need = Math.max(minGap, 6 * Math.max(...ticksFor(c.step).map((k) => k.label.length), 1) + 8);
+    if (c.step * pps >= need) { pick = c; break; }
+  }
+  out.step = pick.step;
+  out.major = ticksFor(pick.step);
+  const div = pick.divs.find((d) => pick.step / d * pps >= minMinor);
+  if (div) {
+    const ms = pick.step / div;
+    for (let j = Math.ceil(start / ms - 1e-9), last = Math.floor(end / ms + 1e-9); j <= last && out.minor.length < 8000; j++) {
+      if (j % div !== 0) out.minor.push(Math.round(j * ms * 1e6) / 1e6);
+    }
   }
   return out;
 }

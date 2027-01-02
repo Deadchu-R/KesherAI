@@ -11,7 +11,7 @@ import { cleanVoice, voiceFilter, type Voice } from "./video-voice.js";
 import { cleanOrient, isSideways, orientedFrame, orientFilter, type Orient } from "./video-orient.js";
 import { cleanCrop, cropFilter, croppedFrame, type Crop } from "./video-crop.js";
 import { cleanGrade, gradeFilter, lutFilter, type Grade } from "./video-lut.js";
-import { cleanTextAnim, isTyped, pieceGraph, textAnimFilter, type Piece, type TextAnim } from "./video-textanim.js";
+import { cleanTextAnim, isPerPiece, isTyped, pieceGraph, textAnimFilter, type Piece, type TextAnim } from "./video-textanim.js";
 import { textKeysExpr, type TextKeys } from "./video-textkeys.js";
 
 /** A kept stretch of the source video, in seconds. */
@@ -358,7 +358,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
     const a = textAnimFilter(anim, t.start, t.end);
     const from = k ? `t${k - 1}` : "vj", to = k === texts.length - 1 ? "v" : `t${k}`;
     // A typed text or one with keyframes goes through the piece-by-piece graph; every other text keeps the plain path.
-    const typed = isTyped(anim) && !!t.pieces?.length;
+    const typed = (isTyped(anim) || isPerPiece(anim)) && !!t.pieces?.length;
     if (typed || t.keys && Object.keys(t.keys).length) {
       const pieces: readonly Piece[] = typed ? t.pieces! : [[0, 0, 0, 0]];
       return pieceGraph({ from, to, src: `${firstText + k}:v`, id: `x${k}`, pieces, anim, start: t.start, end: t.end, keysExpr: textKeysExpr(t.keys ?? {}, t.start), cy: t.cy ?? 0.5, slideY: a.y });

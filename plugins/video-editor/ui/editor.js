@@ -19,7 +19,7 @@
     export: "ייצוא", toChat: "שלח לצ'אט", empty: "פתח וידאו מצ'אט: \"עריכה בעורך הווידאו\" בתצוגה שלו.", clipH: "הקליפ הנבחר",
     split: "✂ פיצול", delete: "⌫ מחיקה", trimStart: "⇤ קיצוץ התחלה", trimEnd: "קיצוץ סוף ⇥", moveLeft: "◀ הזזה", moveRight: "הזזה ▶",
     soonH: "בקרוב", soon: "התמלול (מוחקים מילים כדי לחתוך), כתוביות מהדיבור, ו\"מה לעשות כאן?\" עם מודל הווידאו.",
-    kHomeEnd: "התחלה / סוף", videoTrack: "וידאו", musicTrack: "🎵 מוזיקה", musicH: "🎵 מוזיקה", musicNone: "＋ מהצ'אט…", musicFile: "מהמכשיר…", musicVol: "עוצמה", fadeIn: "הופעה", fadeOut: "היעלמות", duck: "להנמיך כשמדברים", musicRemove: "✕", duckDepth: "עומק ההנמכה", duckThr: "רגישות לקול", textColor: "צבע", textOutline: "קו מתאר", textAnim: "אנימציה", aFade: "עמעום", aNone: "בלי", aRise: "עולה", aDrop: "יורד", aType: "מכונת כתיבה", aLetters: "אות אחרי אות", tkValueL: "ערך במיקום הנגן", textSpeed: "מהירות", spFast: "מהירה", spNormal: "רגילה", spSlow: "איטית", cWhite: "לבן", cYellow: "צהוב", cRed: "אדום", cCyan: "תכלת", cGreen: "ירוק", cBlack: "שחור", oAuto: "לפי הסגנון", oNone: "בלי", oThin: "דק", oThick: "עבה", zXS: "זעיר", zXL: "ענק", musicPickL: "מוזיקה מהצ'אט", musicAdding: "מוסיף את המוזיקה לצ'אט…", musicDrag: "גרירה: מאיפה המוזיקה מתחילה", noMusic: "אין קבצי שמע בצ'אט", hint: "Space נגן · J/K/L · S פיצול · Q/W קיצוץ · Delete · המסלול הראשי סוגר רווחים",
+    kHomeEnd: "התחלה / סוף", videoTrack: "וידאו", musicTrack: "🎵 מוזיקה", musicH: "🎵 מוזיקה", musicNone: "＋ מהצ'אט…", musicFile: "מהמכשיר…", musicVol: "עוצמה", fadeIn: "הופעה", fadeOut: "היעלמות", duck: "להנמיך כשמדברים", musicRemove: "✕", duckDepth: "עומק ההנמכה", duckThr: "רגישות לקול", textColor: "צבע", textOutline: "קו מתאר", textAnim: "אנימציה", aFade: "עמעום", aNone: "בלי", aRise: "עולה", aDrop: "יורד", aType: "מכונת כתיבה", aLetters: "אות אחרי אות", aWave: "גל", aBounce: "קפיצה",tkValueL: "ערך במיקום הנגן", textSpeed: "מהירות", spFast: "מהירה", spNormal: "רגילה", spSlow: "איטית", cWhite: "לבן", cYellow: "צהוב", cRed: "אדום", cCyan: "תכלת", cGreen: "ירוק", cBlack: "שחור", oAuto: "לפי הסגנון", oNone: "בלי", oThin: "דק", oThick: "עבה", zXS: "זעיר", zXL: "ענק", musicPickL: "מוזיקה מהצ'אט", musicAdding: "מוסיף את המוזיקה לצ'אט…", musicDrag: "גרירה: מאיפה המוזיקה מתחילה", noMusic: "אין קבצי שמע בצ'אט", hint: "Space נגן · J/K/L · S פיצול · Q/W קיצוץ · Delete · המסלול הראשי סוגר רווחים",
     splitS: "פיצול", trimS: "התחלה", trimE: "סוף", deleteS: "מחיקה", playS: "נגן",
     toChatH: "שליחה לצ'אט", toChatMsg: "הודעה איתו (לא חובה)", cancel: "ביטול", send: "שלח", keysH: "קיצורים (כמו ב-Premiere וב-CapCut)", close: "סגור",
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
@@ -834,7 +834,7 @@
   /** A text drawn on a clear frame, as a PNG data URL. */
   function textPic(t) {
     const { w, h } = frameSize();
-    const key = `${t.text}|${t.style}|${t.pos}|${t.font ?? ""}|${t.size ?? ""}|${t.color ?? ""}|${t.outline ?? ""}|${window.KTextAnim.isTyped(t) ? 1 : 0}|${w}x${h}`;
+    const key = `${t.text}|${t.style}|${t.pos}|${t.font ?? ""}|${t.size ?? ""}|${t.color ?? ""}|${t.outline ?? ""}|${window.KTextAnim.isTyped(t) || window.KTextAnim.isPerPiece(t) ? 1 : 0}|${w}x${h}`;
     if (textPics.get(t.id)?.key === key) return textPics.get(t.id).url;
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
@@ -868,7 +868,7 @@
     const url = c.toDataURL("image/png");
     // A typed text (typewriter / letter by letter) also gets the pieces it appears in, measured from the letters drawn.
     const rtl = g.direction === "rtl";
-    const pieces = window.KTextAnim.isTyped(t) ? window.KTextAnim.piecesOf(lines.map((l, i) => { const lw = g.measureText(l).width, y0 = cy - block / 2 + lh * i; return { text: l, x0: w / 2 - lw / 2, x1: w / 2 + lw / 2, y0, y1: y0 + lh, rtl }; }), (x) => g.measureText(x).width, w, h) : [];
+    const pieces = window.KTextAnim.isTyped(t) || window.KTextAnim.isPerPiece(t) ?window.KTextAnim.piecesOf(lines.map((l, i) => { const lw = g.measureText(l).width, y0 = cy - block / 2 + lh * i; return { text: l, x0: w / 2 - lw / 2, x1: w / 2 + lw / 2, y0, y1: y0 + lh, rtl }; }), (x) => g.measureText(x).width, w, h) : [];
     textPics.set(t.id, { key, url, pieces, cy: cy / h });
     return url;
   }
@@ -892,7 +892,7 @@
   /** Shows the text that is on at the playhead over the player. */
   function syncText(t) {
     const on = texts.filter((x) => t >= x.start && t < x.end).at(-1);
-    const typed = !!on && window.KTextAnim.isTyped(on);
+    const typed = !!on && (window.KTextAnim.isTyped(on) || window.KTextAnim.isPerPiece(on));
     textOver.hidden = !on || typed;
     textCanvas.hidden = !on || !typed;
     if (!on) return;
@@ -911,10 +911,12 @@
       if (im) {
         const times = window.KTextAnim.pieceTimes(pic.pieces.length, on);
         pic.pieces.forEach(([x, y, pw, ph], i) => {
-          const a = window.KTextAnim.pieceAlpha(on, times, i, t);
+          // Wave / bounce: each piece also moves down by `dy` (a share of the frame's height).
+          const o = window.KTextAnim.isPerPiece(on) ? window.KTextAnim.pieceOffset(on, times, i, t) : null;
+          const a = o ? o.alpha : window.KTextAnim.pieceAlpha(on, times, i, t);
           if (a <= 0) return;
           g.globalAlpha = a;
-          g.drawImage(im, x, y, pw, ph, x, y, pw, ph);
+          g.drawImage(im, x, y, pw, ph, x, y + (o ? Math.round(o.dy * h) : 0), pw, ph);
         });
         g.globalAlpha = 1;
       }
