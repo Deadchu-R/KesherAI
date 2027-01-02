@@ -28,7 +28,11 @@ export function rustGroupRoutes(app: FastifyInstance, s: KesherServices): void {
     if (no) return reply.code(no.status).send({ error: no.error });
     await s.saveConfig();
     // Back to the app: kesherd's sign-ins are taken back and dropped.
-    if (req.params.id === "connectors" && req.body?.owner === "app") await s.signIns?.release(true);
+    if (req.params.id === "connectors" && req.body?.owner === "app") {
+      // Sign-ins first: taking them back needs the group's lock, which the plugins' way back gives up.
+      await s.signIns?.release(true);
+      await s.plugins?.leaveKesherd();
+    }
     return view(req);
   });
 }

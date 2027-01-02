@@ -8,8 +8,10 @@ import type { RustGroupSlot } from "./slot.js";
  * kesherd and lets it renew them (`kesherd-signins.ts`), only with this group on and its lock held, which kesherd's list
  * of missing work keeps the app from taking.
  *
- * Not ready: installing, updating and running a plugin and the interactive sign-in are libraries in kesherd with no
- * route, syncing has no route either, and the plugin host, the program servers and the Hub link each wait before they
- * are wired (docs/security/connectors-switch.md, "Waiting for review").
+ * Built for installed plugins, waiting for a review (docs/security/plugin-host.md): kesherd runs those the owner turned
+ * on and approved (`kesherd-plugins.ts`), under the same lock.
+ *
+ * Not ready: installing and updating a plugin and the interactive sign-in are libraries in kesherd with no route,
+ * syncing has no route either, and the program servers and the Hub link each wait before they are wired (docs/security/connectors-switch.md, "Waiting for review").
  */
 export const connectors: RustGroupSlot = { id: "connectors", he: "מחברים, תוספים ועדכונים", en: "Connectors, plugins and updates", ready: false, dependsOn: ["settings"] };

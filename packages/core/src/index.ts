@@ -9,6 +9,7 @@ export { createKesherServer, type KesherServer, type KesherServerOptions } from 
 export { dataPaths, loadConfig, saveConfig, KesherConfigSchema, type KesherConfig, type DataPaths } from "./config.js";
 export { AssetStore } from "./assets.js";
 export { PluginHost, type LoadedPlugin } from "./plugins.js";
+export { kesherdPluginEnv } from "./kesherd-plugins.js";
 export { LlamaEngine, pickLlamaAssets, findLlamaRelease, extractArchive, type EngineStatus, type LlamaAssets, type PlatformInfo } from "./llamacpp.js";
 export { Library, SYNC_SUBFOLDER } from "./library.js";
 export { ConversationManager, modelTurnFor, type NewConversation } from "./conversations.js";

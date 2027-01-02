@@ -197,6 +197,8 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
     const prev = s.config.plugins[id];
     s.config.plugins[id] = { enabled: patched ? (prev?.enabled ?? req.body.enabled) : req.body.enabled, settings: prev?.settings ?? {} };
     await s.saveConfig();
+    // Turning on is only done at this computer (above): what the owner agrees to is kept for kesherd.
+    await s.plugins.switched(id, s.config.plugins[id]!.enabled);
     await s.plugins.reload();
     return { ok: true };
   });

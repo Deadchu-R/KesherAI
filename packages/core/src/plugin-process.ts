@@ -29,11 +29,17 @@ export interface PluginParts {
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** The runner: the built file next to this one, or (tests, development) the TypeScript source run through tsx. */
-function runner(): { file: string; ts: boolean } {
+/** The runner where it is: the built file next to this one, or (tests, development) the TypeScript source. */
+export function runnerFile(): { file: string; ts: boolean } {
   const js = join(here, "plugin-runner.js");
-  if (existsSync(js)) return { file: /\.asar[\\/]/.test(js) ? outOfArchive(js) : js, ts: false };
+  if (existsSync(js)) return { file: js, ts: false };
   return { file: join(here, "plugin-runner.ts"), ts: true };
+}
+
+/** The runner as a program can start it. */
+function runner(): { file: string; ts: boolean } {
+  const r = runnerFile();
+  return !r.ts && /\.asar[\\/]/.test(r.file) ? { file: outOfArchive(r.file), ts: false } : r;
 }
 
 let unpacked: string | undefined;
