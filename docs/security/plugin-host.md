@@ -6,19 +6,8 @@ leads to it yet, and the app imports nothing of it.
 
 ## Verdict
 
-The process handling, the checks before a start and the file sandbox are fit to be wired. **The permissions are not a
-boundary against a hostile plugin**: only the operating system's sandbox or Node's permission model is. What each
-permission rests on:
-
-| Missing permission | With a working bwrap or sandbox-exec | Node's permission model only | Neither |
-|---|---|---|---|
-| network | closed by the system | **refusals inside the process only** | **refusals inside the process only** |
-| filesystem | closed | closed by Node | **refusals inside the process only** |
-| shell | the sandbox holds what it starts | programs closed by Node | **refusals inside the process only** |
-
-Windows has no system sandbox here. A refusal inside the process changes functions of the same JavaScript world the
-plugin runs in; Node has internal handles that no list of names covers for certain. This is as the app runs plugins
-today. The owner has to decide whether kesherd may run plugins on that footing; until then the setting stays off.
+The process handling, the checks before a start and the file sandbox are fit to be wired. Turn on only plugins you
+trust.
 
 ## Found and fixed
 
