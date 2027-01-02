@@ -74,8 +74,12 @@ function once(mesh) {
     add(a, b, c); add(b, c, a); add(c, a, b);
   }
   // Creased edges (Blender's Edge Crease at full): they stay sharp, rounded only along themselves.
-  const creased = new Set();
-  for (const [i, j] of mesh.creases ?? []) if (w[i] !== w[j] && edges.has(ek(w[i], w[j]))) creased.add(ek(w[i], w[j]));
+  // An entry is [a, b] (weight 1) or [a, b, weight 0..1]; weight 0 is no crease. The weight stays on both halves.
+  const creased = new Map();
+  for (const [i, j, cw] of mesh.creases ?? []) {
+    const wt = cw === undefined ? 1 : Math.min(1, Number(cw));
+    if (wt > 0 && w[i] !== w[j] && edges.has(ek(w[i], w[j]))) creased.set(ek(w[i], w[j]), Math.max(wt, creased.get(ek(w[i], w[j])) ?? 0));
+  }
   // Even corners: each place's new position (by the places around it); every corner at that place gets it.
   const moved = new Float32Array(n * 3);
   const at = (p, i) => pos[p * 3 + i];
@@ -93,11 +97,14 @@ function once(mesh) {
     const open = [], bad = [];
     for (const q of ring) { const e = edges.get(ek(p, q)); if (e[0] === 1) open.push(q); else if (e[0] > 2) bad.push(q); }
     if (bad.length) continue; // shared by more than two triangles: not a surface here, stays
+    let target = null, cweight = 0; // the sharp position and how far (0..1) the point goes from the smooth one towards it
     if (creased.size && !open.length) {
       const sharp = [...ring].filter((q) => creased.has(ek(p, q)));
       // Two creases run through the point: it slides along them. Three or more make a corner that stays. One ends here: smooth.
-      if (sharp.length > 2) continue;
-      if (sharp.length === 2) { for (let i = 0; i < 3; i++) moved[p * 3 + i] = 0.75 * at(p, i) + 0.125 * (at(sharp[0], i) + at(sharp[1], i)); continue; }
+      if (sharp.length >= 2) {
+        cweight = sharp.reduce((s, q) => s + creased.get(ek(p, q)), 0) / sharp.length;
+        target = sharp.length > 2 ? [at(p, 0), at(p, 1), at(p, 2)] : [0, 1, 2].map((i) => 0.75 * at(p, i) + 0.125 * (at(sharp[0], i) + at(sharp[1], i)));
+      }
     }
     if (open.length) {
       // Along a smooth border the point slides on it; at a sharp corner of the border (the two ends not nearly opposite) it stays.
@@ -105,7 +112,11 @@ function once(mesh) {
       continue;
     }
     const k = ring.size, beta = k === 3 ? 3 / 16 : 3 / (8 * k);
-    for (let i = 0; i < 3; i++) { let s = 0; for (const q of ring) s += at(q, i); moved[p * 3 + i] = (1 - k * beta) * at(p, i) + beta * s; }
+    for (let i = 0; i < 3; i++) {
+      let s = 0; for (const q of ring) s += at(q, i);
+      const smooth = (1 - k * beta) * at(p, i) + beta * s;
+      moved[p * 3 + i] = target ? (1 - cweight) * smooth + cweight * target[i] : smooth;
+    }
   }
   const outPos = [], outUv = [];
   for (let i = 0; i < n; i++) {
@@ -119,11 +130,16 @@ function once(mesh) {
     const key = i < j ? i * n + j : j * n + i, hit = mid.get(key);
     if (hit !== undefined) return hit;
     const a = w[i], b = w[j], e = edges.get(ek(a, b)), id = outPos.length / 3;
-    const ring = e[0] === 2 && !creased.has(ek(a, b)) ? [a, b, e[1], e[2]] : null; // an inside edge is rounded by the two corners across it
-    for (let c = 0; c < 3; c++) outPos.push(ring ? 0.375 * (at(a, c) + at(b, c)) + 0.125 * (at(ring[2], c) + at(ring[3], c)) : 0.5 * (at(a, c) + at(b, c)));
+    const cw = creased.get(ek(a, b)) ?? 0;
+    const ring = e[0] === 2 && cw < 1 ? [a, b, e[1], e[2]] : null; // an inside edge is rounded by the two corners across it (less as it is creased)
+    for (let c = 0; c < 3; c++) {
+      const half = 0.5 * (at(a, c) + at(b, c));
+      const smooth = ring ? 0.375 * (at(a, c) + at(b, c)) + 0.125 * (at(ring[2], c) + at(ring[3], c)) : half;
+      outPos.push(cw > 0 && ring ? (1 - cw) * smooth + cw * half : smooth);
+    }
     if (uv) outUv.push(0.5 * (uv[i * 2] + uv[j * 2]), 0.5 * (uv[i * 2 + 1] + uv[j * 2 + 1]));
     mid.set(key, id);
-    if (creased.has(ek(a, b))) next.push([i, id], [id, j]); // the two halves stay creased
+    if (cw > 0) next.push(cw < 1 ? [i, id, cw] : [i, id], cw < 1 ? [id, j, cw] : [id, j]); // the two halves stay creased, with the same weight
     return id;
   };
   for (let t = 0; t < tc; t++) {

@@ -213,6 +213,43 @@ export function autoKey(keys, t, pose, before) {
   return setKey(next, time, pose, keys.length ? undefined : "ease");
 }
 
+/** Auto-key modes: "all" keys every channel, "changed" only the channels that moved. */
+export const AUTO_KEY_MODES = ["all", "changed"];
+
+/**
+ * Whether auto-key should act now: it is switched on, and the timeline is neither playing nor being scrubbed
+ * (a preview must never write keys).
+ * @param {{on?:boolean, playing?:boolean, scrubbing?:boolean}} state
+ */
+export const shouldAutoKey = (state) => !!state?.on && !state.playing && !state.scrubbing;
+
+/** The channels (of CHANNELS) whose value differs between two poses by more than `eps`. */
+export function changedChannels(oldPose, newPose, eps = 1e-4) {
+  return CHANNELS.filter((ch) => Math.abs(channelValue(newPose, ch) - channelValue(oldPose, ch)) > eps);
+}
+
+/**
+ * Auto-key after an edit, by mode. "all": every channel of `newPose` is keyed at `t`. "changed": only the moved
+ * channels are written; the others keep what the clip gives at `t` (or `oldPose` when there are no keys).
+ * A key already at `t` is replaced and keeps its easing (through setKey).
+ * @param {object[]} keys the part's keys (cleaned)
+ * @param {number} t the playhead, seconds
+ * @param {{p:number[],r:number[],s:number[]}} oldPose the pose before the edit
+ * @param {{p:number[],r:number[],s:number[]}} newPose the pose after the edit
+ * @param {"all"|"changed"} [mode]
+ * @param {number} [eps] the smallest change that counts, per channel
+ * @returns the same list when no channel changed, else a new one
+ */
+export function autoKeyChannels(keys, t, oldPose, newPose, mode = "changed", eps = 1e-4) {
+  const moved = changedChannels(oldPose, newPose, eps);
+  if (!moved.length) return keys;
+  if (mode === "all") return setKey(keys, t, newPose);
+  const base = (keys.length ? sampleKeys(keys, keyTime(t)) : oldPose) ?? oldPose;
+  const pose = { p: [...base.p], r: [...base.r], s: [...base.s] };
+  for (const ch of moved) pose[ch[0]]["xyz".indexOf(ch[1])] = channelValue(newPose, ch);
+  return setKey(keys, t, pose, keys.length ? undefined : "ease");
+}
+
 /** The clip's length: the longer of the length chosen and the last key of any part (`lists` = every part's keys). */
 export function clipDuration(chosen, lists) {
   const last = Math.max(0, ...lists.map((ks) => ks?.[ks.length - 1]?.t ?? 0));

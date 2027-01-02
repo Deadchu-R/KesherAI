@@ -22,7 +22,7 @@ const vec = (v) => (Array.isArray(v) && v.length >= 3 ? [num(v[0], 0), num(v[1],
  * @param {unknown} data
  * A bone's `parent` (another bone's id) makes a hierarchy; a parent that does not exist, the bone itself, or one that
  * would close a loop is dropped.
- * A bone's `anim` (its keys on the timeline: `p` is a move, `r` a turn in degrees about the head, `s` is not used) is kept as
+ * A bone's `anim` (its keys on the timeline: `p` is a move, `r` a turn in degrees about the head, `s` a scale about the head, used in the pose and the GLB) is kept as
  * animation.js cleans it, and left out when it has none.
  * @returns {{ id: string, head: number[], tail: number[], radius: number, falloff: number, parent?: string, anim?: object[] }[]}
  */
@@ -195,17 +195,40 @@ export function worldPoses(bones, poses) {
   const walk = (i, depth) => {
     if (done[i]) return done[i];
     const bone = bones[i], pose = poses[i], h = bone.head;
-    const q = pose?.q ?? [0, 0, 0, 1], t = pose?.t ?? [0, 0, 0], rh = quatRotate(q, h);
-    let total = { q, t: [h[0] - rh[0] + t[0], h[1] - rh[1] + t[1], h[2] - rh[2] + t[2]] };
+    const q = pose?.q ?? [0, 0, 0, 1], t = pose?.t ?? [0, 0, 0], s = poseScale(pose?.s);
+    // Own change about the head: x -> R(S(x - h)) + h + t. `m` (row-major 3x3, R*S) only exists once a scale is involved.
+    let total;
+    if (s) {
+      const r = quatMatrix(q), m = r.map((v, k) => v * s[k % 3]), mh = matApply(m, h);
+      total = { q, t: [h[0] - mh[0] + t[0], h[1] - mh[1] + t[1], h[2] - mh[2] + t[2]], m };
+    } else {
+      const rh = quatRotate(q, h);
+      total = { q, t: [h[0] - rh[0] + t[0], h[1] - rh[1] + t[1], h[2] - rh[2] + t[2]] };
+    }
     const up = bone.parent !== undefined && depth < bones.length ? index.get(bone.parent) : undefined;
     if (up !== undefined) {
-      const p = walk(up, depth + 1), moved = quatRotate(p.q, total.t);
-      total = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]] };
+      const p = walk(up, depth + 1), own = total.m ?? null;
+      const moved = p.m ? matApply(p.m, total.t) : quatRotate(p.q, total.t);
+      const m = p.m || own ? matMul(p.m ?? quatMatrix(p.q), own ?? quatMatrix(q)) : undefined;
+      total = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]], ...(m ? { m } : {}) };
     }
     return (done[i] = total);
   };
   return bones.map((_, i) => walk(i, 0));
 }
+
+/** A pose's scale (a number or [x, y, z]) as [x, y, z], or null when it is missing, invalid or all 1. */
+function poseScale(s) {
+  const v = typeof s === "number" ? [s, s, s] : vec(s);
+  return v && v.some((x) => x !== 1) ? v : null;
+}
+/** The 3x3 (row-major) of a unit quaternion. */
+function quatMatrix(q) {
+  const [x, y, z, w] = q;
+  return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
+}
+const matApply = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+const matMul = (a, b) => Array.from({ length: 9 }, (_, k) => { const r = Math.floor(k / 3) * 3, c = k % 3; return a[r] * b[c] + a[r + 1] * b[c + 3] + a[r + 2] * b[c + 6]; });
 
 /**
  * One vertex moved by the bones' poses (linear blend skinning). `poses[i]` is bone i's change from rest as
@@ -222,7 +245,7 @@ export function poseVertex(p, joints4, weights4, bones, poses, whole = worldPose
     const w = weights4[k];
     if (!(w > 0)) continue;
     const m = whole[joints4[k]];
-    const x = m ? quatRotate(m.q, p) : p, t = m ? m.t : [0, 0, 0];
+    const x = m ? (m.m ? matApply(m.m, p) : quatRotate(m.q, p)) : p, t = m ? m.t : [0, 0, 0];
     out[0] += w * (x[0] + t[0]); out[1] += w * (x[1] + t[1]); out[2] += w * (x[2] + t[2]);
   }
   return out;
@@ -234,7 +257,7 @@ export function poseVertex(p, joints4, weights4, bones, poses, whole = worldPose
  * @param {{ anim?: object[] }[]} bones  @param {number} t - Seconds.
  */
 export function bonePoses(bones, t) {
-  return bones.map((b) => { const k = sampleKeys(b.anim, t); return k ? { q: k.q, t: k.p } : undefined; });
+  return bones.map((b) => { const k = sampleKeys(b.anim, t); if (!k) return undefined; const s = poseScale(k.s); return { q: k.q, t: k.p, ...(s ? { s } : {}) }; });
 }
 
 /**
@@ -243,8 +266,24 @@ export function bonePoses(bones, t) {
  * @param {ArrayLike<number>} rest  @param {ArrayLike<number>} joints  @param {ArrayLike<number>} weights
  * @param {Parameters<typeof poseVertex>[3]} bones  @param {Parameters<typeof poseVertex>[4]} poses
  */
-export function poseSkin(rest, joints, weights, bones, poses) {
+export function poseSkin(rest, joints, weights, bones, poses, normals) {
   const n = Math.floor(rest.length / 3), out = new Float32Array(n * 3), whole = worldPoses(bones, poses);
+  if (normals && normals.length >= n * 3) {
+    // Normals turn with the bones (blended, then made unit length); scale is not applied to them. Read from `out.normals`.
+    const nn = new Float32Array(n * 3);
+    for (let v = 0; v < n; v++) {
+      const sum = [0, 0, 0];
+      for (let k = 0; k < MAX_INFLUENCES; k++) {
+        const w = weights[v * 4 + k], m = whole[joints[v * 4 + k]];
+        if (!(w > 0)) continue;
+        const r = quatRotate(m ? m.q : [0, 0, 0, 1], [normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]]);
+        sum[0] += w * r[0]; sum[1] += w * r[1]; sum[2] += w * r[2];
+      }
+      const len = Math.hypot(sum[0], sum[1], sum[2]) || 1;
+      nn[v * 3] = sum[0] / len; nn[v * 3 + 1] = sum[1] / len; nn[v * 3 + 2] = sum[2] / len;
+    }
+    out.normals = nn;
+  }
   for (let v = 0; v < n; v++) {
     const at = poseVertex([rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]], [joints[v * 4], joints[v * 4 + 1], joints[v * 4 + 2], joints[v * 4 + 3]], [weights[v * 4], weights[v * 4 + 1], weights[v * 4 + 2], weights[v * 4 + 3]], bones, poses, whole);
     out[v * 3] = at[0]; out[v * 3 + 1] = at[1]; out[v * 3 + 2] = at[2];
@@ -386,10 +425,12 @@ export function addSkinToGlb(glb, bones, clip = {}) {
     const anim = json.animations.find((a) => a.name === "kesher") ?? (json.animations.push({ name: "kesher", samplers: [], channels: [] }), json.animations[json.animations.length - 1]);
     anim.samplers ??= []; anim.channels ??= [];
     for (const [b, i] of animated) {
-      const move = [], turn = [];
+      const move = [], turn = [], grow = [];
       const up = parentOf(b)?.head ?? [0, 0, 0]; // the joint's own place is relative to its parent's head
-      for (const t of times) { const k = sampleKeys(b.anim, t); move.push(b.head[0] - up[0] + k.p[0], b.head[1] - up[1] + k.p[1], b.head[2] - up[2] + k.p[2]); turn.push(...k.q); }
-      for (const [path, data, type] of [["translation", move, "VEC3"], ["rotation", turn, "VEC4"]]) {
+      for (const t of times) { const k = sampleKeys(b.anim, t); move.push(b.head[0] - up[0] + k.p[0], b.head[1] - up[1] + k.p[1], b.head[2] - up[2] + k.p[2]); turn.push(...k.q); grow.push(...(poseScale(k.s) ?? [1, 1, 1])); }
+      const channels = [["translation", move, "VEC3"], ["rotation", turn, "VEC4"]];
+      if (grow.some((x) => x !== 1)) channels.push(["scale", grow, "VEC3"]);
+      for (const [path, data, type] of channels) {
         anim.samplers.push({ input, output: addData(new Float32Array(data), type), interpolation: "LINEAR" });
         anim.channels.push({ sampler: anim.samplers.length - 1, target: { node: joints[i], path } });
       }
