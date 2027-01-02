@@ -4,11 +4,14 @@
 //!
 //! A guest's turn gets no tools and only the thread as shown, whatever the owner lets guests do.
 //!
-//! Left to the app: attached files, web search, guests' tools and resume, helpers, and making a chat.
+//! Left to the app (answered 503, nothing taken): a message that asks for a web search first, or attaches what cannot
+//! be read here ([`Attachments`]). Not here: guests' tools and resume, helpers, and making a chat.
 
+mod attach;
 mod goal;
 mod guest;
 mod lists;
+mod owned;
 mod ports;
 mod real;
 mod watch;
@@ -20,6 +23,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+pub use attach::{Added, Attachments, FolderAttachments, NoDocuments};
+pub use owned::{OwnedSessions, Parts};
 pub use ports::{Checkpoints, Ports, RunLists, SavedRules, ToolSource};
 pub use real::{FileLists, FolderCheckpoints};
 pub use watch::Watch;
@@ -27,6 +32,7 @@ pub use watch::Watch;
 use crate::agent::safety::{Taint, UNTAINTED};
 use crate::json::Value;
 use crate::port::Goals;
+use crate::pre_search::pre_search;
 use crate::store::owner::{Clock, SystemClock};
 
 use super::chat::{Held, GUEST};
@@ -255,6 +261,19 @@ impl Sessions {
         if let Value::Obj(members) = &mut body {
             if members.iter().any(|(k, v)| k == "text" && v.as_str().is_some_and(|t| t.starts_with(GUEST))) {
                 members.retain(|(k, _)| k != "steer");
+            }
+        }
+        let said = text(&body, "text");
+        let marks = said.contains('[');
+        let web = body.get("web") == Some(&Value::Bool(true));
+        if (marks || web) && !said.starts_with(GUEST) {
+            let (status, opened) = self.0.open(id);
+            if status != 200 {
+                return (status, opened);
+            }
+            let folder = opened.get("record").and_then(|r| r.get("workspace")).and_then(Value::as_str);
+            if pre_search(said, web, false).is_some() || self.0.ports.attachments.read(said, folder).is_none() {
+                return error(503, "left to the app");
             }
         }
         self.0.route(id, vec![("cmd", Value::text("send")), ("body", body)])

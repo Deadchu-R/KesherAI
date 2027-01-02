@@ -166,14 +166,8 @@ fn permitted(path: &Path, roots: &[PathBuf], allow_network: bool) -> Option<Path
     roots.iter().any(|root| inside(root, &real)).then_some(real)
 }
 
-/// Reads attachments in message order. Relative names resolve against the first root.
-/// The document and media adapters receive only checked file content or paths.
-pub fn read_attachments(
-    text: &str,
-    roots: &[PathBuf],
-    documents: &dyn DocumentReader,
-    media: Option<&dyn MediaReader>,
-) -> io::Result<ReadAttachments> {
+/// The paths the message's attachment marks name, in order.
+fn marked(text: &str) -> Vec<&str> {
     static LINE: OnceLock<RegexMatcher> = OnceLock::new();
     let line = LINE.get_or_init(|| js::pattern(r"\[(?:Attached|קובץ מצורף|מצורף){S}*:{S}*([^\]\n]+)\]", true));
     let mut markers = Vec::new();
@@ -184,6 +178,29 @@ pub fn read_attachments(
         }
         true
     }).expect("attachment markers");
+    markers
+}
+
+/// Whether every file the message attaches is there, inside `folder`; `true` for a message that attaches none.
+pub fn all_within(text: &str, folder: Option<&Path>) -> bool {
+    let markers = marked(text);
+    let Some(root) = folder.and_then(|f| fs::canonicalize(f).ok()) else { return markers.is_empty() };
+    let allow_network = network(&root);
+    markers.into_iter().map(Path::new).all(|given| {
+        let full = if given.is_absolute() { resolve(given) } else { resolve(&root.join(given)) };
+        full.ok().and_then(|path| permitted(&path, std::slice::from_ref(&root), allow_network)).is_some()
+    })
+}
+
+/// Reads attachments in message order. Relative names resolve against the first root.
+/// The document and media adapters receive only checked file content or paths.
+pub fn read_attachments(
+    text: &str,
+    roots: &[PathBuf],
+    documents: &dyn DocumentReader,
+    media: Option<&dyn MediaReader>,
+) -> io::Result<ReadAttachments> {
+    let markers = marked(text);
 
     let mut output = AttachmentContext { images: Vec::new(), parts: Vec::new(), budget: DOC_BUDGET };
     let mut seen = HashSet::new();
