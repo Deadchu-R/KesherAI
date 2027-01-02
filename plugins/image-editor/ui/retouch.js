@@ -50,9 +50,12 @@ export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 
  * @param cx - The disc's centre x in the patch.
  * @param cy - The disc's centre y in the patch.
  * @param r - Radius in pixels (up to {@link MAX_RADIUS}).
+ * @param options - `alpha`: true heals the alpha channel too (texture of the source's alpha, level and rim of the
+ *   destination's) and does the colour math on alpha-weighted (premultiplied) values, so a fully transparent source pixel
+ *   brings no hidden colour. False (the default) is the RGB-only behaviour; on a fully opaque picture both agree.
  * @returns The number of pixels healed.
  */
-export function healDisc(dst, src, pw, ph, cx, cy, r) {
+export function healDisc(dst, src, pw, ph, cx, cy, r, options = {}) {
   r = Math.min(MAX_RADIUS, r);
   const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(pw - 1, Math.ceil(cx + r));
   const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(ph - 1, Math.ceil(cy + r));
@@ -64,28 +67,39 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
   const N = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const f = new Float64Array(n), rhs = new Float64Array(n), diag = new Uint8Array(n);
   const nbr = new Int32Array(n * 4).fill(-1); // neighbour inside the disc (its index), else -1
-  for (let c = 0; c < 3; c++) {
+  const withAlpha = options.alpha === true;
+  // The planes the solver reads: the bytes themselves, or (alpha mode) colour weighted by its alpha.
+  let S = src, D = dst;
+  if (withAlpha) {
+    S = new Float64Array(src.length); D = new Float64Array(dst.length);
+    for (let i = 0; i < src.length; i += 4) {
+      for (let c = 0; c < 3; c++) { S[i + c] = (src[i + c] * src[i + 3]) / 255; D[i + c] = (dst[i + c] * dst[i + 3]) / 255; }
+      S[i + 3] = src[i + 3]; D[i + 3] = dst[i + 3];
+    }
+  }
+  const out = withAlpha ? new Float64Array(n * 4) : null;
+  for (let c = 0; c < (withAlpha ? 4 : 3); c++) {
     // The right-hand side: the source's gradients, plus the destination's pixels just outside the disc.
     let off = 0, offN = 0;
     for (let k = 0; k < n; k++) {
       const p = pix[k], x = p % pw, y = (p - x) / pw;
       let b = 0, cnt = 0;
-      const gp = src[p * 4 + c];
+      const gp = S[p * 4 + c];
       for (let j = 0; j < 4; j++) {
         const qx = x + N[j][0], qy = y + N[j][1];
         if (qx < 0 || qy < 0 || qx >= pw || qy >= ph) { nbr[k * 4 + j] = -1; continue; }
         cnt++;
         const q = qy * pw + qx;
-        b += gp - src[q * 4 + c];
+        b += gp - S[q * 4 + c];
         if (index[q] >= 0) nbr[k * 4 + j] = index[q];
-        else { nbr[k * 4 + j] = -1; b += dst[q * 4 + c]; off += dst[q * 4 + c] - src[q * 4 + c]; offN++; }
+        else { nbr[k * 4 + j] = -1; b += D[q * 4 + c]; off += D[q * 4 + c] - S[q * 4 + c]; offN++; }
       }
       diag[k] = cnt;
       rhs[k] = b;
     }
     // Start from the source with the rim's average colour difference added: close to the answer already.
     const shift = offN ? off / offN : 0;
-    for (let k = 0; k < n; k++) f[k] = src[pix[k] * 4 + c] + shift;
+    for (let k = 0; k < n; k++) f[k] = S[pix[k] * 4 + c] + shift;
     // Gauss-Seidel with over-relaxation until the change is under a twentieth of a level.
     const maxIter = Math.min(500, 60 + Math.round(r * 8)), w = 1.75;
     for (let it = 0; it < maxIter; it++) {
@@ -99,7 +113,16 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
       }
       if (delta < 0.05) break;
     }
-    for (let k = 0; k < n; k++) dst[pix[k] * 4 + c] = clamp255(Math.round(f[k]));
+    if (withAlpha) for (let k = 0; k < n; k++) out[k * 4 + c] = f[k];
+    else for (let k = 0; k < n; k++) dst[pix[k] * 4 + c] = clamp255(Math.round(f[k]));
+  }
+  if (withAlpha) {
+    for (let k = 0; k < n; k++) {
+      const a = clamp255(Math.round(out[k * 4 + 3])), o = pix[k] * 4;
+      dst[o + 3] = a;
+      // Back from alpha-weighted to plain colour; where nothing is visible the colour is left as it was.
+      if (a > 0) for (let c = 0; c < 3; c++) dst[o + c] = clamp255(Math.round((out[k * 4 + c] * 255) / a));
+    }
   }
   return n;
 }
@@ -163,9 +186,10 @@ export function pickSource(data, w, h, cx, cy, r) {
  * @param cx - The spot's centre x.
  * @param cy - The spot's centre y.
  * @param r - The spot's radius (1 to {@link MAX_RADIUS}).
+ * @param options - Passed to {@link healDisc} (`alpha`: heal the alpha channel too).
  * @returns The source offset used, or null when the picture is too small to find a source (nothing changed).
  */
-export function spotHeal(data, w, h, cx, cy, r) {
+export function spotHeal(data, w, h, cx, cy, r, options = {}) {
   r = Math.max(1, Math.min(MAX_RADIUS, Math.round(r)));
   const off = pickSource(data, w, h, cx, cy, r);
   if (!off) return null;
@@ -181,7 +205,7 @@ export function spotHeal(data, w, h, cx, cy, r) {
       src.set(data.subarray((sy * w + sx) * 4, (sy * w + sx) * 4 + 4), (y * pw + x) * 4);
     }
   }
-  healDisc(dst, src, pw, ph, cx - x0, cy - y0, r);
+  healDisc(dst, src, pw, ph, cx - x0, cy - y0, r, options);
   for (let y = 0; y < ph; y++) data.set(dst.subarray(y * pw * 4, (y + 1) * pw * 4), ((y0 + y) * w + x0) * 4);
   return off;
 }

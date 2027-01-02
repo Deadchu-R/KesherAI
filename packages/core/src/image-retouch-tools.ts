@@ -14,7 +14,7 @@ import { MAX_TEXTURE_PIXELS, sharpCodec, type PixelCodec } from "./texture-tools
 /** The part of the editor's retouch module this tool uses (a plain browser module, so it has no types of its own). */
 export interface RetouchApi {
   MAX_RADIUS: number;
-  spotHeal(data: Uint8ClampedArray, w: number, h: number, cx: number, cy: number, r: number): { dx: number; dy: number } | null;
+  spotHeal(data: Uint8ClampedArray, w: number, h: number, cx: number, cy: number, r: number, options?: { alpha?: boolean }): { dx: number; dy: number } | null;
 }
 
 /** The one line the model gets when the tool is offered. */
@@ -59,7 +59,7 @@ export async function healImage(input: Record<string, unknown>, io: ImageToolIo,
     if (px.width * px.height > MAX_TEXTURE_PIXELS) return { output: "The picture is too big; the most is about 4096 x 4096." };
     for (const s of spots) {
       if (s.x < 0 || s.y < 0 || s.x >= px.width || s.y >= px.height) continue;
-      if (api.spotHeal(px.data, px.width, px.height, s.x, s.y, s.r)) healed++;
+      if (api.spotHeal(px.data, px.width, px.height, s.x, s.y, s.r, { alpha: input.alpha === true })) healed++;
       await new Promise((ok) => setImmediate(ok)); // a turn of the event loop between spots
     }
     if (!healed) return { output: "Nothing healed: the spots are outside the picture, or it is too small to find a matching place nearby." };
@@ -99,6 +99,7 @@ export function healImageTool(deps: ConversationDeps, d: HealImageDeps): AgentTo
         properties: {
           image: { type: "string", description: "The picture: the id of a picture shown in the chat, or a file in this chat's folder." },
           spots: { type: "array", maxItems: MAX_SPOTS, description: "The blemishes, in pixels from the picture's top-left corner.", items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, radius: { type: "number", description: "How far the blemish reaches, 1-200 (default 6)." } }, required: ["x", "y"] } },
+          alpha: { type: "boolean", description: "Also heal the transparency (for a picture with see-through parts). Default false: colour only." },
         },
         required: ["image", "spots"],
       },
