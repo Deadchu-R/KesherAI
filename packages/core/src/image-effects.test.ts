@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { FX_KINDS, applyFx, cleanFx, defaultFx, grain, isNeutral, tiltMap, unsharp, variableBlur, vignette } from "../../../plugins/image-editor/ui/effects.js";
+import { FX_KINDS, applyFx, applyFxAsync, cleanFx, defaultFx, grain, isNeutral, tiltMap, unsharp, variableBlur, vignette } from "../../../plugins/image-editor/ui/effects.js";
+// @ts-expect-error plain browser JS, no types
+import { handleEffectMessage } from "../../../plugins/image-editor/ui/effects-worker.js";
 
 /** A w*h opaque picture filled by `f(x, y)` (grey level). */
 function grey(w: number, h: number, f: (x: number, y: number) => number) {
@@ -156,4 +158,37 @@ test("Gaussian blur softens an edge evenly and keeps flat areas; radius 0 change
   assert.ok(at(9) > 20 && at(10) < 180, "the edge is mixed");
   assert.equal(at(0), 0);
   assert.equal(at(19), 200);
+});
+
+test("the worker handler gives the same pixels as applyFx for every effect", () => {
+  const w = 24;
+  const h = 16;
+  const src = grey(w, h, (x, y) => (x < 12 ? 60 : 190) + (y % 3));
+  const mask = new Uint8Array(w * h).map((_, i) => (i % w) * 10);
+  for (const kind of FX_KINDS as string[]) {
+    const fx = defaultFx(kind);
+    for (const scale of [1, 0.5]) {
+      const direct = Uint8ClampedArray.from(src);
+      applyFx(direct, w, h, fx, { scale, mask });
+      const buffer = Uint8ClampedArray.from(src).buffer;
+      const out = handleEffectMessage({ id: 7, buffer, w, h, fx, mask: mask.slice().buffer, scale });
+      assert.equal(out.id, 7);
+      assert.deepEqual([...new Uint8ClampedArray(out.buffer)], [...direct], `${kind} @${scale}`);
+    }
+  }
+});
+
+test("applyFxAsync falls back to the synchronous path without Worker", async () => {
+  assert.equal(typeof Worker, "undefined");
+  const w = 16;
+  const h = 8;
+  const src = grey(w, h, (x) => x * 10);
+  for (const kind of FX_KINDS as string[]) {
+    const fx = defaultFx(kind);
+    const a = Uint8ClampedArray.from(src);
+    const b = Uint8ClampedArray.from(src);
+    applyFx(a, w, h, fx);
+    await applyFxAsync(b, w, h, fx);
+    assert.deepEqual([...b], [...a], kind);
+  }
 });

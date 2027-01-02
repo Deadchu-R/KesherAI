@@ -319,3 +319,59 @@ export function applyFx(data, w, h, fx, opts = {}) {
     default: break;
   }
 }
+
+let fxWorker = null;
+let fxJobId = 0;
+
+/**
+ * Like {@link applyFx}, but runs in a worker when `Worker` exists; otherwise (or if the worker fails) it runs synchronously.
+ * The result is the same pixels either way.
+ * @param {Uint8ClampedArray} data RGBA bytes, changed in place
+ * @param {number} w width
+ * @param {number} h height
+ * @param {Record<string, number|string>} fx clean settings ({@link cleanFx})
+ * @param {{mask?: Uint8Array | Uint8ClampedArray, scale?: number}} [opts] as in {@link applyFx}
+ * @returns {Promise<void>}
+ */
+export function applyFxAsync(data, w, h, fx, opts = {}) {
+  if (typeof Worker === "undefined") {
+    applyFx(data, w, h, fx, opts);
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    let worker;
+    try {
+      fxWorker ??= new Worker(new URL("./effects-worker.js", import.meta.url), { type: "module" });
+      worker = fxWorker;
+    } catch {
+      fxWorker = null;
+      applyFx(data, w, h, fx, opts);
+      resolve();
+      return;
+    }
+    const id = ++fxJobId;
+    const fallback = () => {
+      worker.removeEventListener("message", onMsg);
+      worker.removeEventListener("error", onErr);
+      if (fxWorker === worker) fxWorker = null;
+      applyFx(data, w, h, fx, opts);
+      resolve();
+    };
+    const onMsg = (ev) => {
+      if (!ev.data || ev.data.id !== id) return;
+      worker.removeEventListener("message", onMsg);
+      worker.removeEventListener("error", onErr);
+      if (ev.data.error) { applyFx(data, w, h, fx, opts); resolve(); return; }
+      data.set(new Uint8ClampedArray(ev.data.buffer));
+      resolve();
+    };
+    const onErr = fallback;
+    worker.addEventListener("message", onMsg);
+    worker.addEventListener("error", onErr);
+    // Copies go to the worker so `data` stays intact if we must fall back.
+    const buffer = data.slice().buffer;
+    const mask = opts.mask ? Uint8Array.from(opts.mask).buffer : null;
+    const transfer = mask ? [buffer, mask] : [buffer];
+    worker.postMessage({ id, buffer, w, h, fx, mask, scale: opts.scale ?? 1 }, transfer);
+  });
+}
