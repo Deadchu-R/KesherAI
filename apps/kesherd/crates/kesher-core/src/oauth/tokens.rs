@@ -94,6 +94,8 @@ struct Entry {
     pending: bool,
     /// The refresh token the service refused, so that the app's older copy of it is not taken back.
     refused: Option<String>,
+    /// Signed out or removed here: only a sign-in made later comes back, whatever the app's copy holds.
+    ended: bool,
     /// When the sign-in was made: what says which one a change belongs to.
     at: Option<f64>,
 }
@@ -140,7 +142,7 @@ impl Inner {
         let version = self.next();
         if let Some(entry) = self.entries.get_mut(id) {
             let refused = entry.sign_in.take().and_then(|s| s.refresh_token);
-            *entry = Entry { sign_in: None, version, pending: true, refused, at: entry.at };
+            *entry = Entry { sign_in: None, version, pending: true, refused, ended: true, at: entry.at };
         }
     }
 }
@@ -194,6 +196,7 @@ impl Holder {
         if let Some(held) = inner.entries.get(id).filter(|e| e.pending) {
             let newer = match &held.sign_in {
                 Some(mine) => sign_in.at > mine.at || mine.older_than(&sign_in),
+                None if held.ended => sign_in.at > held.at,
                 None => held.refused != sign_in.refresh_token,
             };
             if !newer {
@@ -202,7 +205,7 @@ impl Holder {
         }
         let version = inner.next();
         let at = sign_in.at;
-        inner.entries.insert(id.to_string(), Entry { sign_in: Some(sign_in), version, pending: false, refused: None, at });
+        inner.entries.insert(id.to_string(), Entry { sign_in: Some(sign_in), version, pending: false, refused: None, ended: false, at });
     }
 
     /// After a full hand-over: a sign-in the app no longer has is dropped, unless its change waits to be sealed.
@@ -282,7 +285,7 @@ impl Holder {
         inner.running.remove(&attempt.id);
         let version = inner.next();
         let at = sign_in.at;
-        inner.entries.insert(attempt.id.clone(), Entry { sign_in: Some(sign_in), version, pending: true, refused: None, at });
+        inner.entries.insert(attempt.id.clone(), Entry { sign_in: Some(sign_in), version, pending: true, refused: None, ended: false, at });
         true
     }
 
@@ -328,7 +331,7 @@ impl Holder {
         match inner.entries.get_mut(id) {
             Some(entry) if entry.version == from.version && stops == from.stops => {
                 let refused = if result.is_none() { from.sign_in.refresh_token.clone() } else { None };
-                *entry = Entry { sign_in: result, version, pending: true, refused, at: entry.at };
+                *entry = Entry { sign_in: result, version, pending: true, refused, ended: false, at: entry.at };
                 true
             }
             _ => false,

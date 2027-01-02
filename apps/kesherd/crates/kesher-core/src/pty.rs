@@ -238,6 +238,11 @@ pub(crate) fn tracked_count() -> usize {
     leaders().len()
 }
 
+#[cfg(all(test, unix))]
+pub(crate) fn is_tracked(pid: u32) -> bool {
+    leaders().contains(&pid)
+}
+
 /// Kills every process on the list and what they started (only programs kesherd started are ever on it).
 pub(crate) fn kill_all_tracked() {
     let pids = leaders().clone();

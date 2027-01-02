@@ -23,8 +23,8 @@ data and fake services only; no real service, token or network.
 
 1. A server on the internet could name `http://127.0.0.1:...` as its metadata, sign-in or token address, so kesherd
    would ask a program on this computer and could post a code there. Now only a server that is itself on this computer
-   may name plain `http` addresses (`a_server_elsewhere_cannot_point_at_this_computer`). **The TypeScript still allows
-   it** (`discoverAuth`); it should get the same rule.
+   may name plain `http` addresses (`a_server_elsewhere_cannot_point_at_this_computer`). The app has the same rule now
+   (`auth-address.ts`).
 2. A token with a control character could have reached a header. A token answer with one is refused.
 3. An idle connection to the callback port could hold up the browser's answer. The listener never blocks on one.
 
