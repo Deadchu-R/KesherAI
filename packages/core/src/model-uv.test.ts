@@ -90,6 +90,33 @@ test("planar: the side facing the viewer is upright, the far side is mirrored (a
   assert.equal(uvStats(back.uv, back.index).mirrored, 2);
 });
 
+test("planar with an axis direction gives the same UVs as the axis mode", () => {
+  const c = cube();
+  for (const [axis, direction] of [["z", [0, 0, -1]], ["x", [-1, 0, 0]], ["y", [0, -1, 0]]] as const) {
+    const a = projectUV(c, "planar", { axis }), d = projectUV(c, "planar", { direction: [...direction] });
+    assert.equal(d.uv.length, a.uv.length);
+    a.uv.forEach((v, i) => assert.ok(Math.abs(v - d.uv[i]!) < 1e-6, `${axis} uv ${i}`));
+  }
+});
+
+test("planar from an oblique direction: a tilted square stays square and is not mirrored", () => {
+  const s = Math.SQRT1_2;
+  const quad: Mesh = { positions: Float32Array.from([0, 0, 0, s, 0, -s, s, 1, -s, 0, 1, 0]), index: Uint32Array.from([0, 1, 2, 0, 2, 3]) };
+  const r = projectUV(quad, "planar", { direction: [-1, 0, -1] });
+  const want = [0, 1, 1, 1, 1, 0, 0, 0];
+  want.forEach((v, i) => assert.ok(Math.abs(r.uv[i]! - v) < 1e-6, `uv ${i}: ${r.uv[i]}`));
+  assert.equal(uvStats(r.uv, r.index).mirrored, 0);
+  const up = projectUV(quad, "planar", { direction: [-1, 0, -1], up: [0, 1, 0] });
+  assert.deepEqual(Array.from(up.uv), Array.from(r.uv));
+});
+
+test("planar direction: a zero or odd direction, or an up along it, is refused", () => {
+  const c = cube();
+  assert.throws(() => projectUV(c, "planar", { direction: [0, 0, 0] }), UvError);
+  assert.throws(() => projectUV(c, "planar", { direction: [0, NaN, 1] }), UvError);
+  assert.throws(() => projectUV(c, "planar", { direction: [0, 0, -1], up: [0, 0, 2] }), UvError);
+});
+
 test("planar along x and y reads the other two directions", () => {
   const c = cube();
   const side = projectUV(c, "planar", { axis: "x" }), top = projectUV(c, "planar", { axis: "y" });

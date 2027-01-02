@@ -62,14 +62,41 @@ function axisOf(axis, b, fallback) {
   return ext.indexOf(Math.min(...ext));
 }
 
+const vec3 = (v) => Array.isArray(v) || ArrayBuffer.isView(v) ? v.length === 3 && Array.from(v).every((x) => typeof x === "number" && Number.isFinite(x)) : false;
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return a.map((x) => x / l); };
+
+/**
+ * The picture's axes for a viewer looking along `direction`: [right, up] as unit vectors, so u grows along `right` and
+ * v runs down (against `up`). The viewer's up is `up` (default world y; world -z when looking straight down, z straight up,
+ * which for an axis direction gives exactly the axis mode's picture).
+ *
+ * @throws {UvError} for a direction or up that is not three finite numbers, is zero, or an `up` along the direction
+ */
+function viewBasis(direction, up) {
+  if (!vec3(direction) || !Math.hypot(...direction)) throw new UvError("input", "direction must be three numbers, not all zero");
+  const f = unit(Array.from(direction));
+  let u0;
+  if (up !== undefined) {
+    if (!vec3(up) || !Math.hypot(...up)) throw new UvError("input", "up must be three numbers, not all zero");
+    u0 = unit(Array.from(up));
+    if (Math.abs(dot(f, u0)) > 1 - 1e-9) throw new UvError("input", "up must not point along the direction");
+  } else u0 = Math.abs(f[1]) > 1 - 1e-9 ? [0, 0, f[1] < 0 ? -1 : 1] : [0, 1, 0];
+  const right = unit(cross(f, u0));
+  return [right, unit(cross(right, f))];
+}
+
 /**
  * Projects the picture coordinates of a mesh.
  *
  * @param {{positions: ArrayLike<number>, index?: ArrayLike<number> | null}} mesh  Corners (x,y,z each) and the triangles
  *   (three corners each; without `index` every three corners are a triangle).
  * @param {string} mode  One of MODES.
- * @param {{axis?: string, tile?: number}} [o]  `axis` x, y, z or auto (planar: the direction the picture is taken along;
- *   cylindrical: the cylinder's axis; ignored by box); `tile` a world size one picture covers (not fitted when above 0).
+ * @param {{axis?: string, tile?: number, direction?: number[], up?: number[]}} [o]  `axis` x, y, z or auto (planar: the direction the picture is taken along;
+ *   cylindrical: the cylinder's axis; ignored by box); `tile` a world size one picture covers (not fitted when above 0);
+ *   `direction` (planar only, wins over `axis`) the way the viewer looks, [x,y,z]: u grows to the viewer's right, v down;
+ *   `up` the viewer's up (default world y; straight up/down views use the z axis).
  * @returns {{positions: Float32Array, index: Uint32Array, uv: Float32Array, remap: Uint32Array}} a new mesh: `remap[i]` is
  *   the original corner of new corner `i`; the input is not changed.
  * @throws {UvError} for a damaged mesh, an unknown mode or axis, or more than LIMITS.tris triangles.
@@ -103,11 +130,19 @@ export function projectUV(mesh, mode, o = {}) {
   const corner = (t, k) => (src ? src[t * 3 + k] : t * 3 + k);
 
   if (mode === "planar") {
-    const ax = axisOf(o.axis ?? "auto", b), [ua, us, va, vs] = SIDE[ax][1];
-    const at = (i) => [us * pos[i * 3 + ua], vs * pos[i * 3 + va]];
-    // The picture's own box (in the sign-adjusted coordinates) to fit into 0-1 with one scale for both directions.
-    const lo = [Math.min(us * b.min[ua], us * b.max[ua]), Math.min(vs * b.min[va], vs * b.max[va])];
-    const hi = [Math.max(us * b.min[ua], us * b.max[ua]), Math.max(vs * b.min[va], vs * b.max[va])];
+    let at, lo, hi;
+    if (o.direction !== undefined) {
+      const [right, upV] = viewBasis(o.direction, o.up);
+      at = (i) => [pos[i * 3] * right[0] + pos[i * 3 + 1] * right[1] + pos[i * 3 + 2] * right[2], pos[i * 3] * upV[0] + pos[i * 3 + 1] * upV[1] + pos[i * 3 + 2] * upV[2]];
+      lo = [Infinity, Infinity]; hi = [-Infinity, -Infinity];
+      for (let i = 0; i < n; i++) { const pq = at(i); for (let k = 0; k < 2; k++) { if (pq[k] < lo[k]) lo[k] = pq[k]; if (pq[k] > hi[k]) hi[k] = pq[k]; } }
+    } else {
+      const ax = axisOf(o.axis ?? "auto", b), [ua, us, va, vs] = SIDE[ax][1];
+      at = (i) => [us * pos[i * 3 + ua], vs * pos[i * 3 + va]];
+      // The picture's own box (in the sign-adjusted coordinates) to fit into 0-1 with one scale for both directions.
+      lo = [Math.min(us * b.min[ua], us * b.max[ua]), Math.min(vs * b.min[va], vs * b.max[va])];
+      hi = [Math.max(us * b.min[ua], us * b.max[ua]), Math.max(vs * b.min[va], vs * b.max[va])];
+    }
     const scale = tile ? 1 / tile : 1 / Math.max(hi[0] - lo[0], hi[1] - lo[1], 1e-12);
     for (let i = 0; i < n; i++) {
       const [p, q] = at(i);

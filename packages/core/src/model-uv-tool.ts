@@ -17,7 +17,7 @@ import { readAcc, type Acc, type Gltf, type Prim } from "./model-subdivide-tool.
 export interface UvApi {
   MODES: string[];
   AXES: string[];
-  projectUV(mesh: { positions: Float32Array; index?: Uint32Array | null }, mode: string, o?: { axis?: string; tile?: number }): { positions: Float32Array; index: Uint32Array; uv: Float32Array; remap: Uint32Array };
+  projectUV(mesh: { positions: Float32Array; index?: Uint32Array | null }, mode: string, o?: { axis?: string; tile?: number; direction?: number[]; up?: number[] }): { positions: Float32Array; index: Uint32Array; uv: Float32Array; remap: Uint32Array };
   uvStats(uv: Float32Array, index: Uint32Array | null): { triangles: number; mirrored: number; degenerate: number; outside: number; area: number };
   packUV(uv: Float32Array, index: Uint32Array | null, o?: { padding?: number; rotate?: boolean }): { uv: Float32Array; islands: number; scale: number; rotated: number; used: number };
 }
@@ -60,10 +60,12 @@ export function rawElements(json: Gltf, bin: Uint8Array, at: number): { bytes: U
  * @param o - `mode`, `axis`, `tile`, and `mesh` (a mesh or node name; every mesh when empty).
  * @returns The new file and counts, or a reason it could not be done.
  */
-export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, o: { mode: string; axis?: string; tile?: number; mesh?: string; pack?: boolean; padding?: number }): UvResult | { error: string } {
+export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, o: { mode: string; axis?: string; tile?: number; direction?: number[]; up?: number[]; mesh?: string; pack?: boolean; padding?: number }): UvResult | { error: string } {
   const packOnly = o.mode === "pack";
   if (!packOnly && !uvApi.MODES.includes(o.mode)) return { error: `mode must be one of ${[...uvApi.MODES, "pack"].join(", ")}.` };
   if (o.axis !== undefined && !uvApi.AXES.includes(o.axis)) return { error: `axis must be one of ${uvApi.AXES.join(", ")}.` };
+  if (o.direction !== undefined && o.mode !== "planar") return { error: "direction only goes with mode planar." };
+  if (o.up !== undefined && o.direction === undefined) return { error: "up needs a direction." };
   if (o.pack && o.tile) return { error: "pack and tile do not go together (tiling repeats the picture; packing fits islands in it)." };
   const read = glbApi.readGlb(glb);
   if (!read) return { error: "That is not a GLB file." };
@@ -117,7 +119,7 @@ export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb"
     }
     if (bad) { skipped.push(`${label}: ${bad}`); continue; }
     let r;
-    try { r = uvApi.projectUV({ positions: positions as Float32Array, index: index as Uint32Array | null }, o.mode, { ...(o.axis ? { axis: o.axis } : {}), ...(o.tile ? { tile: o.tile } : {}) }); }
+    try { r = uvApi.projectUV({ positions: positions as Float32Array, index: index as Uint32Array | null }, o.mode, { ...(o.axis ? { axis: o.axis } : {}), ...(o.tile ? { tile: o.tile } : {}), ...(o.direction ? { direction: o.direction } : {}), ...(o.up ? { up: o.up } : {}) }); }
     catch (e) { skipped.push(`${label}: ${e instanceof Error ? e.message : "could not project"}`); continue; }
     let packed: { islands: number; used: number } | null = null;
     if (o.pack) {
@@ -175,6 +177,8 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
           pack: { type: "boolean", description: "After a box/planar/cylindrical projection, also pack the islands into the 0-1 square (not with tile)." },
           padding: { type: "number", description: "Gap between islands as a share of the picture (default 0.01, at most 0.05)." },
           axis: { type: "string", enum: ["auto", "x", "y", "z"], description: "planar: the direction to look along; cylindrical: the cylinder's axis. Ignored by box." },
+          direction: { type: "array", items: { type: "number" }, description: "planar only: the way the viewer looks, [x,y,z] (e.g. [0,0,-1] = from the front, same as axis z). u grows to the viewer's right, v down. Wins over axis." },
+          up: { type: "array", items: { type: "number" }, description: "planar with direction: the viewer's up [x,y,z] (default world y; straight up/down views use z)." },
           tile: { type: "number", description: "Model units one picture covers (repeating). Omit to fit the picture to the part." },
           mesh: { type: "string", description: "The node or mesh name (every mesh when empty)." },
           out: { type: "string", description: "Name of the new .glb (default: the name with .uv.glb)." },
@@ -191,7 +195,7 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
       if (info.size > MAX_GLB_BYTES) return { output: "That GLB is too big to read here." };
       const { uv, glb } = await d.load();
       const tile = Number(input.tile);
-      const r = uvGlb(uv, glb, await readFile(path), { mode: String(input.mode ?? ""), ...(typeof input.axis === "string" ? { axis: input.axis } : {}), ...(Number.isFinite(tile) && tile > 0 ? { tile } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}), ...(input.pack === true ? { pack: true } : {}), ...(Number.isFinite(Number(input.padding)) && input.padding !== null && input.padding !== "" ? { padding: Number(input.padding) } : {}) });
+      const r = uvGlb(uv, glb, await readFile(path), { mode: String(input.mode ?? ""), ...(typeof input.axis === "string" ? { axis: input.axis } : {}), ...(Array.isArray(input.direction) ? { direction: input.direction.map(Number) } : {}), ...(Array.isArray(input.up) ? { up: input.up.map(Number) } : {}), ...(Number.isFinite(tile) && tile > 0 ? { tile } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}), ...(input.pack === true ? { pack: true } : {}), ...(Number.isFinite(Number(input.padding)) && input.padding !== null && input.padding !== "" ? { padding: Number(input.padding) } : {}) });
       if ("error" in r) return { output: r.error };
       const rel = typeof input.out === "string" && /\.glb$/i.test(input.out) ? input.out : `${join(dirname(input.glb), basename(input.glb, extname(input.glb)))}.uv.glb`;
       const target = await resolveInWorkspace(ctx.workspace, rel).catch(() => undefined);
