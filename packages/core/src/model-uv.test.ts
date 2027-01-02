@@ -235,3 +235,33 @@ test("a layout with no triangle or a damaged number is refused, and a crowd of i
   assert.equal(p.islands, n);
   assert.ok(Math.max(...p.uv) <= 1 + 1e-6 && Math.min(...p.uv) >= -1e-6);
 });
+
+test("project from view: a made-up plate seen from two directions gets upright, unmirrored UVs fitted with one scale", () => {
+  const near = (a: ArrayLike<number>, b: number[]) => b.forEach((x, i) => assert.ok(Math.abs(a[i]! - x) < 1e-6, `${i}: ${a[i]} vs ${x}`));
+  const p = plate(1); // 4 wide, 2 high, facing +z
+  // Camera in front (at +z) looking along -z: the same picture as planar z (v runs down, the plate fills the top half).
+  const front = projectUV(p, "view", { view: [0, 0, -1] });
+  near(front.uv, [0, 0.5, 1, 0.5, 1, 0, 0, 0]);
+  assert.deepEqual(Array.from(uvFlips(front.uv, front.index)), [0, 0]);
+  assert.deepEqual(Array.from(front.uv), Array.from(projectUV(p, "planar", { axis: "z" }).uv));
+  // Camera behind (at -z) looking along +z sees the other face: right is -x, so u runs the other way, still upright.
+  const back = projectUV(plate(-1), "view", { view: [0, 0, 1] });
+  near(back.uv, [1, 0.5, 0, 0.5, 0, 0, 1, 0]);
+  assert.deepEqual(Array.from(uvFlips(back.uv, back.index)), [0, 0]);
+});
+
+test("project from view: a tilted view keeps nothing mirrored and fits 0-1", () => {
+  const tilt = projectUV(plate(1), "view", { view: [1, 0, -1], up: [0, 1, 0] });
+  assert.deepEqual(Array.from(uvFlips(tilt.uv, tilt.index)), [0, 0]);
+  assert.ok(Math.min(...tilt.uv) > -1e-6 && Math.max(...tilt.uv) < 1 + 1e-6);
+});
+
+test("project from view refuses a bad view or up vector, and the triangle cap still applies", () => {
+  const p = plate(1);
+  assert.throws(() => projectUV(p, "view", {}), UvError);
+  assert.throws(() => projectUV(p, "view", { view: [0, 0, 0] }), UvError);
+  assert.throws(() => projectUV(p, "view", { view: [0, 0, NaN] }), UvError);
+  assert.throws(() => projectUV(p, "view", { view: [0, 1, 0], up: [0, 2, 0] }), UvError);
+  const big = { positions: new Float32Array(9), index: new Uint32Array((LIMITS.tris + 1) * 3) };
+  assert.throws(() => projectUV(big, "view", { view: [0, 0, -1] }), (e: unknown) => e instanceof UvError && e.code === "big");
+});

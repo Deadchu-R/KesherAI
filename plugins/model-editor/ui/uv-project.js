@@ -18,6 +18,9 @@
 /** The projections. */
 export const MODES = ["box", "planar", "cylindrical"];
 
+/** The mode that projects along a camera view (`view` and `up` in the options); kept out of MODES so existing callers do not change. */
+export const VIEW_MODE = "view";
+
 /** The axes a projection can use; "auto" picks the part's thinnest direction for planar and y (up) for cylindrical. */
 export const AXES = ["auto", "x", "y", "z"];
 
@@ -62,6 +65,25 @@ function axisOf(axis, b, fallback) {
   return ext.indexOf(Math.min(...ext));
 }
 
+/** A unit vector of three finite numbers, or null for anything else (or no length). */
+function unit3(v) {
+  if (!v || v.length !== 3 || !Array.from(v).every((x) => typeof x === "number" && Number.isFinite(x))) return null;
+  const len = Math.hypot(v[0], v[1], v[2]);
+  return len > 1e-9 ? [v[0] / len, v[1] / len, v[2] / len] : null;
+}
+
+/** The viewer's right and up (unit) for a camera looking along `view` with roughly `up` (default y); throws UvError if unusable. */
+function viewBasis(view, upHint = [0, 1, 0]) {
+  const f = unit3(view), u0 = unit3(upHint);
+  if (!f) throw new UvError("input", "The view direction needs three numbers that are not all zero");
+  if (!u0) throw new UvError("input", "The up vector needs three numbers that are not all zero");
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const r0 = cross(f, u0), len = Math.hypot(...r0);
+  if (len < 1e-6) throw new UvError("input", "The up vector points along the view direction");
+  const right = r0.map((x) => x / len);
+  return { right, up: cross(right, f) };
+}
+
 /**
  * Projects the picture coordinates of a mesh.
  *
@@ -75,8 +97,9 @@ function axisOf(axis, b, fallback) {
  * @throws {UvError} for a damaged mesh, an unknown mode or axis, or more than LIMITS.tris triangles.
  */
 export function projectUV(mesh, mode, o = {}) {
-  if (!MODES.includes(mode)) throw new UvError("input", `Unknown projection "${mode}"`);
+  if (!MODES.includes(mode) && mode !== VIEW_MODE) throw new UvError("input", `Unknown projection "${mode}"`);
   if (o.axis !== undefined && !AXES.includes(o.axis)) throw new UvError("input", `Unknown axis "${o.axis}"`);
+  if (mode === "view") viewBasis(o.view, o.up);
   const pos = mesh.positions, n = Math.floor(pos.length / 3);
   const src = mesh.index && mesh.index.length ? mesh.index : null;
   const triCorners = src ? src.length : n;
@@ -102,7 +125,23 @@ export function projectUV(mesh, mode, o = {}) {
   };
   const corner = (t, k) => (src ? src[t * 3 + k] : t * 3 + k);
 
-  if (mode === "planar") {
+  if (mode === "view") {
+    // Project from view: along o.view (the way the camera looks), the picture's right is the viewer's right and its up the
+    // viewer's up (o.up made square to the view), so a face toward the viewer is upright and not mirrored.
+    const { right, up } = viewBasis(o.view, o.up);
+    const at = (i) => [0, 1, 2].reduce((s, a) => [s[0] + right[a] * pos[i * 3 + a], s[1] + up[a] * pos[i * 3 + a]], [0, 0]);
+    const pq = Array.from({ length: n }, (_, i) => at(i));
+    const lo = [Math.min(...pq.map((x) => x[0])), Math.min(...pq.map((x) => x[1]))];
+    const hi = [Math.max(...pq.map((x) => x[0])), Math.max(...pq.map((x) => x[1]))];
+    const scale = tile ? 1 / tile : 1 / Math.max(hi[0] - lo[0], hi[1] - lo[1], 1e-12);
+    for (let i = 0; i < n; i++) {
+      const [p, q] = pq[i];
+      outPos.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+      remap.push(i);
+      outUv.push(tile ? p * scale : (p - lo[0]) * scale, tile ? -q * scale : (hi[1] - q) * scale);
+    }
+    for (let i = 0; i < triCorners; i++) outIndex[i] = corner(Math.floor(i / 3), i % 3);
+  } else if (mode === "planar") {
     const ax = axisOf(o.axis ?? "auto", b), [ua, us, va, vs] = SIDE[ax][1];
     const at = (i) => [us * pos[i * 3 + ua], vs * pos[i * 3 + va]];
     // The picture's own box (in the sign-adjusted coordinates) to fit into 0-1 with one scale for both directions.
