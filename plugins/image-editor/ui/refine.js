@@ -4,6 +4,8 @@
 // rim is replaced by the colour of the solid pixels next to it, so no old background shows as a halo. Pure logic on plain
 // RGBA bytes, so it is tested without a browser and the `refine_edge` chat tool runs the very same code.
 
+import { growMask } from "./select.js";
+
 /** Largest radius (pixels) of the guided filter and the colour clean-up; keeps a big picture fast on a phone. */
 export const MAX_RADIUS = 64;
 
@@ -269,4 +271,45 @@ export function restoreBrush(base, original, w, h, points, o = {}) {
     if (diff) changed++;
   }
   return { x0: box.x0, y0: box.y0, w: box.w, h: box.h, data, changed };
+}
+
+/**
+ * Refines the edge of a selection made by the selection tools: only a band of `o.band` pixels round its edge is re-cut along the
+ * picture's real edge; outside the band the selection stays exactly as it was.
+ *
+ * @param data - RGBA bytes of the picture (not changed), w*h*4.
+ * @param w - Width.
+ * @param h - Height.
+ * @param mask - The selection, w*h: 0/1 (as made by select.js) or 0-255 soft values.
+ * @param o - Options: `band` pixels each side of the edge (default 8, 0-{@link MAX_RADIUS}); `radius`, `detail`, `shift`, `contrast` as in {@link refineEdge}.
+ * @returns A soft mask, Uint8ClampedArray w*h, 0-255. An empty mask gives an empty mask.
+ */
+export function refineSelection(data, w, h, mask, o = {}) {
+  const n = w * h, out = new Uint8ClampedArray(n), p = new Float32Array(n);
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const v = Number(mask[i]) || 0;
+    const a = v <= 1 ? (v < 0 ? 0 : v) : Math.min(255, v) / 255;
+    p[i] = a;
+    out[i] = Math.round(a * 255);
+    if (a > 0) any = true;
+  }
+  const band = Math.round(num(o.band, 0, MAX_RADIUS, 8));
+  if (!any || band === 0) return out;
+  const r = Math.round(num(o.radius, 1, MAX_RADIUS, 6)), detail = num(o.detail, 0, 1, 0.7);
+  const shift = num(o.shift, -1, 1, 0), contrast = num(o.contrast, 0, 1, 0.3);
+  const bin = new Uint8Array(n);
+  for (let i = 0; i < n; i++) bin[i] = p[i] >= 0.5 ? 1 : 0;
+  const wide = growMask(bin, w, h, band), tight = growMask(bin, w, h, -band);
+  const guide = new Float32Array(n);
+  for (let i = 0; i < n; i++) guide[i] = (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]) / 255;
+  const eps = 0.0005 + (1 - detail) * (1 - detail) * 0.05;
+  const q = guidedFilter(guide, p, w, h, r, eps);
+  const k = 1 + 4 * contrast, mid = 0.5 - shift * 0.5;
+  for (let i = 0; i < n; i++) {
+    if (!wide[i] || tight[i]) continue;
+    const v = (q[i] - mid) * k + 0.5;
+    out[i] = Math.round((v < 0 ? 0 : v > 1 ? 1 : v) * 255);
+  }
+  return out;
 }

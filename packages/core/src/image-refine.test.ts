@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { boxMean, guidedFilter, refineEdge, decontaminate, MAX_RADIUS, previewPlan, PREVIEW_SIDE, restoreBrush } from "../../../plugins/image-editor/ui/refine.js";
+import { boxMean, guidedFilter, refineEdge, decontaminate, MAX_RADIUS, previewPlan, PREVIEW_SIDE, restoreBrush, refineSelection } from "../../../plugins/image-editor/ui/refine.js";
 
 const W = 60, H = 20;
 /** A red object left of x = 30 on blue; the cut-out's alpha is a wide soft ramp from x = 26 (1) to x = 34 (0), and the colour in the ramp is the blend. */
@@ -17,6 +17,46 @@ function softCutout(): Uint8ClampedArray {
 const alphaAt = (d: Uint8ClampedArray, x: number, y = 10) => d[(y * W + x) * 4 + 3]!;
 const ramp = (d: Uint8ClampedArray) => { let n = 0; for (let x = 0; x < W; x++) if (alphaAt(d, x) > 25 && alphaAt(d, x) < 230) n++; return n; };
 const half = (d: Uint8ClampedArray) => { for (let x = 0; x < W; x++) if (alphaAt(d, x) < 128) return x; return W; };
+
+/** Red left of x = 30, blue right of it. */
+function twoColour(): Uint8ClampedArray {
+  const d = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) d.set((i % W) < 30 ? [220, 0, 0, 255] : [0, 0, 220, 255], i * 4);
+  return d;
+}
+/** A rectangle selection over x 5..33 and y 3..16 (its right edge is 4 pixels past the colour edge). */
+function rectMask(): Uint8Array {
+  const m = new Uint8Array(W * H);
+  for (let y = 3; y < 17; y++) for (let x = 5; x < 34; x++) m[y * W + x] = 1;
+  return m;
+}
+
+test("refineSelection snaps a rectangle edge to the colour edge inside the band", () => {
+  const out = refineSelection(twoColour(), W, H, rectMask(), { band: 8, radius: 6, detail: 1 });
+  const at = (x: number) => out[10 * W + x]!;
+  assert.equal(out.length, W * H);
+  assert.ok(at(27) > 200, "inside the colour edge stays selected");
+  assert.ok(at(33) < 60, "the selected blue past the edge is cut away");
+});
+
+test("refineSelection keeps pixels outside the band exactly as they were", () => {
+  const m = rectMask(), out = refineSelection(twoColour(), W, H, m, { band: 2 });
+  // Band 2: only pixels within 2 of the rectangle's edge (x 3..7 and 32..35, y 1..5 and 14..18) may change.
+  for (const [x, y] of [[12, 10], [20, 10], [0, 0], [50, 10], [59, 19], [15, 0], [15, 19], [1, 10]] as const) {
+    assert.equal(out[y * W + x], m[y * W + x]! * 255, `pixel ${x},${y}`);
+  }
+  let soft = 0;
+  for (let i = 0; i < W * H; i++) if (out[i]! > 0 && out[i]! < 255) soft++;
+  assert.ok(soft > 0, "edge pixels become soft");
+});
+
+test("refineSelection: an empty mask stays empty, band 0 changes nothing", () => {
+  const out = refineSelection(twoColour(), W, H, new Uint8Array(W * H), {});
+  assert.equal(out.length, W * H);
+  assert.ok(out.every((v: number) => v === 0));
+  const m = rectMask(), same = refineSelection(twoColour(), W, H, m, { band: 0 });
+  assert.ok(same.every((v: number, i: number) => v === m[i]! * 255));
+});
 
 test("boxMean averages a window and handles the edges", () => {
   const src = new Float32Array([0, 0, 3, 0, 0, 0, 0, 0, 0]);
