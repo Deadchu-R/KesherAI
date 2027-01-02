@@ -99,3 +99,19 @@ test("an obb collision node carries its axes in extras", async () => {
   assert.equal(ex.axes.length, 3);
   assert.ok(Math.abs(Math.max(...ex.half) - 3) < 1e-3);
 });
+
+test("shape hulls writes one numbered node per convex hull", async () => {
+  // An L made of two overlapping unit-thick boxes: [0,2]x[0,1] and [0,1]x[1,2].
+  const L = [0, 0, 0, 2, 0, 0, 2, 1, 0, 0, 1, 0, 0, 0, 1, 2, 0, 1, 2, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 2, 0, 0, 2, 0, 0, 1, 1, 1, 1, 1, 1, 2, 1, 0, 2, 1];
+  const index: number[] = [];
+  for (const b of [0, 8]) for (const v of CUBE_I) index.push(b + v);
+  const src = await meshGlb({ positions: L, index }, "Bend");
+  const r = collisionGlb(api, glb, src, { shape: "hulls", engine: "unreal" });
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.ok(r.added.length >= 2);
+  assert.deepEqual(r.added.map((a) => a.node), r.added.map((_, i) => `UCX_Bend_${String(i).padStart(2, "0")}`));
+  assert.ok(r.added.every((a) => a.shape === "hull"));
+  const one = collisionGlb(api, glb, src, { shape: "hulls", maxHulls: 1 });
+  assert.ok(!("error" in one) && one.added.length === 1);
+});

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, obbShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, meshVolume, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
+import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, obbShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, hullsShape, meshVolume, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
 
 const CUBE = new Float32Array([0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0, 0, 0, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2]);
 /** Points on a unit sphere (lat-long). */
@@ -157,4 +157,41 @@ test("an oriented box holds every corner of a turned beam with far less volume t
   // a turned box with three different sides is found exactly
   const crate = turnedBox([1, 2, 0.5], 0.9, -0.4);
   assert.ok(Math.abs(shapeVolume(obbShape(crate)) - 8 * 1 * 2 * 0.5) < 1e-2);
+});
+
+/** Boxes (x0, y0, z0, x1, y1, z1) as one triangle mesh (they may overlap: the parts of a hand-made L or U). */
+function boxesMesh(boxes: number[][]): { positions: number[]; index: number[] } {
+  const cube = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1];
+  const idx = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5];
+  const positions: number[] = [], index: number[] = [];
+  boxes.forEach((b, k) => {
+    for (let i = 0; i < 8; i++) positions.push(b[0]! + cube[i * 3]! * (b[3]! - b[0]!), b[1]! + cube[i * 3 + 1]! * (b[4]! - b[1]!), b[2]! + cube[i * 3 + 2]! * (b[5]! - b[2]!));
+    for (const v of idx) index.push(k * 8 + v);
+  });
+  return { positions, index };
+}
+
+const totalVolume = (hulls: Array<{ positions: Float32Array; index: Uint32Array }>) => hulls.reduce((s, h) => s + shapeVolume({ type: "hull", ...h }), 0);
+
+test("hullsShape splits an L into hulls that hold every corner with less volume than one hull; a cube stays one hull", () => {
+  const L = boxesMesh([[0, 0, 0, 2, 1, 1], [0, 1, 0, 1, 2, 1]]);
+  const r = hullsShape(L.positions, L.index);
+  assert.equal(r.type, "hulls");
+  assert.ok(r.hulls.length >= 2 && r.hulls.length <= 8);
+  for (let i = 0; i < L.positions.length; i += 3) assert.ok(r.hulls.some((h) => inside(h, [L.positions[i]!, L.positions[i + 1]!, L.positions[i + 2]!])), `corner ${i / 3}`);
+  assert.ok(totalVolume(r.hulls) < shapeVolume(hullShape(L.positions)) * 0.95);
+  assert.ok(totalVolume(r.hulls) >= 3 - 1e-3);
+  const cube = boxesMesh([[0, 0, 0, 1, 1, 1]]);
+  assert.equal(hullsShape(cube.positions, cube.index).hulls.length, 1);
+  assert.equal(hullsShape(L.positions, L.index, { maxHulls: 1 }).hulls.length, 1);
+});
+
+test("hullsShape gives a U three hulls; collisionShape takes it and the names are numbered", () => {
+  const U = boxesMesh([[0, 0, 0, 3, 1, 1], [0, 1, 0, 1, 3, 1], [2, 1, 0, 3, 3, 1]]);
+  const r = collisionShape(U.positions, "hulls", { index: U.index }) as unknown as { hulls: Array<{ positions: Float32Array; index: Uint32Array }> };
+  assert.ok(r.hulls.length >= 3);
+  assert.ok(totalVolume(r.hulls) < shapeVolume(hullShape(U.positions)) * 0.8);
+  assert.ok(SHAPES.includes("hulls"));
+  assert.equal(collisionName("unreal", "hull", "Ring", 1), "UCX_Ring_01");
+  assert.throws(() => hullsShape([0, 0, 0, 1, 0, 0, 0, 1, 0], null), CollisionError);
 });

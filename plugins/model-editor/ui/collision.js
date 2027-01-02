@@ -7,11 +7,11 @@
 // stays convex and inside the real hull. The tests (packages/core/src/collision.test.ts) run this file.
 
 /** The kinds of shape, and the engines whose naming `collisionName` knows. */
-export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb"];
+export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb", "hulls"];
 export const ENGINES = ["generic", "unreal", "unity", "godot"];
 
 /** Limits: corners taken in one call, and the corners of a hull (physics engines such as PhysX take at most 255; Unreal advises under 32). */
-export const LIMITS = { corners: 1000000, hull: [8, 255], defaultHull: 32 };
+export const LIMITS = { corners: 1000000, hull: [8, 255], defaultHull: 32, maxHulls: 32, defaultHulls: 8 };
 
 /** What the functions throw as `error.code`: "input" (not a usable mesh), "flat" (no volume to make a hull of) or "big". */
 export class CollisionError extends Error {
@@ -334,6 +334,106 @@ export function hullShape(positions, maxCorners = LIMITS.defaultHull) {
   return { ...r, type: "hull" };
 }
 
+/** The triangles of a mesh as a flat list of 9 numbers each (`index` may be null: the corners are then triangles in order). */
+function triangleSoup(positions, index) {
+  const out = [], n = index ? index.length : Math.floor(positions.length / 3);
+  for (let t = 0; t + 2 < n; t += 3) for (let k = 0; k < 3; k++) { const v = (index ? index[t + k] : t + k) * 3; out.push(positions[v], positions[v + 1], positions[v + 2]); }
+  return out;
+}
+
+/** The part of a triangle (9 numbers) on one side of the plane `axis = c` (`side` 1: above, -1: below), as triangles. */
+function clipTriangle(tri, axis, c, side) {
+  let poly = [0, 1, 2].map((k) => [tri[k * 3], tri[k * 3 + 1], tri[k * 3 + 2]]);
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], da = (a[axis] - c) * side, db = (b[axis] - c) * side;
+    if (da >= 0) out.push(a);
+    if ((da > 0 && db < 0) || (da < 0 && db > 0)) { const u = da / (da - db); out.push([0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * u)); }
+  }
+  poly = out;
+  const res = [];
+  for (let i = 1; i + 1 < poly.length; i++) res.push(...poly[0], ...poly[i], ...poly[i + 1]);
+  return res;
+}
+
+/** A piece (triangles) cut by the plane `axis = c` into `[below, above]`. */
+function cutPiece(tris, axis, c) {
+  const lo = [], hi = [];
+  for (let t = 0; t < tris.length; t += 9) {
+    const tri = tris.slice(t, t + 9);
+    let mn = Infinity, mx = -Infinity;
+    for (let k = 0; k < 3; k++) { mn = Math.min(mn, tri[k * 3 + axis]); mx = Math.max(mx, tri[k * 3 + axis]); }
+    if (mx <= c) lo.push(...tri); else if (mn >= c) hi.push(...tri); else { lo.push(...clipTriangle(tri, axis, c, -1)); hi.push(...clipTriangle(tri, axis, c, 1)); }
+  }
+  return [lo, hi];
+}
+
+/** The volume of the convex hull of a piece's corners (0 when it has none). */
+function pieceHullVolume(tris) {
+  const h = tris.length >= 12 ? convexHull(tris) : null;
+  return h ? Math.abs(meshVolume(h.positions, h.index)) : 0;
+}
+
+/** The cut that lowers the hull volume of a piece most: `{gain, parts}` (gain is in volume), or null when it has none. */
+function bestCut(tris, hullVol) {
+  let best = null;
+  for (let axis = 0; axis < 3; axis++) {
+    const vals = [...new Set(Array.from({ length: tris.length / 3 }, (_, i) => tris[i * 3 + axis]))].sort((a, b) => a - b);
+    if (vals.length < 2) continue;
+    const step = Math.max(1, Math.ceil(vals.length / 24)), cuts = [];
+    for (let i = 0; i < vals.length; i += step) cuts.push(vals[i]);
+    const mids = [];
+    for (let i = 0; i + 1 < cuts.length; i++) mids.push((cuts[i] + cuts[i + 1]) / 2);
+    for (const c of [...cuts, ...mids]) {
+      if (c <= vals[0] || c >= vals[vals.length - 1]) continue;
+      const parts = cutPiece(tris, axis, c);
+      if (!parts[0].length || !parts[1].length) continue;
+      const gain = hullVol - pieceHullVolume(parts[0]) - pieceHullVolume(parts[1]);
+      if (!best || gain > best.gain) best = { gain, parts };
+    }
+  }
+  return best;
+}
+
+/**
+ * Several convex hulls for a mesh that is not convex (no library): the mesh is cut by planes at the corner positions, the
+ * piece with the most to gain first, at the cut that lowers the pieces' hull volume most, until every piece is within
+ * `tolerance` of its own hull (a cut must save more than that share of the piece's hull) or there are `maxHulls`. Each
+ * hull goes through `hullShape`'s corner cap. A convex mesh is one hull.
+ *
+ * @param {ArrayLike<number>} positions x,y,z per corner
+ * @param {ArrayLike<number> | null} [index] triangles over the corners (null: every three corners are a triangle)
+ * @param {{maxHulls?: number, tolerance?: number, maxCorners?: number}} [o] `maxHulls` default 8, at most 32; `tolerance` default 0.1
+ * @returns {{type: "hulls", hulls: Array<{type: "hull", positions: Float32Array, index: Uint32Array}>}}
+ * @throws {CollisionError} for a broken mesh, or "flat" when the mesh has no volume
+ */
+export function hullsShape(positions, index, o = {}) {
+  check(positions);
+  const whole = hullShape(positions, o.maxCorners); // throws for flat or broken meshes
+  const maxHulls = Math.min(LIMITS.maxHulls, Math.max(1, Math.round(o.maxHulls) || LIMITS.defaultHulls));
+  const tol = Number.isFinite(o.tolerance) && o.tolerance >= 0 ? o.tolerance : 0.1;
+  let pieces = [{ tris: triangleSoup(positions, index), cut: undefined, vol: 0 }];
+  pieces[0].vol = pieceHullVolume(pieces[0].tris);
+  if (!pieces[0].tris.length || !pieces[0].vol) return { type: "hulls", hulls: [whole] };
+  while (pieces.length < maxHulls) {
+    let pick = -1, bestGain = 0;
+    pieces.forEach((p, i) => {
+      if (p.cut === undefined) p.cut = p.vol > 0 ? bestCut(p.tris, p.vol) : null;
+      if (p.cut && p.cut.gain > p.vol * tol && p.cut.gain > bestGain) { bestGain = p.cut.gain; pick = i; }
+    });
+    if (pick < 0) break;
+    const made = pieces[pick].cut.parts.map((tris) => ({ tris, cut: undefined, vol: pieceHullVolume(tris) }));
+    pieces = [...pieces.slice(0, pick), ...made, ...pieces.slice(pick + 1)];
+  }
+  if (pieces.length === 1) return { type: "hulls", hulls: [whole] };
+  const hulls = [];
+  for (const p of pieces) {
+    if (!p.vol) continue; // a sliver with no volume lies on its neighbour's face
+    try { hulls.push(hullShape(Float32Array.from(p.tris), o.maxCorners)); } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
+  }
+  return { type: "hulls", hulls: hulls.length ? hulls : [whole] };
+}
+
 /**
  * Makes the collision shape of a mesh.
  *
@@ -351,6 +451,7 @@ export function collisionShape(positions, shape = "auto", o = {}) {
   if (shape === "capsule") return capsuleShape(positions);
   if (shape === "obb") return obbShape(positions);
   if (shape === "hull") return hullShape(positions, o.maxCorners);
+  if (shape === "hulls") return hullsShape(positions, o.index ?? null, o);
   let hull = null;
   try { hull = hullShape(positions, o.maxCorners); } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
   const box = boxShape(positions), cands = [box, sphereShape(positions), capsuleShape(positions)];
