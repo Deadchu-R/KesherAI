@@ -42,9 +42,23 @@ static WORK: RwLock<()> = RwLock::new(());
 /// The lock is being given back: long work stops where it may.
 static LEAVING: AtomicBool = AtomicBool::new(false);
 
+/// What runs of a data folder's chats, closed before its lock is given back.
+type Leaver = Box<dyn FnOnce() + Send>;
+
+fn leavers() -> MutexGuard<'static, HashMap<PathBuf, Vec<Leaver>>> {
+    static LEAVERS: OnceLock<Mutex<HashMap<PathBuf, Vec<Leaver>>>> = OnceLock::new();
+    LEAVERS.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `leaver` runs once, before the lock of `data` is next given back, while it is still held: it stops what runs and
+/// writes what it holds.
+pub(crate) fn on_give_back(data: &Path, leaver: Box<dyn FnOnce() + Send>) {
+    leavers().entry(data.to_path_buf()).or_default().push(leaver);
+}
+
 /// While this lives, kesherd holds the chat turns of `data` and the lock is not given back; `None` when the app has
 /// them.
-pub(super) fn holding(data: &Path) -> Option<RwLockReadGuard<'static, ()>> {
+pub(crate) fn holding(data: &Path) -> Option<RwLockReadGuard<'static, ()>> {
     let work = WORK.read().unwrap_or_else(PoisonError::into_inner);
     held()?.contains_key(data).then_some(work)
 }
@@ -100,6 +114,8 @@ fn set(request: &Request<'_>, host: &dyn Host) -> Response {
         _ => return Response::error(400, "owner is \"kesherd\" or \"app\""),
     };
     if !owned {
+        let due = leavers().remove(data).unwrap_or_default();
+        due.into_iter().for_each(|leave| leave());
         LEAVING.store(true, Ordering::Relaxed);
         let _no_work = WORK.write().unwrap_or_else(PoisonError::into_inner);
         LEAVING.store(false, Ordering::Relaxed);
