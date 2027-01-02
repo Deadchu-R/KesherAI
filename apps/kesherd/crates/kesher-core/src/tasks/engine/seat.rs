@@ -64,6 +64,7 @@ impl Seat {
         let root = self.app.copy().and_then(|c| c.get("worktreesRoot").and_then(Value::as_str).map(PathBuf::from));
         let made = TaskEngine::start(Arc::clone(&self.host), Arc::clone(&self.git), &self.data, root)?;
         *engine = Some(Arc::clone(&made));
+        first_look(&made);
         Ok(made)
     }
 
@@ -125,6 +126,22 @@ impl Seat {
     }
 }
 
+/// As the app's `start`: one look at once, the relay's check with it, on a thread of its own (it fetches).
+fn first_look(engine: &Arc<TaskEngine>) {
+    let engine = Arc::clone(engine);
+    std::thread::spawn(move || {
+        engine.relay_tick();
+        if let Err(e) = engine.sync() {
+            eprintln!("[tasks] the first look did not finish: {}", e.error);
+        }
+    });
+}
+
+/// Calls that put a task in line. As the app's runner, which starts the agents after them, not at its next look.
+fn may_start(call: &Call) -> bool {
+    matches!(call, Call::Add { .. } | Call::Release { .. } | Call::Method { name: "unskip" | "addResearchTasks" | "fromHub" | "fromDrive", .. })
+}
+
 impl Engine for Seat {
     fn call(&self, call: Call) -> Result<Value, Refusal> {
         if chosen(self.app) {
@@ -132,7 +149,16 @@ impl Engine for Seat {
             if let Some(Err(why)) = self.host.tenure().map(|tenure| tenure.take()) {
                 return Err(Refusal::new(503, why));
             }
-            return self.start()?.call(call);
+            let engine = self.start()?;
+            let queues = may_start(&call);
+            if matches!(call, Call::Sync { .. }) {
+                engine.relay_tick();
+            }
+            let answer = engine.call(call);
+            if queues && answer.is_ok() {
+                engine.wake_soon();
+            }
+            return answer;
         }
         // Handed back to the app: while a run is still alive here it can be seen and stopped.
         match (self.started(), &call) {

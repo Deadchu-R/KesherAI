@@ -38,6 +38,7 @@ mod free;
 mod savings;
 mod seat;
 mod server_cut;
+mod relay;
 mod space;
 mod tenure;
 mod stale;
@@ -63,12 +64,14 @@ pub use tenure::Tenure;
 use super::agy_run::Control;
 use super::api::{QueueExecutor, TaskLines};
 use super::engine_api::{Call, Engine};
+use super::outcome::search_retry_due;
 use super::policy::scan_diff;
 use super::queue_file::QueueFile;
 use super::schedule::{How, Scheduler};
 use super::sensitivity::{safe_for_relay, task_sensitivity};
 use super::state::{day, max_id_of_day, Day, NewTask, Refusal, State};
 use super::task_file::{self, Defaults, Spec};
+use super::views::{summarize_failures, FailureRow, Summary, SIDES};
 use super::worktree::pool::Pool;
 use super::worktree::{cut, valid_branch, Folders, Git};
 use crate::json::Value;
@@ -87,6 +90,10 @@ const NOT_HERE: &str = "This part of the task inbox is not in kesherd yet. Switc
 pub trait Host: Agents + Send + Sync {
     /// The inbox settings as the app sends them.
     fn settings(&self) -> Value;
+    /// The worktrees folder the app names now; `None`: the one the engine started with.
+    fn worktrees_root(&self) -> Option<PathBuf> {
+        None
+    }
     /// How long after a first new task the others join its push (`burstMs`); 0: each is told at once.
     fn burst_ms(&self) -> f64 {
         0.0
@@ -201,6 +208,8 @@ pub struct TaskEngine {
     asks: Mutex<Vec<String>>,
     /// What the lead chat was already told, so each is said once.
     told_lead: Mutex<std::collections::HashSet<String>>,
+    /// Runs already noted as far over the usual.
+    told_over: Mutex<std::collections::HashSet<String>>,
     /// The open message asks.
     messages: Mutex<Vec<asks::MessageAsk>>,
     /// A failover pass runs (one at a time).
@@ -219,6 +228,10 @@ pub struct TaskEngine {
     again: Mutex<Vec<String>>,
     /// When the work folders were last swept, ms.
     swept_at: Mutex<f64>,
+    /// When the relay's check was last asked for, ms.
+    probed_at: Mutex<f64>,
+    /// GhostCLI runs one at a time until then, after "too many at once" (ms).
+    ghostcli_serial: Mutex<f64>,
     /// The room on the drives (`space.rs`).
     room: Mutex<space::Room>,
     /// Executors held without a running task, and since when (`orphanStops`).
@@ -315,6 +328,11 @@ fn route_for(spec: &[(String, Value)], marked: &Value, gemini: impl FnOnce() -> 
 }
 
 impl TaskEngine {
+    /// The folder the work folders are made under.
+    pub(super) fn worktrees_now(&self) -> Option<PathBuf> {
+        self.host.worktrees_root().or_else(|| self.worktrees_root.clone())
+    }
+
     /// An engine over a data folder's queue file, after what a start does with the file a stopped engine left.
     pub fn start(host: Arc<dyn Host>, git: Arc<dyn Git + Send + Sync>, data: &std::path::Path, worktrees_root: Option<PathBuf>) -> Result<Arc<TaskEngine>, Refusal> {
         let engine = Arc::new_cyclic(|me| TaskEngine {
@@ -339,9 +357,12 @@ impl TaskEngine {
             controls: Mutex::default(),
             asks: Mutex::default(),
             told_lead: Mutex::default(),
+            told_over: Mutex::default(),
             messages: Mutex::default(),
             // The first sweep is due a full period after the start.
             swept_at: Mutex::default(),
+            probed_at: Mutex::default(),
+            ghostcli_serial: Mutex::default(),
             room: Mutex::default(),
             restored: Mutex::default(),
             again: Mutex::default(),
@@ -410,6 +431,16 @@ impl TaskEngine {
                 }
                 let run_by = word(t, "runBy").to_string();
                 let waiting = if matches!(run_by.as_str(), "local" | "opus") { "queued" } else { "waiting" };
+                // Research that failed only because the search found nothing goes back once (`requeueSearchFailures`).
+                if word(t, "status") == "failed" && matches!(run_by.as_str(), "gemini" | "ghostcli") && search_retry_due(word(t, "note"), !word(t, "searchRetry").is_empty()) {
+                    let was: String = word(t, "note").chars().take(300).collect();
+                    set(t, "status", Value::text("deferred-quota"));
+                    set(t, "searchRetry", Value::text("waiting"));
+                    set(t, "retryAt", Value::number(now));
+                    set(t, "resultWritten", Value::Bool(false));
+                    set(t, "note", Value::text(&format!("Back in the queue once: {was} (the web search, not the model).")));
+                    unset(t, "endedAt");
+                }
                 if word(t, "status") == "skipped" && word(t, "note") == MOVING {
                     set(t, "status", Value::text(waiting));
                     unset(t, "endedAt");
@@ -461,7 +492,7 @@ impl TaskEngine {
     }
 
     fn folders(&self) -> Folders<'_> {
-        Folders::new(self.git.as_ref(), self.worktrees_root.clone())
+        Folders::new(self.git.as_ref(), self.worktrees_now())
     }
 
     /// What the app's timers do: a message ask whose time is over ends, and (`spaceTick`) every few hours the finished
@@ -916,6 +947,45 @@ impl TaskEngine {
         Ok(task)
     }
 
+    /// `setAllowedPaths`: what a task may change, between runs, inside the settings' paths.
+    fn set_allowed_paths(&self, id: &str, paths: &Value) -> Result<Value, Refusal> {
+        let own: Vec<String> = match paths {
+            Value::Arr(a) => a.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+            _ => Vec::new(),
+        };
+        let settings = self.host.settings();
+        let allowed = Defaults::from_settings(&settings).allowed;
+        let busy = locked(&self.coding).iter().any(|(_, t)| t == id);
+        let mut edited = self.task(id)?;
+        set(&mut edited, "allowedPaths", Value::Arr(own.iter().map(|p| Value::text(p.trim())).filter(|p| p.as_str() != Some("")).collect()));
+        let marked = mark(members_of(&edited), &self.host.me());
+        let task = self.edit(id, |st| st.set_allowed_paths(id, &own, &allowed, busy, marked))?;
+        if word(&task, "from") != "hub" {
+            self.mirror(id, task_file::task_file_text(members_of(&task)), &settings)?;
+        }
+        self.task(id)
+    }
+
+    /// "Check now" of Claude Code or Codex: looked for again, then its card (`installed: false` when it is not on this PC, as the app answers).
+    fn check_again(&self, which: &str) -> Result<Value, Refusal> {
+        self.host.recheck();
+        let missing = || Value::Obj(vec![("installed".into(), Value::Bool(false)), ("used".into(), Value::number(0.0))]);
+        Ok(self.lane_states()?.into_iter().find(|(k, _)| k == which).map_or_else(missing, |(_, card)| card))
+    }
+
+    /// Why tasks fail over the last days (`summarizeFailures`).
+    fn failures(&self, days: f64) -> Result<Value, Refusal> {
+        let rows: Vec<FailureRow> = self
+            .tasks()?
+            .iter()
+            .filter_map(|t| {
+                let f = t.get("failure")?;
+                Some(FailureRow { id: word(t, "id").into(), title: word(t, "title").into(), run_by: word(t, "runBy").into(), side: word(f, "side").into(), code: word(f, "code").into(), detail: f.get("detail").and_then(Value::as_str).map(str::to_string), at: f.get("at").and_then(Value::as_f64)? })
+            })
+            .collect();
+        Ok(failures_value(days, &summarize_failures(&rows, days, self.host.now())))
+    }
+
     /// `recheckSensitivity`: every task's mark worked out again, saved where its level or reasons changed.
     fn recheck_sensitivity(&self) -> Result<Value, Refusal> {
         let me = self.host.me();
@@ -989,6 +1059,18 @@ impl TaskEngine {
                 self.edit(&id, |st| st.set_priority(&id, &priority))
             }
             "list" => self.tasks().map(Value::Arr),
+            // One step of a run the app does (`coder.run`): the card's count and its last 12 steps.
+            "coderStep" => {
+                let (id, steps, note) = match args {
+                    Value::Arr(a) => (arg(0), a.get(1).and_then(Value::as_f64), a.get(2).filter(|n| matches!(n, Value::Obj(_))).cloned()),
+                    _ => (String::new(), None, None),
+                };
+                self.coder_step(&id, steps.unwrap_or(0.0), note)
+            }
+            "coderLog" => {
+                self.watch_log(&arg(0), &arg(1));
+                Ok(Value::Null)
+            }
             "recheckSensitivity" => self.recheck_sensitivity(),
             "workList" => Ok(self.work_list().map_or(Value::Null, Value::Str)),
             "docFiles" => Ok(self.doc_files(&match args {
@@ -1070,6 +1152,25 @@ fn first_arg(args: &Value) -> Value {
 
 /// `freshTaskId`: whether an id is not older than 14 days before the newest dated one. One dated more than two days
 /// ahead of the clock does not count, unless all are.
+/// A [`Summary`] as the app's `FailureSummary`.
+fn failures_value(days: f64, s: &Summary) -> Value {
+    let n = |x: usize| Value::number(x as f64);
+    let sides = |by: &[usize; 5]| Value::Obj(SIDES.iter().zip(by).map(|(k, v)| (k.to_string(), n(*v))).collect());
+    let obj = |m: Vec<(&str, Value)>| Value::Obj(m.into_iter().map(|(k, v)| (k.to_string(), v)).collect());
+    let codes: Vec<Value> = s
+        .by_code
+        .iter()
+        .map(|c| {
+            let (id, title, executor, detail) = &c.example;
+            let mut example = vec![("id", Value::text(id)), ("title", Value::text(title)), ("executor", Value::text(executor))];
+            example.extend(detail.as_ref().map(|d| ("detail", Value::text(d))));
+            obj(vec![("code", Value::text(&c.code)), ("side", Value::text(&c.side)), ("count", n(c.count)), ("example", obj(example))])
+        })
+        .collect();
+    let executors = s.by_executor.iter().map(|e| obj(vec![("executor", Value::text(&e.executor)), ("total", n(e.total)), ("bySide", sides(&e.by_side)), ("topCode", Value::text(&e.top_code))])).collect();
+    obj(vec![("days", Value::number(days)), ("total", n(s.total)), ("bySide", sides(&s.by_side)), ("top", Value::Arr(codes.iter().take(5).cloned().collect())), ("byCode", Value::Arr(codes)), ("byExecutor", Value::Arr(executors))])
+}
+
 fn fresh_ids(ids: &[String], now: f64) -> impl Fn(&str) -> bool {
     fn day_of(id: &str) -> Option<&str> {
         id.split('-').skip(1).zip(id.split('-').skip(2).map(Some).chain([None])).find_map(|(d, after)| (after.is_some() && d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit())).then_some(d))
@@ -1130,6 +1231,14 @@ impl Engine for TaskEngine {
             Call::AnswerRun { request, decision, by } if self.asks_to_run() => self.answer_run(&request, decision, &by),
             Call::AnswerMessage { request, allow, by } => self.answer_message(&request, allow, &by).map(Value::Bool),
             Call::AnswerRun { .. } => Ok(Value::Null),
+            Call::QueueAdd { id, by } => {
+                self.scheduled(|scheduler, st, settings, facts| scheduler.queue_add(st, settings, facts, &id, &by).map_or(Ok(()), Err))?;
+                self.task(&id)
+            }
+            Call::SetAllowedPaths { id, paths } => self.set_allowed_paths(&id, &paths),
+            Call::CheckClaude => self.check_again("claude"),
+            Call::CheckCodex => self.check_again("codex"),
+            Call::Failures { days } => self.failures(days),
             _ => Err(Refusal::new(501, NOT_HERE)),
         }
     }

@@ -310,7 +310,7 @@ for (const gone of [false, true]) test(`the task runner's switch and back (keshe
     }
     for (const key of Object.keys(before)) assert.ok(key in now, `the file keeps ${key}`);
   };
-  /** The switch as config.json would hold it: the card does not offer the group yet (not ready). */
+  /** The switch as config.json holds it. */
   const choose = async () => {
     a.server.services.config.taskInbox.engine = "kesherd";
     await a.server.services.saveConfig();

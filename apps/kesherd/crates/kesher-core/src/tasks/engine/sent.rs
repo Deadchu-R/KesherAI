@@ -134,7 +134,7 @@ impl TaskEngine {
     /// Starts the first waiting task of `lane` the app lets out, when none of it runs.
     pub(super) fn pump_sent(&self, lane: &'static Lane) -> Result<(), crate::tasks::state::Refusal> {
         let settings = self.host.settings();
-        if !yes(&settings, "enabled") || yes(&settings, "paused") || word(&settings, "repo").is_empty() || locked(&self.coding).iter().any(|(l, _)| l == lane.by) {
+        if !yes(&settings, "enabled") || yes(&settings, "paused") || word(&settings, "repo").is_empty() || self.lane_full(lane) {
             return Ok(());
         }
         let coder = self.host.coder();
@@ -147,7 +147,15 @@ impl TaskEngine {
             let waits = |t: &Value| {
                 word(t, "runBy") == lane.by && !yes(t, "unqueued") && (word(t, "status") == "waiting" || (word(t, "status") == "deferred-quota" && number(t, "retryAt").unwrap_or(0.0) <= now))
             };
-            let Some(task) = self.tasks()?.iter().find(|t| waits(t) && !seen.iter().any(|s| s == word(t, "id"))).cloned() else { return Ok(()) };
+            if self.lane_full(lane) {
+                return Ok(());
+            }
+            let Some(task) = self.tasks()?.iter().find(|t| waits(t) && !seen.iter().any(|s| s == word(t, "id"))).cloned() else {
+                if lane.by == GHOSTCLI.by && self.pull_to_ghostcli(&seen)? {
+                    continue;
+                }
+                return Ok(());
+            };
             let id = word(&task, "id").to_string();
             seen.push(id.clone());
             // Without the app nothing can be checked or sent: the task waits, with its own note when it has one.
@@ -164,8 +172,10 @@ impl TaskEngine {
             let research = lane.by == GHOSTCLI.by && word(&task, "kind") == "research";
             let prompt = if research { super::research::question(&task) } else { agent_prompt(&task, word(&task, "branch"), word(&settings, "baseCheck"), &|p: &str| repo.join(p).exists()) };
             let hours = self.change(|st| Ok(st.member("relayHours").cloned()))?;
+            let health = self.change(|st| Ok(st.member("relayHealth").cloned()))?;
             let mut ask = vec![("agent", Value::text(lane.by)), ("task", task.clone()), ("prompt", Value::text(&prompt))];
             ask.extend(hours.map(|h| ("relayHours", h)));
+            ask.extend(health.map(|h| ("relayHealth", h)));
             let plan = match coder.plan(&object(ask)) {
                 Ok(answer) => plan_of(&answer),
                 // An app that cannot check it is an app that is not there.
@@ -215,12 +225,98 @@ impl TaskEngine {
                     }
                     if research {
                         let Some(researcher) = self.host.researcher() else { return self.say_waiting(&id, lane.waiting) };
-                        return self.start_research(&id, Some(sent.models.into_iter().map(|m| m.0).collect()), researcher);
+                        self.start_research(&id, Some(sent.models.into_iter().map(|m| m.0).collect()), researcher)?;
+                        continue;
                     }
-                    return self.start_lane(&id, lane, Some(sent), std::sync::Arc::clone(coder));
+                    self.start_lane(&id, lane, Some(sent), std::sync::Arc::clone(coder))?;
                 }
             }
         }
+    }
+
+    fn lane_full(&self, lane: &Lane) -> bool {
+        let limit = self.lane_limit(lane.by);
+        locked(&self.coding).iter().filter(|(l, _)| l == lane.by).count() >= limit
+    }
+
+    /// Whether heavy OpenCode Go tasks go to GhostCLI (`gcTakesHeavy`), and GhostCLI can take one now.
+    fn ghostcli_takes(&self) -> Result<bool, crate::tasks::state::Refusal> {
+        let settings = self.host.settings();
+        if matches!(settings.get(GHOSTCLI.key).and_then(|g| g.get("enabled")), Some(Value::Bool(false))) || !self.host.coder().is_some_and(|c| c.has_key("ghostcli")) {
+            return Ok(false);
+        }
+        let answers = self.change(|st| Ok(st.member("relayHealth").is_some_and(|h| yes(h, "ok"))))?;
+        Ok(answers && self.sent_blocked(&GHOSTCLI)?.is_none())
+    }
+
+    /// A waiting M or L OpenCode Go task without sensitive content goes to GhostCLI when the setting says so
+    /// (`toGhostcli`).
+    pub(super) fn heavy_to_ghostcli(&self, id: &str) -> Result<bool, crate::tasks::state::Refusal> {
+        let settings = self.host.settings();
+        let take = match settings.get(GHOSTCLI.key).and_then(|g| g.get("takeHeavy")) {
+            Some(Value::Bool(take)) => *take,
+            _ => !matches!(settings.get("opencode").and_then(|o| o.get("useRelay")), Some(Value::Bool(false))),
+        };
+        if !take || !self.ghostcli_takes()? {
+            return Ok(false);
+        }
+        let task = self.task(id)?;
+        let checks = crate::tasks::schedule::checks_of(&task, &self.facts());
+        if !word(&task, "model").is_empty() || word(&task, "kind") == "research" || !["M", "L"].contains(&word(&task, "size")) || !checks.relay_ok {
+            return Ok(false);
+        }
+        self.move_to_ghostcli(id, "A heavy task without sensitive content: GhostCLI takes it (Settings > Task inbox > GhostCLI).")?;
+        Ok(true)
+    }
+
+    /// GhostCLI has a free lane and nothing of its own: it takes the next OpenCode Go or Gemini code task it may
+    /// (`pullToGhostcli`, `ghostcliMayPull`).
+    fn pull_to_ghostcli(&self, seen: &[String]) -> Result<bool, crate::tasks::state::Refusal> {
+        if !self.ghostcli_takes()? {
+            return Ok(false);
+        }
+        let facts = self.facts();
+        let busy: Vec<String> = locked(&self.coding).iter().map(|(_, t)| t.clone()).collect();
+        let may = |t: &Value| {
+            let id = word(t, "id");
+            let from = word(t, "runBy");
+            let moved_off = t.get("movedFrom").is_some_and(|m| word(m, "from") == "ghostcli" || matches!(m.get("via"), Some(Value::Arr(a)) if a.iter().any(|v| v.as_str() == Some("ghostcli"))));
+            let status = word(t, "status");
+            let checks = crate::tasks::schedule::checks_of(t, &facts);
+            !busy.iter().chain(seen).any(|b| b == id)
+                && word(t, "model").is_empty()
+                && !moved_off
+                && ["waiting", "deferred-quota"].contains(&status)
+                && ["opencode", "gemini-code"].contains(&from)
+                && word(t, "kind") != "research"
+                && (!yes(t, "onlyThis") || word(t, "executor") == "ghostcli")
+                && !(status == "waiting" && word(t, "executor") == from)
+                && word(t, "risk") != "high"
+                && checks.relay_ok
+                && !checks.sensitive
+        };
+        let next = self.change(|st| Ok(crate::tasks::schedule::Scheduler::pick_next(st, &facts, may)))?;
+        let Some(id) = next else { return Ok(false) };
+        let from = crate::tasks::schedule::executor_name(word(&self.task(&id)?, "runBy")).to_string();
+        self.move_to_ghostcli(&id, &format!("GhostCLI had a free lane: it took this task from {from} (no sensitive content)."))?;
+        Ok(true)
+    }
+
+    fn move_to_ghostcli(&self, id: &str, note: &str) -> Result<(), crate::tasks::state::Refusal> {
+        let task = self.task(id)?;
+        let branch = crate::tasks::state::branch_for(id, word(&task, "title"), "ghostcli")?;
+        self.change(|st| {
+            if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
+                set(t, "runBy", Value::text("ghostcli"));
+                set(t, "branch", Value::Str(branch));
+                set(t, "note", Value::text(note));
+                if word(t, "status") == "deferred-quota" {
+                    set(t, "status", Value::text("waiting"));
+                    unset(t, "retryAt");
+                }
+            }
+            Ok(())
+        })
     }
 
     pub(super) fn put_off(&self, id: &str, until: f64, why: &str) -> Result<(), crate::tasks::state::Refusal> {
@@ -332,6 +428,7 @@ impl TaskEngine {
                 let (until, named) = quota_until(&error, now);
                 let until = if named && until > now { until } else { now + COOL_MS };
                 self.cool(lane, model, until)?;
+                self.note_limit(lane.by, &error).map_err(|e| e.error)?;
                 limit = Some(limit.map_or(until, |l: f64| l.min(until)));
                 last = End::Limit(error, limit.unwrap_or(until));
                 continue;
@@ -371,6 +468,27 @@ impl TaskEngine {
         .map_err(|e| e.error)
     }
 
+    /// One GhostCLI run's line in the relay log. `end` is none when the owner stopped it.
+    pub(super) fn note_relay_run(&self, id: &str, model: &str, end: Option<&End>, started: f64) -> Result<(), crate::tasks::state::Refusal> {
+        let task = self.task(id)?;
+        let handed = word(&task, "runBy") != GHOSTCLI.by;
+        let (status, why) = match end {
+            None => ("failed", Some("stop")),
+            // Not the relay's own failure, and no attempt of a model.
+            Some(End::Busy | End::NoKey) => return Ok(()),
+            Some(End::Limit(..)) => ("rate-limited", None),
+            Some(End::Server(_)) => ("failed", Some("server")),
+            Some(End::Failed(e)) => ("failed", e.starts_with(PRIVACY_SKIP).then_some("privacy")),
+            Some(End::Done(_)) if handed => ("handed-off", None),
+            Some(End::Done(_)) => (word(&task, "status"), None),
+        };
+        self.note_relay(id, model, status, self.host.now() - started, why)?;
+        if let Some(End::Server(error)) = end {
+            self.relay_down(model, error)?;
+        }
+        Ok(())
+    }
+
     /// What a run's end adds for these two: when it goes again, and the move to Claude after a privacy stop.
     pub(super) fn after_sent(&self, id: &str, lane: &Lane, end: &End, started: f64) -> Result<(), String> {
         let task = self.task(id).map_err(|e| e.error)?;
@@ -381,6 +499,7 @@ impl TaskEngine {
         match end {
             End::Busy => {
                 self.ghostcli_rest(true, started)?;
+                *locked(&self.ghostcli_serial) = self.host.now() + 3_600_000.0;
                 self.change(|st| {
                     if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
                         set(t, "status", Value::text("waiting"));

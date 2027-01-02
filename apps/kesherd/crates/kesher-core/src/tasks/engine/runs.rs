@@ -94,6 +94,8 @@ pub trait Agents {
     fn coder(&self) -> Option<Arc<dyn Coder>> {
         None
     }
+    /// Forgets what was found of the programs and their sign-ins, so the next ask looks again ("Check now").
+    fn recheck(&self) {}
     /// Whether this PC has Antigravity.
     fn has_agy(&self) -> bool {
         false
@@ -427,9 +429,20 @@ impl TaskEngine {
         }
     }
 
+    /// [`Self::wake`] on a thread of its own: a plan asks the app, and the caller's answer does not wait for it.
+    pub(super) fn wake_soon(&self) {
+        let Some(engine) = self.me.upgrade() else { return };
+        std::thread::spawn(move || {
+            if let Err(e) = engine.wake() {
+                eprintln!("[tasks] the waiting tasks were not started: {}", e.error);
+            }
+        });
+    }
+
     /// Wakes the pumps of the agents this PC has, and starts what they say.
     pub(super) fn wake(&self) -> Result<(), Refusal> {
         let agy = self.host.has_agy();
+        self.make_room()?;
         self.pump_coder()?;
         let claude = self.host.claude().is_some();
         if !agy && !claude && self.host.codex().is_none() {
@@ -791,10 +804,46 @@ impl TaskEngine {
         match next {
             Some(to) => self.hand_on(id, to),
             None => {
+                self.tell_failed_on_most(id)?;
                 self.tell_move(id, was);
                 self.pump_coder()
             }
         }
+    }
+
+    /// A task that failed on three executors and that nothing will run again is told to the lead chat, once
+    /// (`sendFailedOnMost`).
+    pub(super) fn tell_failed_on_most(&self, id: &str) -> Result<(), Refusal> {
+        let settings = self.host.settings();
+        if !settings.get("leadAlerts").is_some_and(|l| yes(l, "on")) {
+            return Ok(());
+        }
+        let task = self.task(id)?;
+        let on: Vec<&str> = match task.get("failedOn") {
+            Some(Value::Arr(a)) => a.iter().filter_map(Value::as_str).collect(),
+            _ => Vec::new(),
+        };
+        if word(&task, "status") != "failed" || number(&task, "retryAt").is_some_and(|at| at != 0.0) || on.len() < 3 {
+            return Ok(());
+        }
+        if !locked(&self.told_lead).insert(format!("most:{id}")) {
+            return Ok(());
+        }
+        let failure = task.get("failure");
+        let why = match failure.map(|f| (word(f, "code"), word(f, "detail"))) {
+            Some((code, "")) if !code.is_empty() => code.to_string(),
+            Some((code, detail)) if !code.is_empty() => format!("{code} - {detail}"),
+            _ => "failed".to_string(),
+        };
+        let text = format!(
+            "Task {id} \"{}\" failed on {} executors ({}) and nothing will run it again. Last: {}",
+            head(word(&task, "title"), 80),
+            on.len(),
+            on.join(", "),
+            head(&why, 140)
+        );
+        self.host.for_claude("failed-on-most-providers", &text);
+        Ok(())
     }
 
     /// What the next run is told after the provider's server cut this one (`serverDropped`).

@@ -9,14 +9,14 @@ import { rmRetry } from "./test-util.js";
 
 const settings = (enabled: boolean, sessions = false) => ({ enabled, sessions, owners: {} as Record<string, string> });
 
-test("groups: each once, with both names; the helpers, chat storage, settings and the data stores are ready; dependencies exist", () => {
+test("groups: each once, with both names; the helpers, chat storage, settings, the data stores and the task runner are ready; dependencies exist", () => {
   const ids = RUST_GROUPS.map((g) => g.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const g of RUST_GROUPS) assert.ok(g.he && g.en && g.dependsOn.every((d) => ids.includes(d)), g.id);
-  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), ["helpers", "chats", "settings", "agents", "data"]);
-  assert.deepEqual(rustGroupStates(settings(true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "settings", "data"]);
+  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), ["helpers", "chats", "tasks", "settings", "agents", "data"]);
+  assert.deepEqual(rustGroupStates(settings(true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "tasks", "settings", "agents", "data"]);
   // On by config.json: the switch is there to turn it off.
-  assert.deepEqual(rustGroupStates(settings(true, true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "settings", "data"]);
+  assert.deepEqual(rustGroupStates(settings(true, true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "tasks", "settings", "agents", "data"]);
 });
 
 test("groups: on only with the main toggle; chat storage follows kesherd.sessions", () => {
@@ -76,31 +76,26 @@ test("owners: the data switch writes every store that can move, and nothing else
   assert.equal(state().on, true);
 });
 
-test("owners: the task runner reads and writes taskInbox.engine, and is refused while not ready", () => {
+test("owners: the task runner reads and writes taskInbox.engine, with the main toggle only", () => {
   const k = settings(true);
   const cfg: SlotSettings = { taskInbox: {} };
   const state = () => rustGroupStates(k, cfg).find((g) => g.id === "tasks")!;
-  assert.deepEqual([state().on, state().switchable], [false, false]);
-  assert.equal(setRustOwner(k, "tasks", "kesherd", RUST_GROUPS, cfg)?.status, 409);
+  assert.deepEqual([state().ready, state().on, state().switchable], [true, false, true]);
   assert.equal(setRustOwner(k, "tasks", "app", RUST_GROUPS, cfg), undefined);
   assert.deepEqual([cfg.taskInbox, k.owners], [{}, {}], "off writes nothing");
-  // Set by config.json: shown on, with the switch there to turn it off, and only with the main toggle.
-  cfg.taskInbox.engine = "kesherd";
+  assert.equal(setRustOwner(settings(false), "tasks", "kesherd", RUST_GROUPS, cfg)?.status, 409);
+  assert.equal(setRustOwner(k, "tasks", "kesherd", RUST_GROUPS, cfg), undefined);
+  assert.equal(cfg.taskInbox.engine, "kesherd");
   assert.deepEqual([state().on, state().switchable], [true, true]);
   assert.equal(rustGroupStates(settings(false), cfg).find((g) => g.id === "tasks")!.on, false);
   assert.equal(setRustOwner(k, "tasks", "app", RUST_GROUPS, cfg), undefined);
   assert.equal(cfg.taskInbox.engine, "app");
-  assert.deepEqual([state().on, state().switchable, k.owners], [false, false, {}]);
-  // Once ready, the same slot turns it on: with the main toggle only.
-  const ready = RUST_GROUPS.map((g) => (g.id === "tasks" ? { ...g, ready: true } : g));
-  assert.equal(setRustOwner(settings(false), "tasks", "kesherd", ready, cfg)?.status, 409);
-  assert.equal(setRustOwner(k, "tasks", "kesherd", ready, cfg), undefined);
-  assert.equal(cfg.taskInbox.engine, "kesherd");
+  assert.deepEqual([state().on, k.owners], [false, {}]);
 });
 
-test("route: the task runner's switch turns off a kesherd set in config.json, and cannot turn it on", async (t) => {
+test("route: the computer turns the task runner's switch on and off", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "kesher-groups-"));
-  await writeFile(join(dataDir, "config.json"), JSON.stringify({ kesherd: { enabled: false }, taskInbox: { engine: "kesherd" } }));
+  await writeFile(join(dataDir, "config.json"), JSON.stringify({ kesherd: { enabled: true } }));
   const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [] });
   t.after(async () => {
     await server.close();
@@ -108,9 +103,9 @@ test("route: the task runner's switch turns off a kesherd set in config.json, an
   });
   const put = (owner: string) => server.app.inject({ method: "PUT", url: "/api/rust-groups/tasks", remoteAddress: "127.0.0.1", payload: { owner } });
   const engine = async () => (JSON.parse(await readFile(join(dataDir, "config.json"), "utf8")) as { taskInbox: { engine?: string } }).taskInbox.engine;
+  assert.equal((await put("kesherd")).statusCode, 200);
+  assert.equal(await engine(), "kesherd");
   assert.equal((await put("app")).statusCode, 200);
-  assert.equal(await engine(), "app");
-  assert.equal((await put("kesherd")).statusCode, 409);
   assert.equal(await engine(), "app");
 });
 
@@ -167,7 +162,11 @@ test("owners: unattended agents are offered, and show on, only with the task run
   const cfg: SlotSettings = { taskInbox: {} };
   const state = () => rustGroupStates(k, cfg).find((g) => g.id === "agents")!;
   assert.match(setRustOwner(k, "agents", "kesherd", RUST_GROUPS, cfg)?.error ?? "", /tasks/);
-  assert.deepEqual([state().ready, state().on, state().switchable], [false, false, false]);
+  // The task switch can be turned on, so agents is offered; it still cannot be moved first.
+  assert.deepEqual([state().ready, state().on, state().switchable], [true, false, true]);
+  // While the task switch is not ready, agents is not offered.
+  const noTasks = RUST_GROUPS.map((g) => (g.id === "tasks" ? { ...g, ready: false } : g));
+  assert.equal(setRustOwner(k, "agents", "kesherd", noTasks, cfg)?.status, 409);
   // Named in config.json by hand: no loop is kesherd's while the task inbox runs in the app, and the card says so.
   k.owners["agents"] = "kesherd";
   assert.equal(state().on, false);

@@ -97,6 +97,11 @@ impl Coder for AppCoder {
         self.0.ask("agent.plan", ask.clone(), ASK).map_err(|e| format!("{e:?}"))
     }
 
+    fn relay(&self, call: &'static str, ask: &Value) -> Result<Value, String> {
+        // A check tries each model of the relay, so it may take minutes.
+        self.0.ask(call, ask.clone(), RUN).map_err(|e| format!("{e:?}"))
+    }
+
     fn has_key(&self, connection: &str) -> bool {
         let args = object(vec![("id", Value::text(connection)), ("do", Value::text("ready"))]);
         matches!(self.0.ask("coder.free", args, ASK), Ok(Value::Bool(true)))
@@ -181,6 +186,12 @@ impl AppHost {
 }
 
 impl Agents for AppHost {
+    fn recheck(&self) {
+        if let Some(installed) = &self.installed {
+            installed.forget();
+        }
+    }
+
     fn free_bytes(&self, folder: &std::path::Path) -> Option<u64> {
         crate::drive_guard::free_bytes_of(folder).map(|free| free as u64)
     }
@@ -291,6 +302,10 @@ impl Host for AppHost {
         self.copied("settings").unwrap_or_else(|| object(Vec::new()))
     }
 
+    fn worktrees_root(&self) -> Option<std::path::PathBuf> {
+        self.copied("worktreesRoot").and_then(|v| v.as_str().map(std::path::PathBuf::from))
+    }
+
     fn now(&self) -> f64 {
         SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
     }
@@ -319,8 +334,14 @@ impl Host for AppHost {
         self.send("forClaude", vec![("kind", Value::text(kind)), ("text", Value::text(text))]);
     }
 
-    fn changed(&self, _task: &Value) {
-        self.send("changed", Vec::new());
+    fn changed(&self, task: &Value) {
+        // Only what the phone's progress note is made of; the page reads the state for the rest.
+        let kept = |key: &str| matches!(key, "id" | "title" | "status" | "plan" | "steps" | "startedAt" | "endedAt" | "maxMinutes" | "kind" | "acceptance" | "runBy" | "maxFiles" | "goal" | "check" | "label" | "modelUsed");
+        let note = match task {
+            Value::Obj(members) => Value::Obj(members.iter().filter(|(key, _)| kept(key)).cloned().collect()),
+            _ => Value::Null,
+        };
+        self.send("changed", vec![("task", note)]);
     }
 
     fn chat_code_changed(&self) {

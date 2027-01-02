@@ -283,6 +283,9 @@ fn prefix(by: &str) -> &'static str {
         "antigravity" => "agy/",
         "claude" => "claude/",
         "opencode" => "ocgo/",
+        // As `branch_for`. `push_allowed` still decides (it refuses `gcode/`, as the app's own `pushRef` does).
+        "ghostcli" => "gcli/",
+        "gemini-code" => "gcode/",
         _ => "codex/",
     }
 }

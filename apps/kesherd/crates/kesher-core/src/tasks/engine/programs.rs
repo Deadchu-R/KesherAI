@@ -64,6 +64,11 @@ impl Installed {
         path_dirs(&self.env, cfg!(windows)).iter().map(|d| Path::new(d).join(&file)).find(|p| p.is_file()).and_then(|p| p.to_str().map(str::to_string))
     }
 
+    pub(super) fn forget(&self) {
+        *self.claude.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *self.codex.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
     fn node(&self) -> String {
         self.on_path("node").unwrap_or_else(|| "node".to_string())
     }

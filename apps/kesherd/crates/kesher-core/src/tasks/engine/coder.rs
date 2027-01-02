@@ -4,6 +4,7 @@
 //!
 //! The app is only ever given a work folder that is the engine's own worktree under a worktrees folder.
 
+use super::watchdog::OVER_BASELINE;
 use crate::tasks::failover::{pinned_model, pinned_reason};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -56,6 +57,13 @@ pub trait Coder: Send + Sync {
     /// The app cannot say; then nothing is sent.
     fn plan(&self, _ask: &Value) -> Result<Value, String> {
         Err("this KesherAI cannot check what may be sent".into())
+    }
+    /// The relay's arithmetic and check (`relay.note`, `relay.probe`), which the app does.
+    ///
+    /// # Errors
+    /// The app cannot say.
+    fn relay(&self, _call: &'static str, _ask: &Value) -> Result<Value, String> {
+        Err("this KesherAI cannot check the relay".into())
     }
     /// Whether the app has a key of this connection that was not refused.
     fn has_key(&self, _connection: &str) -> bool {
@@ -257,6 +265,15 @@ impl TaskEngine {
         Ok((used >= cap && self.free_model()?.is_none() && !self.free_service_ready(coder)).then(|| format!("Today's limit of {cap} OpenCode Go tasks is reached (Settings > Task inbox).")))
     }
 
+    /// How many runs of this agent go at once (`ghostcliLanes`): GhostCLI's setting, else one.
+    pub(super) fn lane_limit(&self, by: &str) -> usize {
+        if by != GHOSTCLI.by || *locked(&self.ghostcli_serial) > self.host.now() {
+            return 1;
+        }
+        let set = self.host.settings().get("ghostcli").and_then(|g| number(g, "parallel")).unwrap_or(3.0);
+        set.round().clamp(1.0, 12.0) as usize
+    }
+
     /// Starts the first waiting task of each agent the app runs.
     pub(super) fn pump_coder(&self) -> Result<(), Refusal> {
         self.pump_sent(&GHOSTCLI)?;
@@ -277,6 +294,10 @@ impl TaskEngine {
             word(t, "runBy") == "opencode" && !yes(t, "unqueued") && (word(t, "status") == "waiting" || (word(t, "status") == "deferred-quota" && number(t, "retryAt").unwrap_or(0.0) <= now))
         };
         let Some(id) = self.tasks()?.iter().find(|t| waits(t)).map(|t| word(t, "id").to_string()) else { return Ok(()) };
+        if self.heavy_to_ghostcli(&id)? {
+            self.pump_sent(&GHOSTCLI)?;
+            return self.pump_opencode();
+        }
         if let Some(no) = self.coder_blocked(coder.as_ref())? {
             return self.say_waiting(&id, &no);
         }
@@ -289,25 +310,27 @@ impl TaskEngine {
         let Some(engine) = self.me.upgrade() else { return Ok(()) };
         let Some(running) = self.host.begin_run() else { return Ok(()) };
         // No run while the project's drive is away or a drive is short of room.
+        self.make_room()?;
         let (gone, low) = self.room();
         if let Some(why) = gone.then(|| DRIVE_NOTE.to_string()).or(low) {
             return self.say_waiting(&id, &why);
         }
-        // One at a time: the slot is taken under the lock, before anything slow.
+        // The slot is taken under the lock, before anything slow.
         let stop = Arc::new(AtomicBool::new(false));
         let stopper: Stopper = {
             let stop = Arc::clone(&stop);
             Arc::new(move || stop.store(true, Ordering::SeqCst))
         };
         {
+            let limit = self.lane_limit(lane.by);
             let mut coding = locked(&self.coding);
-            if coding.iter().any(|(l, _)| l == lane.by) {
+            if coding.iter().filter(|(l, _)| l == lane.by).count() >= limit || coding.iter().any(|(_, t)| *t == id) {
                 return Ok(());
             }
             coding.push((lane.by.to_string(), id.clone()));
         }
         // The shared claim list first (docs/INBOX.md).
-        let free = || locked(&self.coding).retain(|(l, _)| l != lane.by);
+        let free = || locked(&self.coding).retain(|(_, t)| *t != id);
         let _starting = match self.claim_start(&id) {
             Ok(Claimed::Go(starting)) => starting,
             refused => {
@@ -349,7 +372,7 @@ impl TaskEngine {
                 }
             }
             engine.over(&id, &stopper);
-            locked(&engine.coding).retain(|(l, _)| l != lane.by);
+            locked(&engine.coding).retain(|(_, t)| *t != id);
             // The next in line, only after an end that was saved: else the same task could be taken again and again.
             if let (true, Err(e)) = (ended, engine.pump_coder()) {
                 eprintln!("[tasks] the next {} task did not start: {}", lane.name, e.error);
@@ -547,9 +570,55 @@ impl TaskEngine {
             self.mark_free(id).map_err(|e| e.error)?;
         }
         self.after_coder(id, lane, &work.repo, &ended).map_err(|e| e.error)?;
+        if lane.by == GHOSTCLI.by && sent.is_some() {
+            self.note_relay_run(id, &ran_on, ended_how.as_ref().filter(|_| !stopped), now).map_err(|e| e.error)?;
+        }
         match ended_how {
             Some(end) if !stopped => self.after_sent(id, lane, &end, now),
             _ => Ok(()),
+        }
+    }
+
+    /// A step of a run that goes on now; a late one of an ended run changes nothing.
+    pub(super) fn coder_step(&self, id: &str, steps: f64, note: Option<Value>) -> Result<Value, Refusal> {
+        if !locked(&self.coding).iter().any(|(_, t)| t == id) {
+            return Ok(Value::Bool(false));
+        }
+        self.change(|st| {
+            let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id && word(t, "status") == "running") else { return Ok(()) };
+            set(t, "steps", Value::number(steps.max(0.0)));
+            if let Some(note) = note {
+                let mut log = match t.get("stepLog") {
+                    Some(Value::Arr(a)) => a.clone(),
+                    _ => Vec::new(),
+                };
+                log.push(note);
+                let from = log.len().saturating_sub(12);
+                set(t, "stepLog", Value::Arr(log.split_off(from)));
+            }
+            Ok(())
+        })?;
+        let task = self.task(id)?;
+        self.flag_over_usual(&task);
+        self.host.changed(&task);
+        Ok(Value::Bool(true))
+    }
+
+    /// Notes once on the task that its run takes far more requests than usual for this executor and size.
+    fn flag_over_usual(&self, task: &Value) {
+        let steps = number(task, "steps").unwrap_or(0.0);
+        // The usage log is read every fifth step only.
+        if steps % 5.0 != 0.0 {
+            return;
+        }
+        let size = match task {
+            Value::Obj(members) => crate::tasks::sensitivity::task_size(&crate::tasks::task_file::view(members)),
+            _ => return,
+        };
+        let Some(usual) = self.usual_requests(word(task, "runBy"), &size).filter(|u| *u > 0.0 && steps > u * OVER_BASELINE) else { return };
+        let id = word(task, "id");
+        if locked(&self.told_over).insert(format!("{id}:{}", number(task, "startedAt").unwrap_or(0.0))) {
+            self.watch_log(id, &format!("Over the usual: {steps} requests, over {OVER_BASELINE}x the usual {usual} for this size"));
         }
     }
 
@@ -634,6 +703,7 @@ impl TaskEngine {
         match next {
             Some(to) => self.hand_on(id, to),
             None => {
+                self.tell_failed_on_most(id)?;
                 self.tell_move(id, &was);
                 Ok(())
             }
