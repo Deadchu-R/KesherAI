@@ -9,6 +9,13 @@ type Links = Map<string, string>;
 const near = (a: number[], b: number[], tol = 1e-9) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= tol, `${a} is not near ${b}`));
 const chain = (): Links => setParent(setParent(new Map(), "hand", "arm"), "arm", "body");
 
+test("a key pair at scale 1 and 2 samples 1.5 halfway, linearly and per axis", () => {
+  const key = (t: number, s: number[]) => ({ t, p: [0, 0, 0], r: [0, 0, 0], s, e: "linear" });
+  const keys = [key(0, [1, 1, 1]), key(1, [2, 1, 3])];
+  near(sampleKeys(keys, 0.5).s, [1.5, 1, 2]);
+  near(sampleKeys(keys, 2).s, [2, 1, 3]);
+});
+
 test("setParent links parts, refuses loops and itself, and returns the same links when nothing changes", () => {
   const l = chain();
   assert.equal(l.get("hand"), "arm");
