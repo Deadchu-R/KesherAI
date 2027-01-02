@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use kesher_core::agent::api::{ToolCall, ToolOutput, ToolRunner, ToolSpec};
+use kesher_core::agent::api::{ToolCall, ToolOutput, ToolRunner, ToolSpec, UndoStore};
 use kesher_core::agent::command_api::{CommandHost, CommandSpec};
 use kesher_core::agent::execute::CallInfo;
 use kesher_core::agent::output_filter::{filter_terminal_output, OutputFilterLevel};
@@ -177,8 +177,26 @@ impl ToolRunner for Writes {
             // Kept before the write, so that a write that fails half way is on the receipt.
             made.push((path.to_path_buf(), before.map(str::to_string)));
             Ok(())
-        })?;
-        Ok(written.output)
+        });
+        // Saved now, also after a write that failed half way: a run that never ends keeps what Undo needs.
+        self.record();
+        Ok(written?.output)
+    }
+}
+
+impl Writes {
+    /// Writes the run's record of what differs from before it, and takes the record away when nothing does; the
+    /// receipt's members, when something does.
+    fn record(&mut self) -> Option<Vec<(String, Value)>> {
+        let root = self.roots.workspace.clone()?;
+        let show = |path: &str| display_path(&root, Path::new(path));
+        let mut changes = Changes::new(&mut self.records, &show);
+        changes.made = self.made.clone();
+        let told = changes.receipt(0, &self.run).event;
+        if told.is_none() && !self.made.is_empty() {
+            let _ = self.records.remove(&self.run);
+        }
+        told.map(|(_, members)| members)
     }
 }
 
@@ -190,11 +208,9 @@ impl HostedTool for Writes {
     }
 
     fn receipt(&mut self) -> Option<Vec<(String, Value)>> {
-        let root = self.roots.workspace.clone()?;
-        let show = |path: &str| display_path(&root, Path::new(path));
-        let mut changes = Changes::new(&mut self.records, &show);
-        changes.made = std::mem::take(&mut self.made);
-        changes.receipt(0, &self.run).event.map(|(_, members)| members)
+        let members = self.record();
+        self.made.clear();
+        members
     }
 }
 
