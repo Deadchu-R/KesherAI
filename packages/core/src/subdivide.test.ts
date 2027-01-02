@@ -91,3 +91,27 @@ test("edge creases: a fully creased cube keeps its corners and volume, and the c
   // Every corner of the sharp result lies on the cube's surface.
   for (let i = 0; i < sharp.positions.length; i += 3) assert.ok([0, 1, 2].some((k) => sharp.positions[i + k] === 0 || sharp.positions[i + k] === 1));
 });
+
+test("partial crease weights: half weight lands between smooth and sharp, old bare lists mean weight 1", async () => {
+  const { creasePairs, subdivide: sd } = await import("../../../plugins/model-editor/ui/subdivide.js");
+  const { sharpEdges } = await import("../../../plugins/model-editor/ui/bevel.js");
+  const positions = Float32Array.from([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]);
+  const index = Uint32Array.from([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5]);
+  const keys = sharpEdges({ positions, index }, 30) as string[];
+  // Old files: no weights means weight 1 (bare pairs); weight 0 is dropped; a weight in between gets a third number.
+  assert.deepEqual(creasePairs(["0|1"], 8), [[0, 1]]);
+  assert.deepEqual(creasePairs(["0|1", "1|2", "2|3"], 8, [0.5, 0, 1]), [[0, 1, 0.5], [2, 3]]);
+  const reach = (p: Float32Array) => p[18]! + p[19]! + p[20]!; // where the corner (1, 1, 1) went: 3 stays, smaller is rounded
+  const at = (w: number) => sd({ positions, index, creases: creasePairs(keys, 8, keys.map(() => w)) }, 1);
+  const smooth = sd({ positions, index }, 1), half = at(0.5), full = at(1);
+  assert.equal(reach(full.positions), 3);
+  assert.ok(reach(smooth.positions) < 2.9);
+  assert.ok(reach(half.positions) > reach(smooth.positions) && reach(half.positions) < reach(full.positions));
+  assert.deepEqual(at(0).positions, smooth.positions);
+  assert.deepEqual(full.positions, sd({ positions, index, creases: creasePairs(keys, 8) }, 1).positions);
+  // The weight is reduced per level (w -> 2w - 1): half is gone after one level, three quarters becomes a half.
+  assert.equal(half.creases, undefined);
+  const quarter = at(0.75);
+  assert.equal(quarter.creases.length, 24); // 12 edges, two halves each
+  assert.ok(quarter.creases.every((c: number[]) => c[2] === 0.5));
+});

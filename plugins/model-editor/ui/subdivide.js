@@ -42,15 +42,18 @@ export function weld(pos, n) {
 }
 
 /**
- * The creased edges of a mesh as corner pairs, from their names "a|b" (two welded corners, as `weld` numbers them; the
+ * The creased edges of a mesh as corner pairs ([a, b], or [a, b, weight] when the weight is between 0 and 1; `weights` runs parallel to `keys`, missing = 1), from their names "a|b" (two welded corners, as `weld` numbers them; the
  * names bevel.js gives a tapped edge). Names that do not fit the mesh are ignored.
  */
-export function creasePairs(keys, count) {
+export function creasePairs(keys, count, weights) {
   const out = [];
-  for (const k of keys ?? []) {
-    const m = /^(\d+)\|(\d+)$/.exec(k);
-    if (m && Number(m[1]) < count && Number(m[2]) < count) out.push([Number(m[1]), Number(m[2])]);
-  }
+  (keys ?? []).forEach((k, at) => {
+    const m = typeof k === "string" ? /^(\d+)\|(\d+)$/.exec(k) : null;
+    if (!m || Number(m[1]) >= count || Number(m[2]) >= count) return;
+    const wt = weights?.[at], pick = typeof wt === "number" && Number.isFinite(wt) ? Math.min(1, Math.max(0, wt)) : 1; // a bare edge list (old files) is weight 1
+    if (pick >= 1) out.push([Number(m[1]), Number(m[2])]);
+    else if (pick > 0) out.push([Number(m[1]), Number(m[2]), pick]);
+  });
   return out;
 }
 
@@ -74,8 +77,14 @@ function once(mesh) {
     add(a, b, c); add(b, c, a); add(c, a, b);
   }
   // Creased edges (Blender's Edge Crease at full): they stay sharp, rounded only along themselves.
-  const creased = new Set();
-  for (const [i, j] of mesh.creases ?? []) if (w[i] !== w[j] && edges.has(ek(w[i], w[j]))) creased.add(ek(w[i], w[j]));
+  // An edge may carry a weight 0..1 (third number): 1 is sharp, less blends the sharp and the smooth rule; it is reduced each level.
+  const creased = new Set(), weight = new Map(); // creased: the full ones; weight: every creased edge's weight
+  for (const [i, j, wt] of mesh.creases ?? []) {
+    const k = ek(w[i], w[j]), c = wt === undefined ? 1 : Math.min(1, wt);
+    if (w[i] === w[j] || !edges.has(k) || !(c > 0)) continue;
+    weight.set(k, Math.max(c, weight.get(k) ?? 0));
+    if (weight.get(k) >= 1) creased.add(k);
+  }
   // Even corners: each place's new position (by the places around it); every corner at that place gets it.
   const moved = new Float32Array(n * 3);
   const at = (p, i) => pos[p * 3 + i];
@@ -93,11 +102,15 @@ function once(mesh) {
     const open = [], bad = [];
     for (const q of ring) { const e = edges.get(ek(p, q)); if (e[0] === 1) open.push(q); else if (e[0] > 2) bad.push(q); }
     if (bad.length) continue; // shared by more than two triangles: not a surface here, stays
-    if (creased.size && !open.length) {
-      const sharp = [...ring].filter((q) => creased.has(ek(p, q)));
+    let sharpAt = null, share = 1; // the sharp rule's position (when creases meet here) and how much of it counts
+    if (weight.size && !open.length) {
+      const sharp = [...ring].filter((q) => weight.has(ek(p, q)));
       // Two creases run through the point: it slides along them. Three or more make a corner that stays. One ends here: smooth.
-      if (sharp.length > 2) continue;
-      if (sharp.length === 2) { for (let i = 0; i < 3; i++) moved[p * 3 + i] = 0.75 * at(p, i) + 0.125 * (at(sharp[0], i) + at(sharp[1], i)); continue; }
+      if (sharp.length >= 2) {
+        share = sharp.reduce((s, q) => s + weight.get(ek(p, q)), 0) / sharp.length;
+        sharpAt = sharp.length > 2 ? [at(p, 0), at(p, 1), at(p, 2)] : [0, 1, 2].map((i) => 0.75 * at(p, i) + 0.125 * (at(sharp[0], i) + at(sharp[1], i)));
+        if (share >= 1) { for (let i = 0; i < 3; i++) moved[p * 3 + i] = sharpAt[i]; continue; }
+      }
     }
     if (open.length) {
       // Along a smooth border the point slides on it; at a sharp corner of the border (the two ends not nearly opposite) it stays.
@@ -105,7 +118,11 @@ function once(mesh) {
       continue;
     }
     const k = ring.size, beta = k === 3 ? 3 / 16 : 3 / (8 * k);
-    for (let i = 0; i < 3; i++) { let s = 0; for (const q of ring) s += at(q, i); moved[p * 3 + i] = (1 - k * beta) * at(p, i) + beta * s; }
+    for (let i = 0; i < 3; i++) {
+      let s = 0; for (const q of ring) s += at(q, i);
+      const smooth = (1 - k * beta) * at(p, i) + beta * s;
+      moved[p * 3 + i] = sharpAt ? (1 - share) * smooth + share * sharpAt[i] : smooth;
+    }
   }
   const outPos = [], outUv = [];
   for (let i = 0; i < n; i++) {
@@ -120,10 +137,15 @@ function once(mesh) {
     if (hit !== undefined) return hit;
     const a = w[i], b = w[j], e = edges.get(ek(a, b)), id = outPos.length / 3;
     const ring = e[0] === 2 && !creased.has(ek(a, b)) ? [a, b, e[1], e[2]] : null; // an inside edge is rounded by the two corners across it
-    for (let c = 0; c < 3; c++) outPos.push(ring ? 0.375 * (at(a, c) + at(b, c)) + 0.125 * (at(ring[2], c) + at(ring[3], c)) : 0.5 * (at(a, c) + at(b, c)));
+    const part = weight.get(ek(a, b)), share = part !== undefined && part < 1 && e[0] === 2 ? part : 0; // a partial crease: blend of the smooth and the sharp edge point
+    for (let c = 0; c < 3; c++) {
+      const half = 0.5 * (at(a, c) + at(b, c)), round = 0.375 * (at(a, c) + at(b, c)) + 0.125 * (at(e[1], c) + at(e[2], c));
+      outPos.push(ring ? round : share ? (1 - share) * round + share * half : half);
+    }
     if (uv) outUv.push(0.5 * (uv[i * 2] + uv[j * 2]), 0.5 * (uv[i * 2 + 1] + uv[j * 2 + 1]));
     mid.set(key, id);
     if (creased.has(ek(a, b))) next.push([i, id], [id, j]); // the two halves stay creased
+    else if (part !== undefined && 2 * part - 1 > 0) next.push([i, id, 2 * part - 1], [id, j, 2 * part - 1]); // a partial crease loses strength each level
     return id;
   };
   for (let t = 0; t < tc; t++) {

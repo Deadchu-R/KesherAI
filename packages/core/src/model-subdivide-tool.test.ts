@@ -103,3 +103,23 @@ test("edges creased in the 3D editor stay sharp, and their halves are saved for 
   assert.equal(kept.keys.length, 2);
   assert.equal(kept.idx, 144);
 });
+
+test("crease weights are kept in the node extras, and a plain key list still reads as weight 1", () => {
+  type Kept = { keys: string[]; weights?: number[]; n: number; idx: number };
+  type Extras = { nodes: Array<{ extras?: { kesherCreases?: Kept } }> };
+  const run = (kc: Kept) => {
+    const read = glb.readGlb(cubeGlb())!;
+    (read.json as unknown as Extras).nodes[0]!.extras = { kesherCreases: kc };
+    return subdivideGlb(sub, glb, new Uint8Array(glb.writeGlb(read.json, read.bin)), 1);
+  };
+  const old = run({ keys: ["0|1"], n: 8, idx: 36 }), one = run({ keys: ["0|1"], weights: [1], n: 8, idx: 36 }), part = run({ keys: ["0|1"], weights: [0.75], n: 8, idx: 36 });
+  assert.ok(!("error" in old) && !("error" in one) && !("error" in part));
+  if ("error" in old || "error" in one || "error" in part) return;
+  assert.deepEqual(old.bytes, one.bytes);
+  assert.notDeepEqual(old.bytes, part.bytes);
+  const kept = (glb.readGlb(part.bytes)!.json as unknown as Extras).nodes[0]!.extras!.kesherCreases!;
+  assert.equal(kept.keys.length, 2);
+  assert.deepEqual(kept.weights, [0.5, 0.5]);
+  const full = (glb.readGlb(old.bytes)!.json as unknown as Extras).nodes[0]!.extras!.kesherCreases!;
+  assert.equal(full.weights, undefined);
+});

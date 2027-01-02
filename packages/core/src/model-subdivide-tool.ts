@@ -14,8 +14,8 @@ import type { SkinApi } from "./model-bones-tool.js";
 /** The part of the editor's subdivide module this tool uses (a plain browser module, so it has no types of its own). */
 export interface SubdivideApi {
   LIMITS: { levels: number[]; tris: number };
-  subdivide(mesh: { positions: Float32Array; index?: Uint32Array | null; uv?: Float32Array; creases?: Array<[number, number]> }, levels?: number): { positions: Float32Array; index: Uint32Array; uv?: Float32Array; creases?: Array<[number, number]> };
-  creasePairs(keys: unknown[] | undefined, count: number): Array<[number, number]>;
+  subdivide(mesh: { positions: Float32Array; index?: Uint32Array | null; uv?: Float32Array; creases?: Crease[] }, levels?: number): { positions: Float32Array; index: Uint32Array; uv?: Float32Array; creases?: Crease[] };
+  creasePairs(keys: unknown[] | undefined, count: number, weights?: unknown[]): Crease[];
   weld(positions: Float32Array, count: number): Uint32Array;
   trisAfter(tris: number, levels: number): number;
 }
@@ -92,7 +92,9 @@ export function smoothNormals(positions: Float32Array, index: Uint32Array): Floa
 }
 
 /** The 3D editor's creased edges as its saved GLB keeps them (node extras): edge names "a|b" and the part's size then. */
-interface Creases { keys?: unknown[]; n?: number; idx?: number }
+interface Creases { keys?: unknown[]; weights?: unknown[]; n?: number; idx?: number }
+/** A creased edge as two corners, plus its weight 0..1 when that is not 1 (a bare pair means 1). */
+type Crease = [number, number] | [number, number, number];
 
 /** What `subdivideGlb` returns. */
 export interface SubdivideResult { bytes: Uint8Array; meshes: number; primitives: number; trisBefore: number; trisAfter: number; dropped: string[] }
@@ -127,7 +129,7 @@ export function subdivideGlb(sub: SubdivideApi, glbApi: Pick<SkinApi, "readGlb" 
     return json.accessors!.length - 1;
   };
   const dropped = new Set<string>(), skipped: string[] = [];
-  const plan: Array<{ prim: Prim; positions: Float32Array; index: Uint32Array | null; uv: Float32Array | undefined; creases: Array<[number, number]>; nodes: NonNullable<Gltf["nodes"]> }> = [];
+  const plan: Array<{ prim: Prim; positions: Float32Array; index: Uint32Array | null; uv: Float32Array | undefined; creases: Crease[]; nodes: NonNullable<Gltf["nodes"]> }> = [];
   let before = 0, after = 0;
   for (const m of meshes) for (const prim of json.meshes?.[m]?.primitives ?? []) {
     const at = prim.attributes ?? {}, label = json.meshes?.[m]?.name ?? `mesh ${m}`;
@@ -143,7 +145,7 @@ export function subdivideGlb(sub: SubdivideApi, glbApi: Pick<SkinApi, "readGlb" 
     // Creases are kept per node, for a part with one primitive; edge names from before the part changed do not count.
     const nodes = json.meshes?.[m]?.primitives?.length === 1 ? (json.nodes ?? []).filter((n) => n.mesh === m) : [];
     const kept = nodes.map((n) => n.extras?.kesherCreases as Creases | undefined).find((c) => Array.isArray(c?.keys) && c.n === positions.length / 3 && c.idx === (index ? index.length : 0));
-    plan.push({ prim, positions, index: index as Uint32Array | null, uv, creases: sub.creasePairs(kept?.keys, positions.length / 3), nodes });
+    plan.push({ prim, positions, index: index as Uint32Array | null, uv, creases: sub.creasePairs(kept?.keys, positions.length / 3, kept?.weights), nodes });
   }
   if (!plan.length) return { error: skipped.length ? `Nothing to change (${skipped.slice(0, 4).join("; ")}).` : "Nothing to change." };
   if (after > sub.LIMITS.tris) return { error: `That would make ${after} triangles; the most is ${sub.LIMITS.tris}. Try fewer levels or a smaller mesh.` };
@@ -160,9 +162,11 @@ export function subdivideGlb(sub: SubdivideApi, glbApi: Pick<SkinApi, "readGlb" 
     p.prim.indices = push(r.index, 34963, 5125, r.index.length, "SCALAR");
     // The halves of the creased edges, named as the editor names them (bevel.js), so it still shows them.
     const w = r.creases?.length ? sub.weld(r.positions, n) : undefined;
-    const keys = w ? [...new Set(r.creases!.map(([a, b]) => `${Math.min(w[a]!, w[b]!)}|${Math.max(w[a]!, w[b]!)}`))] : [];
+    const found = new Map<string, number>();
+    if (w) for (const [a, b, wt] of r.creases!) { const k = `${Math.min(w[a]!, w[b]!)}|${Math.max(w[a]!, w[b]!)}`; found.set(k, Math.max(wt ?? 1, found.get(k) ?? 0)); }
+    const keys = [...found.keys()], weights = keys.map((k) => Math.round(found.get(k)! * 1e4) / 1e4);
     for (const node of p.nodes) {
-      if (keys.length) node.extras = { ...node.extras, kesherCreases: { keys, n, idx: r.index.length } };
+      if (keys.length) node.extras = { ...node.extras, kesherCreases: { keys, ...(weights.some((x) => x < 1) ? { weights } : {}), n, idx: r.index.length } };
       else delete node.extras?.kesherCreases;
     }
   }
