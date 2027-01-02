@@ -134,6 +134,7 @@ function entry(v: WaitingView, e: WaitingEntry): HTMLElement {
     h("div", { class: "row wrap mut xs" }, h("span", null, who), h("span", null, `🖥 ${e.pc.name}`), a?.at ? h("span", null, when(a.at)) : null),
     why ? h("div", { class: "sm warn wrapl", dir: "auto" }, why) : null,
     a?.preview ? h("pre", { class: "xs mono wprev", dir: "ltr" }, a.preview) : null,
+    reqId && v.device.refused.has(reqId) ? h("div", { class: "sm warn wrapl", role: "alert", dir: "auto" }, v.device.refused.get(reqId)!) : null,
     buttons(v, e),
   );
   if (shown && scrolledFor !== location.hash) {

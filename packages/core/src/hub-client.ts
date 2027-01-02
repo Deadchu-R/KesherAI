@@ -17,6 +17,7 @@ import {
   type ProviderQuota,
   cleanOptIn,
   connectorQueryStale,
+  commandStale,
   type HubClaudeRunning,
   type HubClaudeSession,
   type ConnectorAnswer,
@@ -88,6 +89,7 @@ import {
   type DesignSubmission,
   type ResearchSubmission,
 } from "@kesher/shared";
+import { CommandMemory } from "./hub-command-memory.js";
 import { inboxRunId, type ActivityBatch, type AgentActivity } from "./agent-activity.js";
 import type { KesherConfig } from "./config.js";
 import { hubBoardSnapshot } from "./hub-board.js";
@@ -313,6 +315,8 @@ export interface HubClientDeps {
   openRelaySocket?: (url: string) => RelaySocket;
   /** The clock for the relay failover (a fake in tests). */
   now?: () => number;
+  /** Where the ids of phone commands already taken are kept across restarts. */
+  commandsFile?: string;
 }
 
 /**
@@ -546,6 +550,8 @@ export class HubClient {
   private hubKey = "";
   private key?: Promise<{ privateKey: HubCryptoKey; publicKey: string }>;
   private readonly replay = new ReplayGuard();
+  /** The phone commands taken, kept across restarts (see hub-command-memory.ts). */
+  private readonly commands: CommandMemory;
   /**
    * Research parts waiting for the rest of their submission, by `subId`. Their envelopes are acked only once the whole
    * submission is saved: a PC that stops halfway gets every part again from the hub's queue when it reconnects.
@@ -608,6 +614,7 @@ export class HubClient {
   /** @param deps - Config, board, notifications and the outside calls. */
   constructor(private readonly deps: HubClientDeps) {
     this.router = new RelayRouter(deps.now ?? Date.now);
+    this.commands = new CommandMemory(deps.commandsFile, deps.now ?? Date.now);
     this.fetch = deps.fetch ?? fetch;
     this.desk = new ConnectorDesk(
       {
@@ -1692,6 +1699,17 @@ export class HubClient {
     // A research part seen before was not acked yet (see takeResearchPart): taken again, so a submission whose save
     // failed is put together and tried again when the hub sends it again. Its save is deduplicated by the reader.
     if (!this.replay.first(env.id, env.ttl) && body.type !== "research_part") return ack();
+    if (body.type === "approval_answer" || body.type === "command" || body.type === "cancel") {
+      const why = await this.refusal(env.id, body);
+      if (why === "seen") return ack();
+      if (why) {
+        this.fail("dropped", `A command from the phone was not carried out. ${why}`);
+        // The phone is told which one, by what it knows it as: the command, the approval asked, or the run stopped.
+        const [commandId, taskId] = body.type === "command" ? [body.commandId, body.taskId] : body.type === "approval_answer" ? [body.requestId, body.conversationId] : [body.taskId, body.taskId];
+        if (this.devices.find((d) => d.id === env.from)?.kind === "phone") await this.sendSealed(env.from, "command_result", { type: "command_result", commandId, taskId, ok: false, text: `Not done: ${why}` }, HUB_LIMITS.approvalTtl);
+        return ack();
+      }
+    }
     switch (body.type) {
       case "task":
         await this.takeTask(env.from, body);
@@ -1782,6 +1800,21 @@ export class HubClient {
       default:
         return ack();
     }
+  }
+
+  /**
+   * Why a phone command is not carried out: `seen` (taken before; nothing to say), a line for the phone, or "" to
+   * carry it out. The phone seals its send time with a command: one too old, or from too far ahead, is refused. A
+   * deny or a stop is carried out even when it could not be written down.
+   */
+  private async refusal(id: string, body: Extract<SealedBody, { type: "approval_answer" | "command" | "cancel" }>): Promise<string> {
+    const stale = "this was sent too long ago, or the phone's and PC's clocks differ. Check both clocks and try again.";
+    if (commandStale(body.at, (this.deps.now ?? Date.now)())) return stale;
+    const taken = await this.commands.take(id, body.at);
+    if (taken === "seen") return "seen";
+    if (taken === "old") return stale;
+    const stops = body.type === "cancel" || (body.type === "approval_answer" && body.decision !== "allow");
+    return taken === "unsaved" && !stops ? "the PC could not save it. Check the PC's disk and try again." : "";
   }
 
   /**

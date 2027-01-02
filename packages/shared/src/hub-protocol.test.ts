@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chooseRoute } from "./hub-route.js";
-import { boardView, boardWaitsOnMe, boardWho, cleanAgents, cleanApproval, cleanBoardCommand, fitApprovals, fitBoard, type HubBoardItem, DEFAULT_OPT_IN, HUB_LIMITS, isSafeLink, parseDeviceFrame, parseEnvelope, parseSealedBody, syncPinger, ttlFor, type HubPresence } from "./hub-protocol.js";
+import { boardView, boardWaitsOnMe, boardWho, cleanAgents, cleanApproval, cleanBoardCommand, commandStale, COMMAND_SKEW_MS, fitApprovals, fitBoard, type HubBoardItem, DEFAULT_OPT_IN, HUB_LIMITS, isSafeLink, parseDeviceFrame, parseEnvelope, parseSealedBody, syncPinger, ttlFor, type HubPresence } from "./hub-protocol.js";
 
 const env = { v: 1, id: "m1", from: "pc1", to: "phone1", kind: "result", ttl: 3600, iv: "AAAAAAAAAAAAAAAA", ct: "abc_-" };
 
@@ -279,4 +279,24 @@ test("cleanHubProviders keeps only safe ids, https addresses and real keys, and 
   assert.equal(out[1]!.name, "claude");
   assert.equal(cleanHubProviders(Array.from({ length: 30 }, (_, i) => ({ ...ok, id: `p${i}` }))).length, HUB_PROVIDERS_MAX);
   assert.deepEqual(cleanHubProviders("nope"), []);
+});
+
+test("a command's send time: kept by the parser, refused when old or far ahead, absent accepted", () => {
+  const now = Date.UTC(2026, 11, 28, 12);
+  const max = HUB_LIMITS.approvalTtl * 1000 + COMMAND_SKEW_MS;
+  for (const [at, stale] of [[undefined, false], [now, false], [now - max, false], [now - max - 1, true], [now + COMMAND_SKEW_MS, false], [now + COMMAND_SKEW_MS + 1, true], [0, true]] as const)
+    assert.equal(commandStale(at, now), stale, String(at));
+  const bodies = [
+    ["command", { type: "command", commandId: "k1", action: "inbox-run", taskId: "t1" }],
+    ["command", { type: "command", commandId: "k1", action: "assign", taskId: "t1", to: "antigravity" }],
+    ["approval_answer", { type: "approval_answer", requestId: "r1", conversationId: "c1", decision: "allow" }],
+    ["cancel", { type: "cancel", taskId: "t1" }],
+  ] as const;
+  for (const [kind, body] of bodies) {
+    const at = (b: object) => (parseSealedBody(b, kind) as { at?: number }).at;
+    assert.equal(at({ ...body, at: now }), now, kind);
+    assert.equal(at(body), undefined, kind);
+    // Something that is not a time is never read as "no time".
+    for (const bad of [null, "now", -1]) assert.equal(at({ ...body, at: bad }), 0, `${kind} ${bad}`);
+  }
 });

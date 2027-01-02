@@ -207,7 +207,7 @@ export async function answerAsk(data, decision, io) {
         const pc = (await io.get("pcKeys"))?.[ask.pc];
         if (!id?.privateKey || !pc)
             return "failed";
-        const env = await sealMessage({ from: id.deviceId, to: ask.pc, kind: "approval_answer" }, { type: "approval_answer", requestId: ask.requestId, conversationId: ask.conversationId, decision }, id.privateKey, pc.publicKey);
+        const env = await sealMessage({ from: id.deviceId, to: ask.pc, kind: "approval_answer" }, { type: "approval_answer", requestId: ask.requestId, conversationId: ask.conversationId, decision, at: io.now() }, id.privateKey, pc.publicKey);
         const r = await io.fetch("/api/answer", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", authorization: `Bearer ${id.token}` }, body: JSON.stringify({ env }) });
         if (!r.ok)
             return "failed";

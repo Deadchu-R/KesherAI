@@ -139,3 +139,33 @@ fn what_the_hub_presents_never_takes_a_waiting_device_away() {
     assert!(pins.waiting().iter().all(|p| p.id != "phone"));
     assert_eq!(pins.key_for("phone"), Some("real"));
 }
+
+#[test]
+fn a_command_is_refused_by_its_time_as_in_typescript() {
+    let mut refused = 0;
+    let mut taken = 0;
+    for (line, case) in golden::cases("hub-command-time") {
+        let out = case.get("out") == Some(&Value::Bool(true));
+        assert_eq!(stale(text(&case, "kind"), text(&case, "body"), num(&case, "now").unwrap() as u64), out, "{line}");
+        *if out { &mut refused } else { &mut taken } += 1;
+    }
+    assert!(refused > 10 && taken > 10, "{refused} {taken}");
+}
+
+#[test]
+fn a_phone_command_with_an_old_time_is_dropped_and_one_without_a_time_passes() {
+    let (pc, phone_key) = keys();
+    let now = 1_800_000_000_000u64;
+    let phone = Peer { id: "phone".into(), kind: "phone".into(), key: phone_key.public.clone() };
+    let mut gate = Gate { own_id: "pc".into(), ..Gate::default() };
+    assert!(gate.pins.check(&phone).is_none() && gate.pins.approve(&phone));
+    let mut send = |kind: &str, body: String| {
+        let env = seal(&SealTo { from: "phone", to: "pc", kind, ..SealTo::default() }, &body, &phone_key, &pc.public).unwrap();
+        gate.accept(&env, &phone, &pc, Came::Hub, now).map(|_| ())
+    };
+    for kind in ["command", "approval_answer", "cancel"] {
+        assert_eq!(send(kind, format!("{{\"type\":\"{kind}\",\"at\":{}}}", now - 36 * 60_000)), Err(Dropped::Stale), "{kind}");
+        assert_eq!(send(kind, format!("{{\"type\":\"{kind}\",\"at\":{}}}", now - 60_000)), Ok(()), "{kind}");
+        assert_eq!(send(kind, format!("{{\"type\":\"{kind}\"}}")), Ok(()), "{kind}");
+    }
+}

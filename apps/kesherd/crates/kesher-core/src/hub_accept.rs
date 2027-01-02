@@ -16,6 +16,8 @@ const PEERS: usize = 20;
 const KEYS_WAITING: usize = 3;
 /// How old a query or an ask may be (`CONNECTOR_LIMITS.maxSkewMs`, `taskChatStale`).
 const SKEW_MS: f64 = 5.0 * 60_000.0;
+/// How old a phone's timed command may be: the longest it waits at the hub (`HUB_LIMITS.approvalTtl`) and the skew.
+const COMMAND_AGE_MS: f64 = 30.0 * 60_000.0 + SKEW_MS;
 
 /// The ids of messages already taken. Unlike the TypeScript's, it is kept across restarts and no id expires by time.
 #[derive(Debug, Default)]
@@ -138,9 +140,16 @@ pub fn addressed(env: &Envelope, own_id: &str, came: Came) -> bool {
     env.to == own_id && env.from != own_id && channel_fits && (!hub_only || (env.from == "hub" && matches!(came, Came::Hub)))
 }
 
-/// Whether the body's time refuses it: a query or an ask with no time, or one too far from this computer's clock.
-/// Other kinds are not checked for age.
+/// Whether the body's time refuses it: a query or an ask with no time, or one too far from this computer's clock; a
+/// command with a time that is too old or too far ahead (`commandStale`; one with no time, from a phone app that sends
+/// none, passes). Other kinds are not checked for age.
 pub fn stale(kind: &str, body: &str, now: u64) -> bool {
+    if matches!(kind, "approval_answer" | "command" | "cancel") {
+        return Value::parse(body).and_then(|v| v.get("at").map(Value::as_f64)).is_some_and(|at| {
+            let at = at.unwrap_or(0.0);
+            !(at > 0.0 && now as f64 - at <= COMMAND_AGE_MS && at - now as f64 <= SKEW_MS)
+        });
+    }
     if !matches!(kind, "connector_query" | "taskchat") {
         return false;
     }

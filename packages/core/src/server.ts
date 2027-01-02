@@ -1722,6 +1722,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     quiet: () => cleanQuietHint({ schedule: config.notifications.quietHours, tz: new Date().getTimezoneOffset() }),
     settings: () => config.hub,
     persist,
+    commandsFile: join(paths.root, "hub-commands-taken.json"),
     providers: () =>
       config.providers
         .filter((p) => p.type !== "free-cloud" && (p.location ?? registry.list().find((r) => r.config.id === p.id)?.provider.location) === "cloud" && p.apiKey)

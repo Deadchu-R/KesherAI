@@ -279,7 +279,7 @@ test("ask with buttons, end to end: the PC's sealed note rides the push unread; 
   assert.equal(await answerAsk(shown.options.data, "allow", io), "answered");
   assert.equal(posted.length, 1);
   const sent = (posted[0] as { env: Parameters<typeof openEnvelope>[0] }).env;
-  assert.deepEqual(await openEnvelope(sent, pc.keys.privateKey, phone.keys.publicKey), { type: "approval_answer", requestId: ask.requestId, conversationId: "task-inbox", decision: "allow" });
+  assert.deepEqual(await openEnvelope(sent, pc.keys.privateKey, phone.keys.publicKey), { type: "approval_answer", requestId: ask.requestId, conversationId: "task-inbox", decision: "allow", at: io.now() });
   // The same push again (a replay) shows the count only: that ask was answered here.
   assert.equal((await notificationForPush(payload, io)).options.actions, undefined);
 
