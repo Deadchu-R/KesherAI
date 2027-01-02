@@ -383,7 +383,7 @@ export class HubDevice {
     const id = this.ident;
     if (!id || !this.connected) return;
     for (const pc of this.onlinePcs()) {
-      const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId: randomB64url(12), action: "inbox-asknext", taskId: executor, on }, id.privateKey, pc.publicKey);
+      const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId: randomB64url(12), action: "inbox-asknext", taskId: executor, on, at: Date.now() }, id.privateKey, pc.publicKey);
       await this.sendEnv(env);
     }
   }
@@ -805,7 +805,7 @@ export class HubDevice {
    * @returns Whether it was sent.
    */
   async stopAgent(c: AgentCard): Promise<boolean> {
-    return this.sendToAgent(c, "cancel", { type: "cancel", taskId: c.runId }, "stop");
+    return this.sendToAgent(c, "cancel", { type: "cancel", taskId: c.runId, at: Date.now() }, "stop");
   }
 
   /**
@@ -819,7 +819,7 @@ export class HubDevice {
   async answerAgent(c: AgentCard, decision: "allow" | "deny"): Promise<boolean> {
     const w = c.state.waiting;
     if (!w) return false;
-    return this.sendToAgent(c, "approval_answer", { type: "approval_answer", requestId: w.requestId, conversationId: w.conversationId, decision }, decision);
+    return this.sendToAgent(c, "approval_answer", { type: "approval_answer", requestId: w.requestId, conversationId: w.conversationId, decision, at: Date.now() }, decision);
   }
 
   /**
@@ -836,7 +836,7 @@ export class HubDevice {
     if (!id || !pc?.online || !this.connected) return false;
     const commandId = randomB64url(12);
     const clean = { ...(label.name?.trim() ? { name: label.name.trim() } : {}), ...(label.note?.trim() ? { note: label.note.trim() } : {}) };
-    const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId, action: "agent-label", taskId: c.runId, label: clean }, id.privateKey, pc.publicKey);
+    const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId, action: "agent-label", taskId: c.runId, label: clean, at: Date.now() }, id.privateKey, pc.publicKey);
     if (!(await this.sendEnv(env))) return false;
     this.agentLabels.set(`${c.deviceId}/${c.runId}`, { commandId, label: clean });
     this.changed();
@@ -1049,7 +1049,7 @@ export class HubDevice {
     const id = this.ident;
     if (!id || !this.connected || !pc.online) return false;
     const commandId = randomB64url(12);
-    const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId, action: "board", taskId, board }, id.privateKey, pc.publicKey);
+    const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId, action: "board", taskId, board, at: Date.now() }, id.privateKey, pc.publicKey);
     if (!(await this.sendEnv(env))) return false;
     this.boardActions.set(`${pc.id}/${taskId}`, { commandId });
     this.changed();
@@ -1141,7 +1141,7 @@ export class HubDevice {
     const commandId = randomB64url(12);
     let sent = 0;
     for (const pc of pcs) {
-      const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId, action: "assign", taskId, to, ...(confirm ? { confirm: true } : {}), ...(model !== undefined ? { model } : {}) }, id.privateKey, pc.publicKey);
+      const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId, action: "assign", taskId, to, ...(confirm ? { confirm: true } : {}), ...(model !== undefined ? { model } : {}), at: Date.now() }, id.privateKey, pc.publicKey);
       if (await this.sendEnv(env)) sent++;
     }
     if (sent) this.assignActions.set(taskId, { commandId, to, pcs: pcs.map((p) => p.id), left: sent });
@@ -1170,7 +1170,7 @@ export class HubDevice {
     const commandId = randomB64url(12);
     let sent = 0;
     for (const pc of to) {
-      const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId, action, taskId: t.taskId }, id.privateKey, pc.publicKey);
+      const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "command" }, { type: "command", commandId, action, taskId: t.taskId, at: Date.now() }, id.privateKey, pc.publicKey);
       if (await this.sendEnv(env)) sent++;
     }
     if (sent) {
@@ -1249,7 +1249,7 @@ export class HubDevice {
     if (!id || !pc?.online || !this.connected) return false;
     const edit = decision === "allow" && a.editable && edited ? edited : undefined;
     const mins = decision === "allow" && a.forWhile && forMinutes && !edit ? Math.min(forMinutes, HUB_LIMITS.approvalForMaxMin) : 0;
-    const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "approval_answer" }, { type: "approval_answer", requestId: a.requestId, conversationId: a.conversationId, decision, ...(mins ? { forMinutes: mins } : {}), ...(edit ? { edited: edit } : {}) }, id.privateKey, pc.publicKey);
+    const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "approval_answer" }, { type: "approval_answer", requestId: a.requestId, conversationId: a.conversationId, decision, ...(mins ? { forMinutes: mins } : {}), ...(edit ? { edited: edit } : {}), at: Date.now() }, id.privateKey, pc.publicKey);
     if (!(await this.sendEnv(env))) return false;
     this.approvalActions.set(`${pc.id}/${a.requestId}`, edit ? "edit" : mins ? "while" : decision);
     this.changed();

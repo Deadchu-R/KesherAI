@@ -205,6 +205,24 @@ export function isSafeLink(s) {
         return false;
     }
 }
+/** How far a phone's clock and the PC's may differ for the time on a command (ms). */
+export const COMMAND_SKEW_MS = 5 * 60_000;
+/**
+ * Whether the time a phone put on a command (`approval_answer`, `command`, `cancel`) refuses it: older than the
+ * command may wait at the hub ({@link HUB_LIMITS.approvalTtl}), or from the future, both with {@link COMMAND_SKEW_MS}
+ * to spare. A command with no time comes from a phone app that sends none and is not refused for its age.
+ *
+ * @param at - When the phone sent it (ms); 0 when it sent something that is not a time.
+ * @param now - The PC's clock (ms).
+ * @returns True when it must be refused.
+ */
+export function commandStale(at, now) {
+    if (at === undefined)
+        return false;
+    return !(at > 0) || now - at > HUB_LIMITS.approvalTtl * 1000 + COMMAND_SKEW_MS || at - now > COMMAND_SKEW_MS;
+}
+/** A command body's time, kept only when the sender put one; anything that is not a time stays, as 0. */
+const sentAt = (v) => (v === undefined ? {} : { at: num(v) });
 const str = (v, max) => (typeof v === "string" ? v : "").slice(0, max);
 const bool = (v, dflt) => (typeof v === "boolean" ? v : dflt);
 /**
@@ -402,7 +420,7 @@ export function parseSealedBody(x, kind) {
             return { type: "result", taskId: b.taskId, status, text: str(b.text, HUB_LIMITS.resultChars), ...(branch ? { branch } : {}), ...optLink(b.link) };
         }
         case "cancel":
-            return isHubId(b.taskId) ? { type: "cancel", taskId: b.taskId } : null;
+            return isHubId(b.taskId) ? { type: "cancel", taskId: b.taskId, ...sentAt(b.at) } : null;
         case "approval_request":
             if (!isHubId(b.requestId) || !isHubId(b.conversationId))
                 return null;
@@ -417,30 +435,30 @@ export function parseSealedBody(x, kind) {
             // turned into an allow of the agent's own step.
             const edited = decision === "allow" && b.edited !== undefined ? cleanStepEdit(b.edited) : undefined;
             if (decision === "allow" && b.edited !== undefined && !edited)
-                return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision: "deny" };
-            return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision, ...(mins > 0 && !edited ? { forMinutes: Math.min(mins, HUB_LIMITS.approvalForMaxMin) } : {}), ...(edited ? { edited } : {}) };
+                return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision: "deny", ...sentAt(b.at) };
+            return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision, ...(mins > 0 && !edited ? { forMinutes: Math.min(mins, HUB_LIMITS.approvalForMaxMin) } : {}), ...(edited ? { edited } : {}), ...sentAt(b.at) };
         }
         case "command":
             if (!isHubId(b.commandId) || !isHubId(b.taskId) || !HUB_COMMAND_ACTIONS.includes(b.action))
                 return null;
             if (b.action === "inbox-asknext")
-                return b.taskId === "antigravity" || b.taskId === "local" ? { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, on: b.on === true } : null;
+                return b.taskId === "antigravity" || b.taskId === "local" ? { type: "command", ...sentAt(b.at), commandId: b.commandId, action: b.action, taskId: b.taskId, on: b.on === true } : null;
             if (b.action === "board") {
                 const board = cleanBoardCommand(b.board);
-                return board ? { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, board } : null;
+                return board ? { type: "command", ...sentAt(b.at), commandId: b.commandId, action: b.action, taskId: b.taskId, board } : null;
             }
             if (b.action === "assign") {
                 const to = parseAssignTo(b.to);
                 const model = to === "antigravity" && typeof b.model === "string" && /^[\w .:/()-]{0,80}$/.test(b.model) ? b.model : undefined;
-                return to ? { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, to, ...(b.confirm === true ? { confirm: true } : {}), ...(model !== undefined ? { model } : {}) } : null;
+                return to ? { type: "command", ...sentAt(b.at), commandId: b.commandId, action: b.action, taskId: b.taskId, to, ...(b.confirm === true ? { confirm: true } : {}), ...(model !== undefined ? { model } : {}) } : null;
             }
             if (b.action === "agent-label")
-                return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, label: cleanAgentLabel(b.label) };
+                return { type: "command", ...sentAt(b.at), commandId: b.commandId, action: b.action, taskId: b.taskId, label: cleanAgentLabel(b.label) };
             if (b.action === "inbox-built") {
                 const note = cleanBuiltNote(b.note);
-                return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, ...(note ? { note } : {}) };
+                return { type: "command", ...sentAt(b.at), commandId: b.commandId, action: b.action, taskId: b.taskId, ...(note ? { note } : {}) };
             }
-            return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId };
+            return { type: "command", ...sentAt(b.at), commandId: b.commandId, action: b.action, taskId: b.taskId };
         case "companion_cmd":
             return parseCompanionCmd(b);
         case "companion_result":

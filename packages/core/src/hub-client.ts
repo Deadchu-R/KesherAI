@@ -17,6 +17,7 @@ import {
   type ProviderQuota,
   cleanOptIn,
   connectorQueryStale,
+  commandStale,
   type HubClaudeRunning,
   type HubClaudeSession,
   type ConnectorAnswer,
@@ -1692,6 +1693,13 @@ export class HubClient {
     // A research part seen before was not acked yet (see takeResearchPart): taken again, so a submission whose save
     // failed is put together and tried again when the hub sends it again. Its save is deduplicated by the reader.
     if (!this.replay.first(env.id, env.ttl) && body.type !== "research_part") return ack();
+    // The phone seals its send time with a command: one too old, or from too far ahead, is not carried out.
+    if ((body.type === "approval_answer" || body.type === "command" || body.type === "cancel") && commandStale(body.at, (this.deps.now ?? Date.now)())) {
+      this.fail("dropped", "A command from the phone was too old, or its clock and this PC's differ, and was not carried out.");
+      if (body.type === "command" && this.devices.find((d) => d.id === env.from)?.kind === "phone")
+        await this.sendSealed(env.from, "command_result", { type: "command_result", commandId: body.commandId, taskId: body.taskId, ok: false, text: "Not done: this was sent too long ago, or the phone's and PC's clocks differ. Check both clocks and try again." }, HUB_LIMITS.approvalTtl);
+      return ack();
+    }
     switch (body.type) {
       case "task":
         await this.takeTask(env.from, body);

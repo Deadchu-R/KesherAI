@@ -469,6 +469,47 @@ test("Run / Cancel commands: only from a paired phone; the PC answers sealed wit
   assert.deepEqual(await openEnvelope(res[0]!, phone.privateKey, pcPub), { type: "command_result", commandId: "k1", taskId: "agy-1", ok: true, text: "Started on the PC." });
 });
 
+test("commands with a send time: old or far-future ones are not carried out; with no time they are, as before", async (t) => {
+  const r = await rig();
+  t.after(() => {
+    r.client.stop();
+    return r.done();
+  });
+  const did: string[] = [];
+  const deps = (r.client as unknown as { deps: Record<string, unknown> }).deps;
+  deps.inboxCommand = async (action: string) => (did.push(action), { ok: true, text: "Done." });
+  deps.approvals = { pending: () => [], answer: async (_c: string, id: string) => (did.push(`answer ${id}`), true) };
+  deps.activity = { has: () => true, cancel: async (id: string) => void did.push(`cancel ${id}`), pending: () => [] };
+  await r.client.pair();
+  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  const phone = await generateHubKeys(false);
+  const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
+  const presence = [{ id: "dphone", name: "Phone", kind: "phone", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} }];
+  await r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence }));
+  const deliver = async (kind: "command" | "approval_answer" | "cancel", body: SealedBody) =>
+    r.client.onMessage(JSON.stringify({ t: "deliver", env: await sealMessage({ from: "dphone", to: "dpc", kind }, body, phone.privateKey, pcPub) }));
+  const send = async (id: string, at: number | undefined) => {
+    const time = at === undefined ? {} : { at };
+    await deliver("command", { type: "command", commandId: id, action: "inbox-run", taskId: "agy-1", ...time });
+    await deliver("approval_answer", { type: "approval_answer", requestId: id, conversationId: "c1", decision: "allow", ...time });
+    await deliver("cancel", { type: "cancel", taskId: id, ...time });
+  };
+  const now = Date.now();
+  await send("old", now - 36 * 60_000);
+  await send("early", now + 6 * 60_000);
+  assert.deepEqual(did, []);
+  const replies = r.sent.filter((f) => f.t === "send" && (f.env as SealedEnvelope).kind === "command_result").map((f) => f.env as SealedEnvelope);
+  assert.equal(replies.length, 2);
+  const reply = (await openEnvelope(replies[0]!, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "command_result" }>;
+  assert.deepEqual([reply.commandId, reply.ok], ["old", false]);
+  assert.match(reply.text, /clocks/);
+  // Waited at the hub for the PC, within what a command may wait there.
+  await send("waited", now - 29 * 60_000);
+  await send("now", Date.now());
+  await send("legacy", undefined);
+  assert.deepEqual(did, ["waited", "now", "legacy"].flatMap((id) => ["inbox-run", `answer ${id}`, `cancel ${id}`]));
+});
+
 test("board: one sealed snapshot to the online phones, on change only; a board command from a phone is applied as Roee", async (t) => {
   const r = await rig();
   t.after(() => {
