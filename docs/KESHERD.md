@@ -2924,10 +2924,11 @@ at its timeout, and that stage-two tasks wait).
 |---|---|---|
 | `settings`, `me`, the interface language (`ui-lang.ts`), the work folders' root (`getWorktreesRoot`) | sends a copy on connect and at each change | the last copy is used |
 | `notify` (a note, or a Run ask with its buttons), `asksClosed` | shows it, sends it to the phone and hub | the ask waits and is refused at its timeout; other notes are kept for the next connect |
-| `progress`, `progressEnd` | the phone's live note | dropped |
+| `changed` (with the task), `progress`, `progressEnd` | the phone's live note | dropped |
 | `board.read`, `board.change` | the shared task board | waits |
 | `coder.ready`, `.models`, `.free` (`ready`, `refused`, `models`, `usage`, `probe`), `.run` (with `onStep`, `attach` for a hint, cancel) | runs OpenCode Go, GhostCLI and Gemini code in a code chat | the task waits in line with a note (stage two) |
 | `research.ready`, `.run`, `.viaModel` | free Gemini and GhostCLI research | waits |
+| `relay.note`, `relay.probe` | GhostCLI's hour bands and health check | the log stays; no check |
 | `batchProvider` (create, poll, results) | the Batch API with the sealed key | waits; open batches are read later |
 | `helpers.ask`, `helpers.look` | rescue hint, end review, watchdog model | left out; the guard's hard rules stay |
 | `dispatchModel.ask`, `.peakRssMb` | the dispatcher's small model | the plain scorer |
@@ -3015,6 +3016,8 @@ What TR10's engine has to take and send:
   `{kind, text}`, `onStuckStop` `{record}`, `progress` `{note}`, `progressEnd` `{ref}`, `cancel` `{id}`, `board.change`
   `{by, changes, rev?}`, `coder.free` `{id, do: ready|refused|models|usage|probe, model?}`, `coder.run` `{worktree, title,
   prompt, model, paths?, run?, thinking?, agent?, task?}`, `agent.plan` `{agent, task, prompt, relayHours?}`, `research.run` `{question}`, `research.viaModel` `{question, model}`,
+  `relay.note` `{run?, relayHours?}`, `relay.probe` `{relayHealth?, relayHours?}`, `changed` `{task}` (the fields of the
+  phone's progress note),
   `batch.create` `{provider, items}`, `batch.poll` and `batch.results` `{provider, batchId}`, `helpers.ask`
   `{system, prompt, canTrain}`, `helpers.look` `{system, prompt}`, `dispatchModel.ask` `{model, threads, system, user,
   schema, strict?}`, `busy` `{view?}`; the others take `{}`.
@@ -3102,22 +3105,24 @@ drive's guard is on, or the work folders' drive has under 10 GB; under 60 GB the
 woken once there is room. `spaceStatus` answers. `fixtures/task-space.json` holds both runners to the same notes
 (`tests/task_space.rs`, `kesherd-task-space.test.ts`).
 
-**Not built** (a call that needs one is refused with 501, so tasks only wait):
-- A run that failed because the drive was full is not put back in line by itself. A start held for room is not preceded
-  by a sweep of its own (the 5-minute look sweeps), and the cleanup's pause after drive errors is not in kesherd.
-- Of research: the old search failures are not requeued, a failed one does not tell the lead chat ("failed on most
-  providers"), and the relay's own log and health check are not kept for it.
-- Of GhostCLI and Gemini code, beside the app: one task of each at a time (no `parallel` lanes, no pulling of other
-  executors' tasks), no relay availability checks or relay log, no limit memory, no look at the files before a run
-  (`wouldStop`; the run's privacy guard still stops it), requests are not counted step by step.
-- Usage log: the watchdog's "over the usual" flag (`overBaseline`), and the two
-  lines that would mean a broken slot count (the same task twice, more agents than allowed).
-- The note on left-over temp items looks at the system's temporary folder only, not a data drive's own.
-- Of a Codex run: the status note that Codex took a GhostCLI task.
-- A coding run the app does for the engine gets no rescue hint.
-- Of the state answer: the relays' and Codex's reports.
-- The merge of a pull request on approval stays in the app.
-- Of seating: a changed worktrees folder is taken at the next start.
+**Full drive** (`engine/space.rs`): a run that failed because the drive was full goes back in line by itself, at most
+twice; a start held for room sweeps first, and the cleanup's pause after drive errors is told and shown.
+
+**GhostCLI's relay** (`engine/relay.rs`, `kesherd-relay.ts`): the engine keeps the relay's log, asks the app for the
+health check every 15 minutes while it does not answer (`relay.probe`) and for the hour bands after a run
+(`relay.note`); the app turns the raw logs into the page's reports. Failed searches of a research task are queued again
+once, and a task that failed on most executors is told to the lead chat.
+
+**Progress on the phone** (`kesherd-progress.ts`): each change the engine tells carries the task's progress fields, and
+the app keeps the same live note per run as its own runner.
+
+**Differences from the app's runner**
+- The two usage-log lines that would mean a broken slot count (the same task twice, more agents than allowed) are not
+  written.
+- The note on left-over temp items looks at kesherd's own temporary folder only (a data drive's, when the app moved its
+  temp there), not also the system's.
+- The guard of a run the app does for the engine allows the budget of a large task, whatever the task's size, and asks
+  no model that may train for a hint.
 
 **Gemini chat code tasks** (`engine/chat_code.rs`, rules in `tasks/chat_code.rs`): every `chatCode*` call of the app is
 answered; a diff is checked, applied on its own `gem/` branch and judged like any run. `dispatchPreview`, each task's
@@ -3155,7 +3160,8 @@ a plan model and cools down. The free services, the relays and models that may t
 lines (`engine/run_log.rs`), which the pass reads.
 
 **GhostCLI and Gemini code** (`engine/sent.rs`): run in a code chat like OpenCode Go (`coder.run`, the same run
-limits), one task of each. Before a run the engine asks `agent.plan` `{agent, task, prompt, relayHours?}`; the app
+limits). GhostCLI runs up to its `parallel` setting and, with a lane free and nothing of its own, takes an open code task
+of another executor; heavy OpenCode Go tasks go to it when set so. Gemini code runs one task. Before a run the engine asks `agent.plan` `{agent, task, prompt, relayHours?}`; the app
 (`kesherd-agent-run.ts`) answers `{wait}`, `{refuse, claude}` or `{models: [{id, mayTrain}], thinking?}` with the
 runner's own checks (`inbox-agent-send.ts`), connections and good hours, and checks the run's text once more inside
 `coder.run`, so a task it would not send is not sent. An app without `agent.plan`, or none, leaves the task waiting.
@@ -3171,17 +3177,17 @@ GhostCLI (below). A screen's name is not NFKC-normalized (full-width letters are
 **After a run** (`engine/handoff.rs`): a partial Claude Code run stays once on Claude Code; other leftovers go to the
 next executor with the handoff note; a task unfinished on two goes to the lead chat (`forClaude`); a run that failed
 gets its retry on another executor. Only executors this engine runs are targets (OpenCode Go, the local model through
-the board, Claude's own agent), never GhostCLI, Gemini code or Gemini research. `handoff`, `handoff-claude` and
-`retry-elsewhere` replay. `failover.askFirst` now defaults to on, as in the app. Two differences: the engine saves a run's
-end before it decides (a bare `partial` can show for a moment), and it never hands on to GhostCLI or Gemini code.
+the board, Claude's own agent, GhostCLI and Gemini code while the app has their key). `handoff`, `handoff-claude` and
+`retry-elsewhere` replay. `failover.askFirst` now defaults to on, as in the app. One difference: the engine saves a run's
+end before it decides (a bare `partial` can show for a moment).
 
 **OpenCode Go and the task board** (`engine/coder.rs`, `tasks::engine::{Board, Coder}`): the app gives both. A task
 goes to the board when it is added and its end is written there. OpenCode Go tasks run one at a time through
 `coder.run`, which is only ever handed the engine's own worktree, on the run's branch, under a worktrees folder, and only
 the plan's models and the free services' (`engine/free.rs`). A limit cools the model down (a free service as a whole)
 and the next model takes the task; a model that may train gets it only under the app's privacy checks, made in the
-engine and again by the app before it sends (`checkAgentRun`). `app-executors` replays. Not built: moving heavy tasks to
-GhostCLI, the live progress note and step list, and the run guard.
+engine and again by the app before it sends (`checkAgentRun`). `app-executors` replays. The app holds each run to its run
+guard (`kesherd-coder-guard.ts`) and reports its steps and the guard's lines (`coderStep`, `coderLog`).
 
 ## How to run
 ```sh

@@ -46,7 +46,7 @@ pub(super) struct Room {
 impl TaskEngine {
     /// The folder whose drive the work folders are on (the nearest one that exists).
     fn work_dir(&self, repo: &str) -> PathBuf {
-        let mut dir = self.worktrees_root.clone().unwrap_or_else(|| PathBuf::from(repo));
+        let mut dir = self.worktrees_now().unwrap_or_else(|| PathBuf::from(repo));
         while !dir.exists() {
             let Some(up) = dir.parent() else { break };
             dir = up.to_path_buf();

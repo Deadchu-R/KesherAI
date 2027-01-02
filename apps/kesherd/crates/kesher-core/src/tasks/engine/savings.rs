@@ -24,6 +24,9 @@ const MIN_TOPIC: usize = 12;
 const WORDING: &str = "Write ONE plain sentence (max 30 words) telling a user how to save quota, from this evidence. No preface.";
 
 /// The day of `usage-YYYY-MM-DD.jsonl`.
+/// The runs a baseline is the median of (`BASELINE_RUNS`).
+const BASELINE_RUNS: usize = 20;
+
 fn day_named(name: &str) -> Option<&str> {
     let d = name.strip_prefix("usage-")?.strip_suffix(".jsonl")?;
     (d.len() == 10 && d.bytes().zip(b"0000-00-00").all(|(b, p)| if *p == b'0' { b.is_ascii_digit() } else { b == *p })).then_some(d)
@@ -232,6 +235,16 @@ impl TaskEngine {
             out.drain(..out.len().saturating_sub(limit));
         }
         out
+    }
+
+    /// The median requests of the last finished runs of this executor and size in 14 days (`baselineOf`); `None`
+    /// with fewer than three.
+    pub(super) fn usual_requests(&self, executor: &str, size: &str) -> Option<f64> {
+        let all = self.usage_since(self.host.now() - 14.0 * 86_400_000.0, 5000);
+        let is = |e: &Value, key: &str, want: &str| e.get(key).and_then(Value::as_str) == Some(want);
+        let runs: Vec<f64> = all.iter().filter(|e| is(e, "event", "run-end") && is(e, "executor", executor) && is(e, "size", size)).filter_map(|e| amount(e, "requests")).collect();
+        let last = runs[runs.len().saturating_sub(BASELINE_RUNS)..].to_vec();
+        (last.len() >= 3).then(|| median(last))
     }
 
     /// Appends one entry at `now` and drops the files older than the log keeps. Best effort: a log stops nothing.

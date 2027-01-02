@@ -4,6 +4,7 @@
 //!
 //! The app is only ever given a work folder that is the engine's own worktree under a worktrees folder.
 
+use super::watchdog::OVER_BASELINE;
 use crate::tasks::failover::{pinned_model, pinned_reason};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -597,8 +598,28 @@ impl TaskEngine {
             }
             Ok(())
         })?;
-        self.host.changed(&self.task(id)?);
+        let task = self.task(id)?;
+        self.flag_over_usual(&task);
+        self.host.changed(&task);
         Ok(Value::Bool(true))
+    }
+
+    /// Notes once on the task that its run takes far more requests than usual for this executor and size.
+    fn flag_over_usual(&self, task: &Value) {
+        let steps = number(task, "steps").unwrap_or(0.0);
+        // The usage log is read every fifth step only.
+        if steps % 5.0 != 0.0 {
+            return;
+        }
+        let size = match task {
+            Value::Obj(members) => crate::tasks::sensitivity::task_size(&crate::tasks::task_file::view(members)),
+            _ => return,
+        };
+        let Some(usual) = self.usual_requests(word(task, "runBy"), &size).filter(|u| *u > 0.0 && steps > u * OVER_BASELINE) else { return };
+        let id = word(task, "id");
+        if locked(&self.told_over).insert(format!("{id}:{}", number(task, "startedAt").unwrap_or(0.0))) {
+            self.watch_log(id, &format!("Over the usual: {steps} requests, over {OVER_BASELINE}x the usual {usual} for this size"));
+        }
     }
 
     /// A run that starts later: the task says until when and why.

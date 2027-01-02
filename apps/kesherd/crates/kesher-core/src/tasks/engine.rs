@@ -89,6 +89,10 @@ const NOT_HERE: &str = "This part of the task inbox is not in kesherd yet. Switc
 pub trait Host: Agents + Send + Sync {
     /// The inbox settings as the app sends them.
     fn settings(&self) -> Value;
+    /// The worktrees folder the app names now; `None`: the one the engine started with.
+    fn worktrees_root(&self) -> Option<PathBuf> {
+        None
+    }
     /// How long after a first new task the others join its push (`burstMs`); 0: each is told at once.
     fn burst_ms(&self) -> f64 {
         0.0
@@ -203,6 +207,8 @@ pub struct TaskEngine {
     asks: Mutex<Vec<String>>,
     /// What the lead chat was already told, so each is said once.
     told_lead: Mutex<std::collections::HashSet<String>>,
+    /// Runs already noted as far over the usual.
+    told_over: Mutex<std::collections::HashSet<String>>,
     /// The open message asks.
     messages: Mutex<Vec<asks::MessageAsk>>,
     /// A failover pass runs (one at a time).
@@ -321,6 +327,11 @@ fn route_for(spec: &[(String, Value)], marked: &Value, gemini: impl FnOnce() -> 
 }
 
 impl TaskEngine {
+    /// The folder the work folders are made under.
+    pub(super) fn worktrees_now(&self) -> Option<PathBuf> {
+        self.host.worktrees_root().or_else(|| self.worktrees_root.clone())
+    }
+
     /// An engine over a data folder's queue file, after what a start does with the file a stopped engine left.
     pub fn start(host: Arc<dyn Host>, git: Arc<dyn Git + Send + Sync>, data: &std::path::Path, worktrees_root: Option<PathBuf>) -> Result<Arc<TaskEngine>, Refusal> {
         let engine = Arc::new_cyclic(|me| TaskEngine {
@@ -345,6 +356,7 @@ impl TaskEngine {
             controls: Mutex::default(),
             asks: Mutex::default(),
             told_lead: Mutex::default(),
+            told_over: Mutex::default(),
             messages: Mutex::default(),
             // The first sweep is due a full period after the start.
             swept_at: Mutex::default(),
@@ -479,7 +491,7 @@ impl TaskEngine {
     }
 
     fn folders(&self) -> Folders<'_> {
-        Folders::new(self.git.as_ref(), self.worktrees_root.clone())
+        Folders::new(self.git.as_ref(), self.worktrees_now())
     }
 
     /// What the app's timers do: a message ask whose time is over ends, and (`spaceTick`) every few hours the finished
@@ -1014,6 +1026,10 @@ impl TaskEngine {
                     _ => (String::new(), None, None),
                 };
                 self.coder_step(&id, steps.unwrap_or(0.0), note)
+            }
+            "coderLog" => {
+                self.watch_log(&arg(0), &arg(1));
+                Ok(Value::Null)
             }
             "recheckSensitivity" => self.recheck_sensitivity(),
             "workList" => Ok(self.work_list().map_or(Value::Null, Value::Str)),

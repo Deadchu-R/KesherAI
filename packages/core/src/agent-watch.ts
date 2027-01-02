@@ -431,7 +431,8 @@ export class RunGuard {
       await this.hooks.inject(REFUSED_HINT).catch(() => undefined);
       return;
     }
-    if ((r === "stall" || r === "repeat") && (await this.help(r, r === "stall" ? "no progress" : "the same step again and again"))) return;
+    // Without anyone to ask, the stop is made at once, before a further step can reach another limit.
+    if ((r === "stall" || r === "repeat") && this.hooks.rescue && (await this.help(r, r === "stall" ? "no progress" : "the same step again and again"))) return;
     // A limit that does not end the run (a user's chat) is told, and the run stays watched.
     if (!this.hooks.stop || this.hooks.stops?.(r) === false) {
       if (r === "ceiling") this.watch.passCeiling();

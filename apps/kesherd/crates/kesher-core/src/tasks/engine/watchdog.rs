@@ -19,6 +19,8 @@ use crate::tasks::worktree::Git;
 
 /// The watchdog looks this often (`LOOK_EVERY_MS`).
 const LOOK_EVERY_MS: f64 = 3.0 * 60_000.0;
+/// A run this many times over the usual is flagged (`OVER_BASELINE`).
+pub(super) const OVER_BASELINE: f64 = 2.0;
 /// The step lines kept (`KEEP_LINES`).
 const KEEP_LINES: usize = 40;
 /// A step with more input than this is told to the watchdog (`HEAVY_STEP_CHARS`).
@@ -87,6 +89,8 @@ pub(super) struct Second {
     pub hints: bool,
     /// The task's text may go to a service that may train.
     pub can_train: bool,
+    /// The usual count of requests for this executor and size, when the usage log has enough runs.
+    pub usual: Option<f64>,
 }
 
 /// What an answer of the second model asks for.
@@ -116,16 +120,28 @@ pub(super) struct Overseer {
     /// The hint being asked for, and the limit that waits for it (`None`: the watchdog's worry).
     rescue: Option<(Option<StopReason>, Receiver<Reply>)>,
     rescued: bool,
+    steps: f64,
+    /// Said once, when the run is far over the usual.
+    over: Option<String>,
+    told_over: bool,
 }
 
 impl Overseer {
     pub(super) fn new(guard: Guard, second: Option<Second>, now: f64) -> Self {
-        Overseer { guard, second, lines: Vec::new(), unseen: Vec::new(), flags: Vec::new(), looked: now, look: None, rescue: None, rescued: false }
+        Overseer { guard, second, lines: Vec::new(), unseen: Vec::new(), flags: Vec::new(), looked: now, look: None, rescue: None, rescued: false, steps: 0.0, over: None, told_over: false }
     }
 
     /// Records one step; what comes back stops the run.
     pub(super) fn step(&mut self, tool: &str, args: &Value, now: f64) -> Option<Stopped> {
         if self.second.is_some() {
+            self.steps += 1.0;
+            let usual = self.second.as_ref().and_then(|s| s.usual).filter(|u| !self.told_over && *u > 0.0 && self.steps > u * OVER_BASELINE);
+            if let Some(usual) = usual {
+                self.told_over = true;
+                let said = format!("Over the usual: {} requests, over {OVER_BASELINE}x the usual {usual} for this size", self.steps);
+                push_kept(&mut self.flags, said.clone(), 5);
+                self.over = Some(said);
+            }
             let size = args_text(args).encode_utf16().count();
             if size > HEAVY_STEP_CHARS {
                 push_kept(&mut self.flags, format!("Heavy step: {tool} ({size} characters of input)"), 5);
@@ -193,6 +209,7 @@ impl Overseer {
     /// What the models have answered since the last call.
     pub(super) fn answers(&mut self) -> Vec<Answer> {
         let mut out = Vec::new();
+        out.extend(self.over.take().map(Answer::Log));
         if let Some(look) = &self.look {
             match look.try_recv() {
                 Err(TryRecvError::Empty) => {}
@@ -251,7 +268,12 @@ impl TaskEngine {
             Some(Value::Arr(a)) => a.iter().filter_map(Value::as_str).map(str::to_string).collect(),
             _ => Vec::new(),
         };
-        Some(Second { helpers: self.host.helpers()?, goal: format!("{}\n{}", word(task, "title"), word(task, "goal")), allowed, hints, can_train })
+        let size = match task {
+            Value::Obj(members) => crate::tasks::sensitivity::task_size(&crate::tasks::task_file::view(members)),
+            _ => String::new(),
+        };
+        let usual = self.usual_requests(word(task, "runBy"), &size);
+        Some(Second { helpers: self.host.helpers()?, goal: format!("{}\n{}", word(task, "title"), word(task, "goal")), allowed, hints, can_train, usual })
     }
 
     /// A line of the guard on the running task (`watchLog`, the last 30).
@@ -369,7 +391,7 @@ mod tests {
             let name = case.get("name").and_then(Value::as_str).unwrap();
             let yes = |key: &str| matches!(case.get(key), Some(Value::Bool(true)));
             let models = Arc::new(Scripted { rescue: Mutex::new(items(case.get("rescue"))), look: Mutex::new(items(case.get("look"))), ..Scripted::default() });
-            let second = Second { helpers: models.clone(), goal: "Add a clear button\nAdd a \"Clear all\" button.".into(), allowed: vec!["apps/**".into(), "docs/**".into()], hints: yes("hints"), can_train: false };
+            let second = Second { helpers: models.clone(), goal: "Add a clear button\nAdd a \"Clear all\" button.".into(), allowed: vec!["apps/**".into(), "docs/**".into()], hints: yes("hints"), can_train: false, usual: None };
             let most = case.get("settings").and_then(|s| s.get("maxRequests")).and_then(Value::as_f64);
             let mut over = Overseer::new(Guard::new(limits_for(0.0, None, None, most), "/w", false, 0.0), Some(second), 0.0);
             let (mut now, mut out, mut off, mut stopped) = (0.0, Vec::new(), Value::Null, false);
@@ -429,7 +451,7 @@ mod tests {
     fn a_look_is_asked_every_three_minutes_with_the_new_steps_and_only_a_worry_is_answered() {
         let worry = Value::text("Well: {\"state\":\"off-task\",\"why\":\"edits  the docs\"}");
         let models = Arc::new(Scripted { look: Mutex::new(vec![worry]), ..Scripted::default() });
-        let second = Second { helpers: models.clone(), goal: "Fix it\nThe bug.".into(), allowed: vec!["apps/**".into()], hints: false, can_train: false };
+        let second = Second { helpers: models.clone(), goal: "Fix it\nThe bug.".into(), allowed: vec!["apps/**".into()], hints: false, can_train: false, usual: None };
         let mut over = Overseer::new(Guard::new(limits_for(0.0, None, None, None), "/w", false, 0.0), Some(second), 0.0);
         let look = |over: &mut Overseer, now: f64| assert!(over.tick(now, false, &mut || "same".into(), &mut || vec!["docs/a.md".into()]).is_none());
         look(&mut over, LOOK_EVERY_MS);

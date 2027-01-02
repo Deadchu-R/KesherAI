@@ -137,8 +137,17 @@ impl TaskEngine {
             let open = used < cap && cooling.is_none() && (mine == name || (on && coder.as_ref().is_some_and(|c| c.has_key(connection))));
             failover::Room { left: (cap > 0.0).then(|| (1.0 - used / cap).max(0.0)), ..room(open) }
         };
-        let ghostcli = failover::Room { relay: true, ..sent_room("ghostcli", "ghostcli", "ghostcli", Day::Ghostcli, 300.0) };
+        let mut ghostcli = failover::Room { relay: true, ..sent_room("ghostcli", "ghostcli", "ghostcli", Day::Ghostcli, 300.0) };
         let gemini_code = failover::Room { training: true, max_size: Some("M".into()), ..sent_room("gemini-code", "geminiCode", "gemini", Day::GeminiCode, 30.0) };
+        // It is a target only while its last check answered, and not after its last runs all failed.
+        if mine != "ghostcli" && st.member("relayHealth").is_some_and(|h| h.get("ok") == Some(&Value::Bool(false))) {
+            ghostcli.open = false;
+        }
+        let runs: Vec<failover::Run> = match st.member("relayLog") {
+            Some(Value::Arr(a)) => a.iter().map(|r| failover::Run { at: number(r, "at").unwrap_or(0.0), status: word(r, "status").to_string(), why: r.get("why").and_then(Value::as_str).map(str::to_string) }).collect(),
+            _ => Vec::new(),
+        };
+        ghostcli.failing = failover::keeps_failing(&runs, f.now);
         // Free Gemini research takes a task while the app has its route and no limit or search block is on.
         let stop = ["geminiUntil", "searchUntil"].iter().filter_map(|k| st.member(k).and_then(Value::as_f64)).find(|u| *u > f.now);
         if stop.is_some() {

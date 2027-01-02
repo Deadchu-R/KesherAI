@@ -4,9 +4,9 @@ import type { RustGroupSlot } from "./slot.js";
  * The task runner (task-engine-switch.ts): the switch is `taskInbox.engine`, read once when the app starts, so a change
  * applies at the next start. Off leaves a setting that was never `kesherd` as it is.
  *
- * Not ready: the engine in kesherd does not yet do all the app's runner does (docs/KESHERD.md, "The engine (TR10 …)",
- * "Not built": among them several GhostCLI lanes, its relay checks and limit memory, the relays' and Codex's reports and
- * parts of the full-drive recovery), and Windows and the desktop app are not tried.
+ * Not ready: the runs of the app and kesherd together (a code task to its push, the relay, the progress note) are not yet
+ * tested end to end against a built kesherd, small differences are left (docs/KESHERD.md, "The engine (TR10 …)",
+ * "Differences from the app's runner"), and Windows and the desktop app are not tried.
  */
 export const tasks: RustGroupSlot = {
   id: "tasks",
