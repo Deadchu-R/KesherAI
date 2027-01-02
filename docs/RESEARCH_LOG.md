@@ -5835,4 +5835,4 @@ Question: can plugin MCP servers and hooks run sandboxed on Windows with only wh
 - PowerShell `Add-Type` with C# P/Invoke could call the APIs, but it compiles code at run time, cannot be verified on the build machines, and is a fragile security boundary. Not chosen.
 - Windows Sandbox / Hyper-V: needs an edition feature and a VM; not a per-plugin wrapper.
 - Options (Roee decides): a small native helper in the Rust core (new code, no download), or a restricted-token launcher dependency.
-Decision: no way works without native code, a new dependency or a download. `win32` stays `none("unsupported-os")` with a clearer `detail` text (`WINDOWS_UNSUPPORTED_DETAIL`); the card keeps the "not sandboxed" badge. Linux and macOS plans are unchanged.
+Decision: no way works without native code, a new dependency or a download. `win32` stays `none("unsupported-os")`; the card keeps the "not sandboxed" badge. Linux and macOS plans are unchanged.

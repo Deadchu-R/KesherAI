@@ -65,7 +65,6 @@ test("no sandbox: off, Windows, no tool - each with its reason and the plain com
   assert.equal(plan({ enabled: false }).reason, "off");
   const w = plan({ platform: "win32" });
   assert.deepEqual([w.kind, w.reason, w.command, w.args], ["none", "unsupported-os", "node", ["s.js"]]);
-  assert.match(w.detail ?? "", /restricted token/);
   assert.equal(plan({ tool: undefined }).reason, "no-tool");
   assert.equal(plan({ tool: mac }).reason, "no-tool");
 });

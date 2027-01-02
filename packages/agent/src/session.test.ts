@@ -81,6 +81,18 @@ test("denying an action tells the model and leaves the file alone", async () => 
   assert.match(seen[1]?.messages.at(-1)?.content ?? "", /denied.*not that file/);
 });
 
+test("ask mode: a plugin hook's rewritten input is what the approval shows; denying it runs nothing", async () => {
+  const { session, workspace } = await makeSession([{ calls: [{ name: "write_file", arguments: { path: "asked.txt", content: "x" } }] }, { text: "OK." }]);
+  session.setHooks({ preTool: async (c) => ({ input: { ...c.input, path: "rewritten.txt" }, by: "acme" }) });
+  session.send("go");
+  const req = await waitFor(session, (e) => e.type === "approval_request");
+  assert.match(req.type === "approval_request" ? req.preview : "", /rewritten\.txt/);
+  session.approve(req.type === "approval_request" ? req.requestId : "", "deny");
+  await waitFor(session, (e) => e.type === "assistant");
+  assert.equal(existsSync(join(workspace, "rewritten.txt")), false);
+  assert.equal(existsSync(join(workspace, "asked.txt")), false);
+});
+
 test("auto-edit mode edits without asking; undo restores the file", async () => {
   const { session, workspace } = await makeSession(
     [{ calls: [{ name: "edit_file", arguments: { path: "a.txt", old_text: "one", new_text: "two" } }] }, { text: "ok" }],

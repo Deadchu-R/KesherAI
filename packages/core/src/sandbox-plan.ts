@@ -19,10 +19,6 @@
  */
 import { posix } from "node:path";
 
-/** Why Windows has no plan (see docs/RESEARCH_LOG.md, 28.12, "Plugin sandbox on Windows"). */
-export const WINDOWS_UNSUPPORTED_DETAIL =
-  "Windows has no built-in command that starts a program with a restricted token, low integrity or an AppContainer; that needs native code (CreateRestrictedToken / CreateProcessAsUser) or a download.";
-
 /** What a plugin's programs may reach. */
 export interface SandboxPolicy {
   /** Folders (or files) the program may read. */
@@ -68,8 +64,6 @@ export interface SandboxPlan {
   kind: "bwrap" | "sandbox-exec" | "none";
   /** Why it is `none`. */
   reason?: SandboxReason;
-  /** A clearer sentence for the reason (Windows: why no built-in way exists). */
-  detail?: string;
   /** The program to start. */
   command: string;
   /** Its arguments. */
@@ -217,7 +211,7 @@ function seatbeltProfile(read: string[], write: string[], network: boolean, forb
 export function planSandbox(i: { platform: NodeJS.Platform; tool?: SandboxTool; enabled: boolean; policy: SandboxPolicy; env: SandboxEnv; command: string; args: string[] }): SandboxPlan {
   const none = (reason: SandboxReason): SandboxPlan => ({ kind: "none", reason, command: i.command, args: i.args, network: true, refused: [] });
   if (!i.enabled) return none("off");
-  if (i.platform === "win32") return { ...none("unsupported-os"), detail: WINDOWS_UNSUPPORTED_DETAIL };
+  if (i.platform === "win32") return none("unsupported-os");
   const want = i.platform === "linux" ? "bwrap" : i.platform === "darwin" ? "sandbox-exec" : undefined;
   if (!want) return none("unsupported-os");
   if (!i.tool || i.tool.kind !== want) return none("no-tool");
