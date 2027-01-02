@@ -415,8 +415,101 @@ export function removeLoose(mesh, o = {}) {
   return { positions, index: Uint32Array.from(keepTris, (i) => keep[i]), ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), pieces: size.size, removed: drop.size, trisRemoved };
 }
 
+/**
+ * Makes a mesh manifold: an edge shared by more than two triangles keeps its first two triangles and every further one
+ * gets its own copy of the edge's two corners; a bow-tie corner (one place whose triangles form several separate fans)
+ * gets one copy of the corner per extra fan. Corners at the same place count as one place. Copies keep uv and normal.
+ * A mesh that is already manifold comes back with the same triangles and corners.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, edges: number, bowties: number, added: number}}
+ *   `edges` edges that had more than two triangles, `bowties` extra fans split off, `added` corners added
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function repairNonManifold(mesh) {
+  const idx = check(mesh), n = mesh.positions.length / 3, w = weld(mesh.positions, n), tc = idx.length / 3;
+  const T = new Int32Array(tc * 3), C = Uint32Array.from(idx);
+  for (let i = 0; i < idx.length; i++) T[i] = w[idx[i]];
+  const src = []; // for each added corner, the corner it copies
+  let nextTopo = n;
+  const copy = (c) => { src.push(c); return n + src.length - 1; };
+  // 1. edges with more than two triangles
+  const byEdge = new Map();
+  for (let t = 0; t < tc; t++) for (let k = 0; k < 3; k++) {
+    const a = T[t * 3 + k], b = T[t * 3 + (k + 1) % 3];
+    if (a === b) continue;
+    const key = a < b ? a * n + b : b * n + a;
+    const list = byEdge.get(key);
+    if (list) list.push(t); else byEdge.set(key, [t]);
+  }
+  let edges = 0;
+  for (const [key, list] of byEdge) {
+    if (list.length < 3) continue;
+    edges++;
+    const a = Math.floor(key / n), b = key % n;
+    for (let j = 2; j < list.length; j++) {
+      const t = list[j], fresh = new Map();
+      for (let k = 0; k < 3; k++) {
+        const v = T[t * 3 + k];
+        if (v !== a && v !== b) continue;
+        if (!fresh.has(v)) fresh.set(v, nextTopo++);
+        T[t * 3 + k] = fresh.get(v); C[t * 3 + k] = copy(C[t * 3 + k]);
+      }
+    }
+  }
+  // 2. bow-tie corners: the triangles around one place that do not join through an edge
+  const around = new Map();
+  for (let t = 0; t < tc; t++) for (let k = 0; k < 3; k++) {
+    const v = T[t * 3 + k], list = around.get(v);
+    if (list) list.push(t * 3 + k); else around.set(v, [t * 3 + k]);
+  }
+  let bowties = 0;
+  for (const [v, slots] of around) {
+    if (slots.length < 2) continue;
+    const parent = slots.map((_, i) => i), find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    const seen = new Map();
+    slots.forEach((s, i) => {
+      const t = Math.floor(s / 3), k = s % 3;
+      for (const x of [T[t * 3 + (k + 1) % 3], T[t * 3 + (k + 2) % 3]]) {
+        if (x === v) continue;
+        const j = seen.get(x);
+        if (j === undefined) seen.set(x, i); else parent[find(i)] = find(j);
+      }
+    });
+    const groups = new Map();
+    slots.forEach((s, i) => { const r = find(i); const g = groups.get(r); if (g) g.push(s); else groups.set(r, [s]); });
+    let first = true;
+    for (const g of groups.values()) {
+      if (first) { first = false; continue; }
+      bowties++;
+      const id = nextTopo++, done = new Map();
+      for (const s of g) {
+        const old = C[s];
+        if (!done.has(old)) done.set(old, copy(old));
+        T[s] = id; C[s] = done.get(old);
+      }
+    }
+  }
+  if (!src.length) return { positions: mesh.positions, index: Uint32Array.from(idx), ...(mesh.uv ? { uv: mesh.uv } : {}), ...(mesh.normals ? { normals: mesh.normals } : {}), edges: 0, bowties: 0, added: 0 };
+  const total = n + src.length, positions = new Float32Array(total * 3);
+  positions.set(mesh.positions);
+  const out = { positions, index: C, edges, bowties, added: src.length };
+  src.forEach((c, i) => positions.set(mesh.positions.subarray(c * 3, c * 3 + 3), (n + i) * 3));
+  // copied corners may copy a corner that was itself a copy, so read from the grown arrays
+  for (let i = 0; i < src.length; i++) if (src[i] >= n) positions.set(positions.subarray(src[i] * 3, src[i] * 3 + 3), (n + i) * 3);
+  for (const [name, size] of [["uv", 2], ["normals", 3]]) {
+    const a = mesh[name];
+    if (!a) continue;
+    const grown = new Float32Array(total * size);
+    grown.set(a);
+    src.forEach((c, i) => grown.copyWithin((n + i) * size, c * size, c * size + size));
+    out[name] = grown;
+  }
+  return out;
+}
+
 /** The operations the panel and the chat tool offer, in the order of the panel. */
-export const OPS = ["clean", "recalc", "flip", "fill", "loose"];
+export const OPS = ["clean", "recalc", "flip", "fill", "loose", "manifold"];
 
 /**
  * The operation a sentence asks for ("merge by distance", "flip normals", "fix the normals", "אחד קודקודים"), or null
