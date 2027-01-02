@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { CHANNELS, channelValue, curveGraph, easePath, LIMITS, advance, autoKey, samePose, animationChatMessages, clipDuration, easeAt, eulerToQuat, quatToEuler, slerp, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
+import { autoKeyChannels, changedChannels, shouldAutoKey, CHANNELS,channelValue, curveGraph, easePath, LIMITS, advance, autoKey, samePose, animationChatMessages, clipDuration, easeAt, eulerToQuat, quatToEuler, slerp, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
 
 const near = (a: number, b: number, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
 const nearAll = (a: number[], b: number[], tol = 1e-9) => a.forEach((v, i) => near(v, b[i], tol));
@@ -150,6 +150,30 @@ test("autoKey: the first change of a part with no keys also keys where it stood,
   assert.deepEqual([k[0].p[0], k[1].p[0]], [0, 4]);
   assert.equal(autoKey([], 1.5, pose(0), pose(0)).length, 0);
   assert.deepEqual(autoKey([], 0, pose(4), pose(0)).map((x: Key) => x.t), [0], "on frame 0 one key is enough");
+});
+
+test("autoKeyChannels: new time adds a key, same time replaces and keeps ease, changed mode keys the moved channel", () => {
+  const keys: Key[] = setKey(setKey([], 0, pose(0), "linear"), 2, pose(10), "linear");
+  const added: Key[] = autoKeyChannels(keys, 1, pose(5), pose(20), "all");
+  assert.deepEqual(added.map((k) => k.t), [0, 1, 2]);
+  const held: Key[] = autoKeyChannels(setKey(keys, 1, pose(5), "hold"), 1, pose(5), pose(9), "all");
+  assert.equal(held.length, 3);
+  assert.equal(held[1].e, "hold");
+  assert.equal(held[1].p[0], 9);
+  const moved = { ...pose(5), p: [5, 3, 0] };
+  const some: Key[] = autoKeyChannels(keys, 1, pose(5), moved, "changed");
+  assert.deepEqual(some[1].p, [5, 3, 0]);
+  assert.equal(autoKeyChannels(keys, 1, pose(5), pose(5), "all"), keys);
+  assert.equal(autoKeyChannels(keys, 1, pose(5), pose(5.00001), "changed"), keys);
+  assert.deepEqual(changedChannels(pose(5), moved), ["py"]);
+});
+
+test("shouldAutoKey: only when on and not playing or scrubbing", () => {
+  assert.equal(shouldAutoKey({ on: true }), true);
+  assert.equal(shouldAutoKey({ on: true, playing: true }), false);
+  assert.equal(shouldAutoKey({ on: true, scrubbing: true }), false);
+  assert.equal(shouldAutoKey({ on: false }), false);
+  assert.equal(shouldAutoKey(undefined), false);
 });
 
 test("samePose: rotation compares as a turn, so 0 and 360 degrees match", () => {
