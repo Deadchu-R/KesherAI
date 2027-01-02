@@ -4754,7 +4754,7 @@ export class TaskInbox {
           if ((isFreeOpencodeModel(model) || relayProviderOf(model)) && !run.why && !(await this.d.git(wt.path, ["status", "--porcelain"])).out.trim() && !(await this.d.git(wt.path, ["diff", "--name-only", baseSha])).out.trim()) {
             // The model's own words stay out of the error (it is read for limit and server words): they go on the card.
             answered = r.text.trim().slice(0, 300);
-            throw new Error(`${opencodeModelName(model)} changed no files (${answered ? "it answered, without changing anything" : "it answered nothing"}).`);
+            throw new Error(`${opencodeModelName(model)} changed no files (${answered ? "it answered, without changing anything" : "it answered nothing"}).${attemptSteps ? "" : " No tool was called: the service may be ignoring the tools."}`);
           }
           text = r.text;
           error = "";

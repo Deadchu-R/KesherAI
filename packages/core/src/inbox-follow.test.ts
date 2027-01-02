@@ -38,3 +38,11 @@ test("a cargo check is given time for a cold build", () => {
   assert.equal(cargoEnv(["cargo", "test"]).CARGO_PROFILE_TEST_DEBUG, "0");
   assert.deepEqual(cargoEnv(["pnpm", "test"]), {});
 });
+
+test("an inbox run whose tools the service refused fails with the service's words", async () => {
+  const events = [{ type: "assistant", text: "I cannot reach files." }];
+  const session = Object.assign(new EventEmitter(), { events, toolsRefusal: "tools are not accepted", info: () => ({ status: "idle" }), setUnattended: () => undefined, setTempCleanup: () => undefined, isTempCleanup: () => false, setWriteGuard: () => undefined });
+  const chats = { create: async () => ({ id: "c" }), open: async () => ({ session }), send: async () => undefined, stop: () => undefined, setRun: async () => undefined };
+  const coder = opencodeCoder({ config: {} as never, registry: {} as never, chats: () => chats as never });
+  await assert.rejects(coder.run({ worktree: ".", title: "t", prompt: "p", model: "opencode-go/mimo-v2.6-pro", signal: new AbortController().signal, onStep: () => undefined }), /refused the request with tools.*tools are not accepted/);
+});
