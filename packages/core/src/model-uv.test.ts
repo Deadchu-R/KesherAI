@@ -235,3 +235,36 @@ test("a layout with no triangle or a damaged number is refused, and a crowd of i
   assert.equal(p.islands, n);
   assert.ok(Math.max(...p.uv) <= 1 + 1e-6 && Math.min(...p.uv) >= -1e-6);
 });
+
+test("planar with a view: looking along -z equals axis z, and no view leaves the axis modes as they were", () => {
+  const c = cube();
+  const a = projectUV(c, "planar", { axis: "z" }), v = projectUV(c, "planar", { view: { dir: [0, 0, -1], up: [0, 1, 0] } });
+  assert.equal(v.uv.length, a.uv.length);
+  for (let i = 0; i < a.uv.length; i++) assert.ok(Math.abs(a.uv[i]! - v.uv[i]!) < 1e-6);
+  assert.deepEqual(Array.from(projectUV(c, "planar", { view: undefined }).uv), Array.from(projectUV(c, "planar").uv));
+  const back = projectUV(plate(-1), "planar", { view: { dir: [0, 0, 1], up: [0, 1, 0] } });
+  assert.equal(uvStats(back.uv, back.index).mirrored, 0, "seen from behind, the back is upright");
+});
+
+test("planar with a tilted view keeps a square face square and not mirrored", () => {
+  const square: Mesh = { positions: Float32Array.from([0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0]), index: Uint32Array.from([0, 1, 2, 0, 2, 3]) };
+  const s = Math.SQRT1_2;
+  const r = projectUV(square, "planar", { view: { dir: [0, 0, -1], up: [s, s, 0] } }); // camera turned 45 degrees about z
+  const d = (i: number, j: number) => Math.hypot(r.uv[i * 2]! - r.uv[j * 2]!, r.uv[i * 2 + 1]! - r.uv[j * 2 + 1]!);
+  assert.ok(Math.abs(d(0, 1) - d(1, 2)) < 1e-6 && Math.abs(d(1, 2) - d(2, 3)) < 1e-6, "four equal sides");
+  assert.ok(Math.abs(d(0, 2) - d(1, 3)) < 1e-6, "equal diagonals");
+  assert.equal(uvStats(r.uv, r.index).mirrored, 0);
+  const all = Array.from(r.uv);
+  assert.ok(Math.min(...all) >= -1e-6 && Math.max(...all) <= 1 + 1e-6);
+});
+
+test("planar with a bad view is refused in words", () => {
+  const c = cube(), bad = (view: unknown) => assert.throws(() => projectUV(c, "planar", { view } as never), UvError);
+  bad({ dir: [0, 0, 0], up: [0, 1, 0] });
+  bad({ dir: [0, 0, -1], up: [0, 0, 1] });
+  bad({ dir: [0, 0, -1], up: [0, 0, -3] });
+  bad({ dir: [NaN, 0, -1], up: [0, 1, 0] });
+  bad({ dir: [0, 0, -1], up: [0, Infinity, 0] });
+  bad({ dir: [0, 0, -1] });
+  bad({ dir: [0, 0], up: [0, 1, 0] });
+});

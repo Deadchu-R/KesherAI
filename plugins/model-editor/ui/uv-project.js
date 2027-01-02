@@ -62,14 +62,33 @@ function axisOf(axis, b, fallback) {
   return ext.indexOf(Math.min(...ext));
 }
 
+/** Unit `right` (dir x up) and `up` (made square to dir) of a camera looking along `view.dir`; throws UvError for a bad view. */
+function viewBasis(view) {
+  const vec = (name) => {
+    const a = view && view[name];
+    if (!a || a.length !== 3 || !Array.prototype.every.call(a, (x) => typeof x === "number" && Number.isFinite(x))) throw new UvError("input", `The view ${name} must be three finite numbers`);
+    const len = Math.hypot(a[0], a[1], a[2]);
+    if (!(len > 0)) throw new UvError("input", `The view ${name} must not be zero`);
+    return [a[0] / len, a[1] / len, a[2] / len];
+  };
+  const d = vec("dir"), u0 = vec("up");
+  const cross = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
+  const r = cross(d, u0), rl = Math.hypot(r[0], r[1], r[2]);
+  if (rl < 1e-6) throw new UvError("input", "The view up must not be parallel to its dir");
+  const right = [r[0] / rl, r[1] / rl, r[2] / rl];
+  // up = right x dir, so (right, up, -dir) is right-handed and the part is never mirrored.
+  return { right, up: cross(right, d) };
+}
+
 /**
  * Projects the picture coordinates of a mesh.
  *
  * @param {{positions: ArrayLike<number>, index?: ArrayLike<number> | null}} mesh  Corners (x,y,z each) and the triangles
  *   (three corners each; without `index` every three corners are a triangle).
  * @param {string} mode  One of MODES.
- * @param {{axis?: string, tile?: number}} [o]  `axis` x, y, z or auto (planar: the direction the picture is taken along;
- *   cylindrical: the cylinder's axis; ignored by box); `tile` a world size one picture covers (not fitted when above 0).
+ * @param {{axis?: string, tile?: number, view?: {dir: number[], up: number[]}}} [o]  `axis` x, y, z or auto (planar: the direction the picture is taken along;
+ *   cylindrical: the cylinder's axis; ignored by box); `tile` a world size one picture covers (not fitted when above 0);
+ *   `view` (planar only, replaces `axis`) the camera direction and up: u runs along the view's right, v down from its up.
  * @returns {{positions: Float32Array, index: Uint32Array, uv: Float32Array, remap: Uint32Array}} a new mesh: `remap[i]` is
  *   the original corner of new corner `i`; the input is not changed.
  * @throws {UvError} for a damaged mesh, an unknown mode or axis, or more than LIMITS.tris triangles.
@@ -103,11 +122,25 @@ export function projectUV(mesh, mode, o = {}) {
   const corner = (t, k) => (src ? src[t * 3 + k] : t * 3 + k);
 
   if (mode === "planar") {
-    const ax = axisOf(o.axis ?? "auto", b), [ua, us, va, vs] = SIDE[ax][1];
-    const at = (i) => [us * pos[i * 3 + ua], vs * pos[i * 3 + va]];
-    // The picture's own box (in the sign-adjusted coordinates) to fit into 0-1 with one scale for both directions.
-    const lo = [Math.min(us * b.min[ua], us * b.max[ua]), Math.min(vs * b.min[va], vs * b.max[va])];
-    const hi = [Math.max(us * b.min[ua], us * b.max[ua]), Math.max(vs * b.min[va], vs * b.max[va])];
+    let at, lo, hi;
+    if (o.view !== undefined && o.view !== null) {
+      const { right, up } = viewBasis(o.view);
+      at = (i) => {
+        const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+        return [right[0] * x + right[1] * y + right[2] * z, up[0] * x + up[1] * y + up[2] * z];
+      };
+      lo = [Infinity, Infinity]; hi = [-Infinity, -Infinity];
+      for (let i = 0; i < n; i++) {
+        const pq = at(i);
+        for (let k = 0; k < 2; k++) { if (pq[k] < lo[k]) lo[k] = pq[k]; if (pq[k] > hi[k]) hi[k] = pq[k]; }
+      }
+    } else {
+      const ax = axisOf(o.axis ?? "auto", b), [ua, us, va, vs] = SIDE[ax][1];
+      at = (i) => [us * pos[i * 3 + ua], vs * pos[i * 3 + va]];
+      // The picture's own box (in the sign-adjusted coordinates) to fit into 0-1 with one scale for both directions.
+      lo = [Math.min(us * b.min[ua], us * b.max[ua]), Math.min(vs * b.min[va], vs * b.max[va])];
+      hi = [Math.max(us * b.min[ua], us * b.max[ua]), Math.max(vs * b.min[va], vs * b.max[va])];
+    }
     const scale = tile ? 1 / tile : 1 / Math.max(hi[0] - lo[0], hi[1] - lo[1], 1e-12);
     for (let i = 0; i < n; i++) {
       const [p, q] = at(i);
