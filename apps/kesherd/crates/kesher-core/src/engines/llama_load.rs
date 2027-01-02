@@ -9,6 +9,7 @@
 
 use std::time::Duration;
 
+use crate::engines::engine_args::Files;
 use crate::engines::llama_args::{fits, gpu_args, hybrid_args, kv_auto_choice, mtp_args, sampling_args, server_args, slot_save_args, spec_hints, speed_args, KvAuto, Speed};
 use crate::engines::llama_server::{LlamaServer, ServerStart};
 use crate::engines::llama_status::SPEED_REFUSED_NOTE;
@@ -20,6 +21,8 @@ pub struct Load<'a> {
     pub model: String,
     /// The engines folder (the slots are saved in it).
     pub dir: String,
+    /// The model folders: the only places a file an argument names may come from.
+    pub folders: Vec<std::path::PathBuf>,
     pub version: Option<&'a str>,
     /// Chats at once.
     pub parallel: u64,
@@ -38,6 +41,12 @@ pub struct Load<'a> {
     pub mtp_layers: u32,
     pub mtp_draft: Option<u32>,
     pub timeout: Duration,
+}
+
+impl Load<'_> {
+    fn files(&self) -> Files {
+        Files { models: self.folders.clone(), slots: Some(std::path::Path::new(&self.dir).join("slots")) }
+    }
 }
 
 /// What the load that worked was made with.
@@ -61,7 +70,7 @@ fn start(server: &LlamaServer, load: &Load<'_>, args: &[String], stops: u64) -> 
         if server.stops() != stops {
             return Err("Stopped while the engine was starting.".to_string());
         }
-        let start = ServerStart { program: load.program.clone(), model: load.model.clone(), args: args.to_vec(), port: None, timeout: load.timeout };
+        let start = ServerStart { program: load.program.clone(), model: load.model.clone(), args: args.to_vec(), files: load.files(), port: None, timeout: load.timeout };
         server.load(&start)?;
         if !features.is_empty() {
             server.note(&format!("speed features on: {}.", features.join(", ")));

@@ -8,10 +8,12 @@ use std::io::Read;
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::engines::app_key::{AppKey, NO_KEY};
+use crate::engines::engine_args::{self, Files};
 use crate::engines::llama_status::{self, ServerLog};
 use crate::protocol::TOKEN_ENV;
 use crate::pty::{self, kill_tree};
@@ -24,6 +26,8 @@ pub struct ServerStart {
     pub model: String,
     /// The arguments after the model, address and alias.
     pub args: Vec<String>,
+    /// Where a file named by `args` may come from ([`engine_args::check`]).
+    pub files: Files,
     /// The port asked for; `None` takes a free one.
     pub port: Option<u16>,
     /// How long it may take to answer `/health`.
@@ -118,8 +122,16 @@ pub(crate) fn free_port() -> Result<u16, String> {
     socket.local_addr().map(|a| a.port()).map_err(|e| e.to_string())
 }
 
+/// How often a server asks whether its app key still counts.
+const KEY_LOOK: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 5_000 });
+/// How many looks in a row may find no key before the server is stopped. The app renews every few seconds, so after the
+/// computer slept it hands the key over again within this.
+const KEY_MISSES: u32 = 3;
+
 #[derive(Default)]
 struct Held {
+    /// Which start this is; its watch ends with it.
+    run: u64,
     process: Option<Box<dyn ServerProcess>>,
     model: String,
     args: Vec<String>,
@@ -146,15 +158,70 @@ pub struct ServerView {
 pub struct LlamaServer {
     launch: Arc<dyn Launch>,
     loading: Mutex<()>,
-    held: Mutex<Held>,
+    held: Arc<Mutex<Held>>,
+    runs: AtomicU64,
     log: Arc<Mutex<ServerLog>>,
+    /// The app's key; `None` makes one for each start.
+    app_key: Option<Arc<AppKey>>,
     /// How many stops were asked: a load under way gives up when it grows.
     stops: AtomicU64,
 }
 
+/// The program by its whole file name: a script of the same stem is another program.
+fn is_llama_server(program: &str) -> bool {
+    let name = std::path::Path::new(program).file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    if cfg!(windows) {
+        name.eq_ignore_ascii_case("llama-server.exe") || name.eq_ignore_ascii_case("llama-server")
+    } else {
+        name == "llama-server"
+    }
+}
+
+/// Kills the process `held` had, and says so in the log.
+fn finish(held: Held, log: &Mutex<ServerLog>, reason: &str) {
+    let Some(mut process) = held.process else { return };
+    if process.exited().is_none() {
+        process.kill();
+        let why = if reason.is_empty() { "killed" } else { reason };
+        lock(log).lines.push(llama_status::ended_line(None, Some("SIGKILL"), Some(why)));
+    }
+}
+
+/// Stops the server of start `run` when the app's key it was given no longer counts: at once for another key, after
+/// [`KEY_MISSES`] looks for none.
+fn watch_key(held: Weak<Mutex<Held>>, app_key: Arc<AppKey>, log: Arc<Mutex<ServerLog>>, run: u64, given: String) {
+    thread::spawn(move || {
+        let mut missed = 0;
+        loop {
+            thread::sleep(KEY_LOOK);
+            let Some(held) = held.upgrade() else { return };
+            let mut held = lock(&held);
+            if held.run != run || held.process.is_none() {
+                return;
+            }
+            missed = match app_key.get() {
+                Some(now) if now == given => 0,
+                Some(_) => KEY_MISSES,
+                None => missed + 1,
+            };
+            if missed >= KEY_MISSES {
+                finish(std::mem::take(&mut *held), &log, "KesherAI's key no longer counts");
+                return;
+            }
+        }
+    });
+}
+
 impl LlamaServer {
     pub fn new(launch: Arc<dyn Launch>) -> Self {
-        LlamaServer { launch, loading: Mutex::new(()), held: Mutex::default(), log: Arc::default(), stops: AtomicU64::new(0) }
+        LlamaServer { launch, loading: Mutex::new(()), held: Arc::default(), runs: AtomicU64::new(0), log: Arc::default(), app_key: None, stops: AtomicU64::new(0) }
+    }
+
+    /// Asks the app's key of the engine's callers, loads nothing without one, and stops its server once that key
+    /// no longer counts.
+    pub fn with_app_key(mut self, key: Arc<AppKey>) -> Self {
+        self.app_key = Some(key);
+        self
     }
 
     /// Starts `start.model` and waits until the server answers. The same model with the same arguments is kept.
@@ -165,9 +232,18 @@ impl LlamaServer {
         if stopped() {
             return Err("Stopped while the engine was starting.".into());
         }
+        // Before anything is stopped: a start that may not be made changes nothing.
+        if !is_llama_server(&start.program) {
+            return Err("The engine's program is llama-server only.".into());
+        }
+        engine_args::check(&start.args, &start.files)?;
+        let given = match &self.app_key {
+            Some(key) => Some(key.get().ok_or(NO_KEY)?),
+            None => None,
+        };
         {
             let mut held = lock(&self.held);
-            let same = held.model == start.model && held.args == start.args && held.program == start.program;
+            let same = held.model == start.model && held.args == start.args && held.program == start.program && given.as_ref().is_none_or(|k| *k == held.key);
             if same && held.process.as_mut().is_some_and(|p| p.exited().is_none()) {
                 return Ok(());
             }
@@ -183,15 +259,20 @@ impl LlamaServer {
             Some(port) => port,
             None => free_port()?,
         };
-        let key = new_key()?;
+        let key = match given {
+            Some(key) => key,
+            None => new_key()?,
+        };
         let name = start.model.rsplit(['/', '\\']).next().unwrap_or(&start.model);
         let alias = if name.to_lowercase().ends_with(".gguf") { &name[..name.len() - 5] } else { name };
         let mut argv: Vec<String> = ["-m", &start.model, "--host", "127.0.0.1", "--port", &port.to_string(), "--alias", alias].iter().map(|s| s.to_string()).collect();
         argv.extend(start.args.iter().cloned());
         let process = self.launch.launch(&start.program, &argv, &key, self.log.clone())?;
+        let run = self.runs.fetch_add(1, Ordering::SeqCst) + 1;
         {
             let mut held = lock(&self.held);
             *held = Held {
+                run,
                 process: Some(process),
                 model: start.model.clone(),
                 args: start.args.clone(),
@@ -201,11 +282,18 @@ impl LlamaServer {
                 props_slot: None,
             };
         }
+        if let Some(app_key) = &self.app_key {
+            watch_key(Arc::downgrade(&self.held), app_key.clone(), self.log.clone(), run, key.clone());
+        }
         let deadline = Instant::now() + start.timeout;
         loop {
             if stopped() {
                 self.end("stopped");
                 return Err("Stopped while the engine was starting.".into());
+            }
+            // Taken from under the load: a stop, or the watch of the app's key.
+            if lock(&self.held).process.is_none() {
+                return Err(if stopped() { "Stopped while the engine was starting.".into() } else { NO_KEY.into() });
             }
             let ended = lock(&self.held).process.as_mut().and_then(|p| p.exited());
             if let Some(code) = ended {
@@ -253,12 +341,7 @@ impl LlamaServer {
 
     fn end(&self, reason: &str) {
         let held = std::mem::take(&mut *lock(&self.held));
-        let Some(mut process) = held.process else { return };
-        if process.exited().is_none() {
-            process.kill();
-            let why = if reason.is_empty() { "killed" } else { reason };
-            lock(&self.log).lines.push(llama_status::ended_line(None, Some("SIGKILL"), Some(why)));
-        }
+        finish(held, &self.log, reason);
     }
 
     /// The address (with `/v1`) and key of the running server; empty without one.

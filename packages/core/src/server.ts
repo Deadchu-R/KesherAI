@@ -38,6 +38,8 @@ import { askClosedChat } from "./kesherd-closed-chat.js";
 import { askKesherdFor, kesherdStoreSource } from "./kesherd-port.js";
 import { kesherdChats } from "./kesherd-chats.js";
 import { kesherdTarget } from "./kesherd-probe.js";
+import { modelsEngine } from "./kesherd-models-engine.js";
+import { LlamaEngine } from "./llamacpp.js";
 import { startKesherdStores } from "./kesherd-stores.js";
 import { machineHandedOver, startKesherdComputer } from "./kesherd-computer.js";
 import { installRustForward } from "./rust-forward.js";
@@ -380,6 +382,19 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // When each model was last loaded (PC Health's "Fix it for me": models nobody used for 30 days).
   const modelUse = new ModelUse(join(paths.root, "model-use.json"));
   const engine = buildLlamaEngine(paths, config, modelUse);
+  // Who runs the engines on the card (kesherd-models-engine.ts). Asked before anything can load; off by default.
+  const rustModels = modelsEngine({
+    config,
+    dataDir: paths.root,
+    link: () => options.kesherd,
+    worker: !!options.worker,
+    save: () => saveConfig(paths, config),
+    register: (baseUrl, apiKey) => {
+      registry.remove("llamacpp");
+      registry.add({ id: "llamacpp", type: "openai-compatible", name: "KesherAI engine (llama.cpp)", location: "local", baseUrl, apiKey });
+    },
+  });
+  if (rustModels) LlamaEngine.elsewhere = () => rustModels.hosted();
   // The local vision models for computer_find and browser_find_visual (Phase 6): their own llama.cpp slot, on the main
   // app only (a self-work worker shares the main app's graphics card and does not load a second model).
   if (!worker) {
@@ -992,6 +1007,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     devices,
     autodetected,
     saveConfig: persist,
+    ...(rustModels ? { modelsEngine: rustModels } : {}),
     translator,
     registerEngineProvider: () => {
       if (!registry.get("llamacpp")) {
@@ -2062,6 +2078,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The computer for kesherd, only once the settings hand the machine group over (kesherd-computer.ts).
   const rustComputer = startKesherdComputer({ wire: { target: kesherdTarget(config.kesherd, process.env), link: () => services.kesherd, dataDir: paths.root, name: "Computer control" }, computer, handedOver: () => machineHandedOver(config.kesherd), worker: !!options.worker });
   if (rustComputer) app.addHook("onClose", () => rustComputer.close());
+  if (rustModels) {
+    app.addHook("onClose", async () => {
+      await rustModels.close();
+      LlamaEngine.elsewhere = undefined;
+    });
+  }
   // New downloads go through kesherd while `kesherd.enabled` is on (docs/KESHERD.md, "The download run").
   downloads.external = kesherdDownloader(() => ({ config, paths, kesherd: services.kesherd }));
   // The voice programs too, while it is on (docs/KESHERD.md, "The voice runs").

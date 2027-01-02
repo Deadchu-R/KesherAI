@@ -29,6 +29,9 @@ pub(super) static GROUP: Group = Group {
         ("POST", "/api/models/harness", &[Body("modelPath")]),
         ("GET", "/api/models/harness", &[Query("path")]),
         ("POST", "/api/models/calibrate", &[Body("modelPath")]),
+        ("PUT", "/api/engines/llamacpp/settings", &[Body("draftModel")]),
+        ("POST", "/api/models/setup", &[]),
+        ("GET", "/api/models/jobs", &[]),
         // The engine's programs: the paths are inside `args`, and `engine_proc` asks `readable` for each.
         ("GET", "/v1/engine", &[]),
         ("POST", "/v1/engine", &[]),

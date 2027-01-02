@@ -26,13 +26,17 @@ pub(crate) fn switched_on(app: &Path) -> bool {
 /// Whether `path` is under `models` or a folder of `config`'s `modelFolders`: the lexical rule of `model-scan.ts`
 /// `insideAny`.
 pub(crate) fn in_model_folders(config: &Value, models: PathBuf, path: &str) -> bool {
+    inside_any(Path::new(path), &model_folders(config, models))
+}
+
+/// `models` and the folders the user added.
+pub(crate) fn model_folders(config: &Value, models: PathBuf) -> Vec<PathBuf> {
     let added = match config.get("modelFolders") {
         Some(Value::Arr(items)) => items.as_slice(),
         _ => &[],
     };
     let added = added.iter().filter_map(|f| f.get("folder")?.as_str()).filter(|f| !f.is_empty()).map(PathBuf::from);
-    let folders: Vec<PathBuf> = std::iter::once(models).chain(added).collect();
-    inside_any(Path::new(path), &folders)
+    std::iter::once(models).chain(added).collect()
 }
 
 /// [`in_model_folders`] for the app whose data folder is `app`.
