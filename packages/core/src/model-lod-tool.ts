@@ -14,7 +14,7 @@ import type { Gltf } from "./model-subdivide-tool.js";
 export interface LodApi {
   LOD_RATIOS: number[];
   LIMITS: { tris: number; minTris: number };
-  decimate(mesh: PlainMesh, ratio: number): PlainMesh & { index: Uint32Array; trisBefore: number; trisAfter: number };
+  decimate(mesh: PlainMesh, ratio: number, o?: { maxError?: number }): PlainMesh & { index: Uint32Array; trisBefore: number; trisAfter: number; stoppedEarly?: boolean };
   lodName(base: string, level: number): string;
 }
 
@@ -25,7 +25,7 @@ export const MODEL_LOD_NOTE = "model_lod makes lighter copies (LODs) of the mesh
 type GNode = NonNullable<Gltf["nodes"]>[number] & { extras?: Record<string, unknown> };
 
 /** What `lodGlb` returns. */
-export interface LodResult { bytes: Uint8Array; meshes: number; levels: Array<{ ratio: number; triangles: number }>; trisBefore: number; notes: string[] }
+export interface LodResult { bytes: Uint8Array; meshes: number; levels: Array<{ ratio: number; triangles: number; stoppedEarly?: boolean }>; trisBefore: number; notes: string[] }
 
 /**
  * Makes the LODs of a GLB.
@@ -36,11 +36,13 @@ export interface LodResult { bytes: Uint8Array; meshes: number; levels: Array<{ 
  * @param o - `ratios` (a set of LOD nodes) or `ratio` (reduce in place); `mesh`: a node or mesh name (all when empty).
  * @returns The new file and counts, or a reason it could not be done.
  */
-export function lodGlb(api: LodApi, glbApi: GlbApi, glb: Uint8Array, o: { ratios?: number[]; ratio?: number; mesh?: string }): LodResult | { error: string } {
+export function lodGlb(api: LodApi, glbApi: GlbApi, glb: Uint8Array, o: { ratios?: number[]; ratio?: number; mesh?: string; maxError?: number }): LodResult | { error: string } {
   const inPlace = o.ratio !== undefined;
   const ratios = inPlace ? [o.ratio!] : [...(o.ratios?.length ? o.ratios : api.LOD_RATIOS)].sort((a, b) => b - a);
   if (!ratios.every((r) => Number.isFinite(r) && r > 0 && r < 1)) return { error: "A ratio must be above 0 and below 1 (for example 0.5 for half of the triangles)." };
   if (ratios.length > 5) return { error: "At most 5 levels." };
+  if (o.maxError !== undefined && !(Number.isFinite(o.maxError) && o.maxError >= 0)) return { error: "maxError must be a number of 0 or more." };
+  const dopts = o.maxError !== undefined ? { maxError: o.maxError } : undefined;
   const read = glbApi.readGlb(glb);
   if (!read) return { error: "That is not a GLB file." };
   const json = read.json as unknown as Gltf & { scenes?: Array<{ nodes?: number[] }> }, nodes = (json.nodes ?? []) as GNode[];
@@ -52,7 +54,7 @@ export function lodGlb(api: LodApi, glbApi: GlbApi, glb: Uint8Array, o: { ratios
   // Per mesh: the reduced copies of its primitives (null = left alone).
   const made = new Map<number, Array<Array<PlainMesh & { index: Uint32Array }>>>();
   let trisBefore = 0;
-  const totals = ratios.map((ratio) => ({ ratio, triangles: 0 }));
+  const totals: LodResult["levels"] = ratios.map((ratio) => ({ ratio, triangles: 0 }));
   for (const m of meshes) {
     const label = json.meshes?.[m]?.name ?? `mesh ${m}`;
     const users = nodes.map((n, i) => ({ n, i })).filter((x) => x.n.mesh === m);
@@ -66,7 +68,7 @@ export function lodGlb(api: LodApi, glbApi: GlbApi, glb: Uint8Array, o: { ratios
       try {
         const before = (src.index?.length ?? src.positions.length / 3) / 3;
         trisBefore += before;
-        ratios.forEach((r, i) => { const d = api.decimate(src, r); levels[i]!.push(d); totals[i]!.triangles += d.trisAfter; });
+        ratios.forEach((r, i) => { const d = dopts ? api.decimate(src, r, dopts) : api.decimate(src, r); levels[i]!.push(d); totals[i]!.triangles += d.trisAfter; if (d.stoppedEarly) totals[i]!.stoppedEarly = true; });
       } catch (e) { notes.push(`${label}: ${e instanceof Error ? e.message : "could not be reduced"}`); fine = false; break; }
     }
     if (fine && levels[0]!.length) made.set(m, levels);
@@ -127,6 +129,7 @@ export function modelLodTool(d: ModelLodDeps): AgentTool {
           glb: { type: "string", description: "A .glb file in this chat's folder." },
           ratios: { type: "array", items: { type: "number" }, description: "Shares of the triangles for LOD1, LOD2, ... (default 0.5, 0.25, 0.1)." },
           ratio: { type: "number", description: "One share: reduce the meshes in place instead of making LOD copies." },
+          maxError: { type: "number", description: "Optional: stop reducing a level early when the next cheapest step would cost more than this quadric error (model units squared, not a share of the size), even if the ratio is not reached. The answer says which levels stopped early." },
           mesh: { type: "string", description: "The mesh or node name (every mesh when empty)." },
           out: { type: "string", description: "Name of the new .glb (default: the name with .lod.glb)." },
         },
@@ -140,11 +143,12 @@ export function modelLodTool(d: ModelLodDeps): AgentTool {
       const { lod, glb } = await d.load();
       const ratios = Array.isArray(input.ratios) ? input.ratios.map(Number) : undefined;
       const one = input.ratio === undefined || input.ratio === null ? undefined : Number(input.ratio);
-      const r = lodGlb(lod, glb, file.bytes, { ...(ratios ? { ratios } : {}), ...(one !== undefined ? { ratio: one } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}) });
+      const me = input.maxError === undefined || input.maxError === null ? undefined : Number(input.maxError);
+      const r = lodGlb(lod, glb, file.bytes, { ...(ratios ? { ratios } : {}), ...(one !== undefined ? { ratio: one } : {}), ...(me !== undefined ? { maxError: me } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}) });
       if ("error" in r) return { output: r.error };
       const saved = await saveGlbOutput(ctx, input, file, ".lod.glb", r.bytes);
       if ("output" in saved) return saved;
-      const lv = r.levels.map((l, i) => `${one !== undefined ? "reduced" : `LOD${i + 1}`} ${Math.round(l.ratio * 100)}%: ${l.triangles} triangles`).join(", ");
+      const lv = r.levels.map((l, i) => `${one !== undefined ? "reduced" : `LOD${i + 1}`} ${Math.round(l.ratio * 100)}%: ${l.triangles} triangles${l.stoppedEarly ? " (stopped early at maxError, the ratio was not reached)" : ""}`).join(", ");
       return { output: `${r.meshes} mesh${r.meshes === 1 ? "" : "es"} (${r.trisBefore} triangles): ${lv}. Saved as ${saved.rel}.${r.notes.length ? ` Left alone: ${r.notes.slice(0, 6).join("; ")}.` : ""}` };
     },
   };

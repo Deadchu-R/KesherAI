@@ -55,6 +55,20 @@ test("one ratio reduces in place; bad ratios, names and files are explained", as
   assert.match((lodGlb(api, glb, new Uint8Array(40), {}) as { error: string }).error, /not a GLB/);
 });
 
+test("maxError makes a level stop early and the answer says so", async () => {
+  const lat = 16, lon = 20, positions: number[] = [], index: number[] = [];
+  for (let i = 0; i <= lat; i++) for (let j = 0; j <= lon; j++) { const th = (i / lat) * Math.PI, ph = (j / lon) * Math.PI * 2; positions.push(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)); }
+  for (let i = 0; i < lat; i++) for (let j = 0; j < lon; j++) { const a = i * (lon + 1) + j, b = a + 1, c = a + lon + 1, d = c + 1; index.push(a, c, b, b, c, d); }
+  const src = meshGlb({ positions, index }, "Ball");
+  const plain = lodGlb(api, glb, src, { ratio: 0.1 }), capped = lodGlb(api, glb, src, { ratio: 0.1, maxError: 1e-4 });
+  assert.ok(!("error" in plain) && !("error" in capped));
+  if ("error" in plain || "error" in capped) return;
+  assert.ok(!plain.levels[0]!.stoppedEarly);
+  assert.equal(capped.levels[0]!.stoppedEarly, true);
+  assert.ok(capped.levels[0]!.triangles > plain.levels[0]!.triangles);
+  assert.match((lodGlb(api, glb, src, { maxError: -1 }) as { error: string }).error, /maxError/);
+});
+
 test("an animated node is left alone and listed", async () => {
   const src = await gridGlb();
   const read = glb.readGlb(src)!, json = read.json as unknown as Gltf;

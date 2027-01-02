@@ -67,8 +67,12 @@ function addPlane(q, v, a, b, c, d, w) {
  *
  * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
  * @param {number} ratio share of the triangles to keep, 0 to 1 (1 returns the mesh as an indexed copy, tidied)
- * @param {{keepBorders?: boolean}} [o] `keepBorders` (default true) holds open edges and texture seams in place
- * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, trisBefore: number, trisAfter: number}}
+ * @param {{keepBorders?: boolean, maxError?: number}} [o] `keepBorders` (default true) holds open edges and texture seams in place;
+ *   `maxError` (optional) stops the collapsing as soon as the cheapest next one costs more than this, even if the ratio is not
+ *   reached. It is the quadric error in model units squared (the sum of the squared distances to the planes around the
+ *   vertex, area-weighted), not a share of the mesh size; without it only the ratio decides.
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, trisBefore: number, trisAfter: number, stoppedEarly: boolean}}
+ *   `trisAfter` is how many triangles were kept; `stoppedEarly` is true when `maxError` ended the work before the ratio was reached
  * @throws {LodError} for a broken mesh, a ratio that is not a number from 0 to 1, or too many triangles
  */
 export function decimate(mesh, ratio, o = {}) {
@@ -84,6 +88,8 @@ export function decimate(mesh, ratio, o = {}) {
   if (tc > LIMITS.tris) throw new LodError("big", "Too many triangles.");
   for (let i = 0; i < idx.length; i++) if (idx[i] >= n) throw new LodError("input", "A triangle points at a missing corner.");
   const keepBorders = o.keepBorders !== false;
+  if (o.maxError !== undefined && !(o.maxError >= 0)) throw new LodError("input", "maxError must be a number of 0 or more.");
+  const maxError = o.maxError ?? Infinity;
 
   // Vertices are places (corners at the same place count as one, so a seam is not a hole); each triangle keeps its own corners.
   const w = weld(pos, n), vid = new Int32Array(n).fill(-1);
@@ -219,9 +225,11 @@ export function decimate(mesh, ratio, o = {}) {
     for (const t of vt[b]) if (!vt[a].has(t)) shift(t, b, 4, s - 1);
   };
 
+  let stoppedEarly = false;
   while (live > target && heap.size) {
-    const [, a, b, sa, sb, p] = heap.pop();
+    const [cost, a, b, sa, sb, p] = heap.pop();
     if (dead[a] || dead[b] || stamp[a] !== sa || stamp[b] !== sb) continue;
+    if (cost > maxError) { stoppedEarly = true; break; } // the heap gives the cheapest first, so every other collapse costs at least this much
     if (!ok(a, b, p)) continue;
     if (cuv) moveUv(a, b, p[3]);
     for (const t of [...vt[b]]) {
@@ -257,7 +265,7 @@ export function decimate(mesh, ratio, o = {}) {
       outIdx.push(at);
     }
   }
-  return { positions: Float32Array.from(outPos), index: Uint32Array.from(outIdx), ...(uv ? { uv: Float32Array.from(outUv) } : {}), ...(nm ? { normals: Float32Array.from(outNm) } : {}), trisBefore, trisAfter: outIdx.length / 3 };
+  return { positions: Float32Array.from(outPos), index: Uint32Array.from(outIdx), ...(uv ? { uv: Float32Array.from(outUv) } : {}), ...(nm ? { normals: Float32Array.from(outNm) } : {}), trisBefore, trisAfter: outIdx.length / 3, stoppedEarly };
 }
 
 /**
@@ -266,13 +274,14 @@ export function decimate(mesh, ratio, o = {}) {
  * @param {object} mesh the mesh (see `decimate`)
  * @param {number[]} [ratios] shares of the triangles to keep, each between 0 and 1 and smaller than the one before
  *   (default LOD_RATIOS); a ratio that gives the same triangle count as the one before is left out
+ * @param {{keepBorders?: boolean, maxError?: number}} [o] passed to `decimate` (so `maxError` applies to every level)
  * @returns {Array<{level: number, ratio: number, mesh: object}>} level 1, 2, ... (LOD0 is the caller's own mesh)
  */
-export function lodChain(mesh, ratios = LOD_RATIOS) {
+export function lodChain(mesh, ratios = LOD_RATIOS, o = {}) {
   const out = [];
   let prev = Infinity;
   for (const r of [...ratios].filter((x) => x > 0 && x < 1).sort((a, b) => b - a)) {
-    const m = decimate(mesh, r);
+    const m = decimate(mesh, r, o);
     if (m.trisAfter >= Math.min(prev, m.trisBefore)) continue;
     prev = m.trisAfter;
     out.push({ level: out.length + 1, ratio: r, mesh: m });

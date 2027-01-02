@@ -71,6 +71,18 @@ test("a sphere keeps its size and stays a closed, outward solid", () => {
   for (const i of r.index) assert.ok(i < r.positions.length / 3);
 });
 
+test("maxError stops early where the plain ratio would go further; without it nothing changes", () => {
+  const s = sphere(24, 32);
+  const plain = decimate(s, 0.1), same = decimate(s, 0.1, {}), capped = decimate(s, 0.1, { maxError: 1e-4 });
+  assert.equal(plain.stoppedEarly, false);
+  assert.deepEqual(same.index, plain.index);
+  assert.equal(capped.stoppedEarly, true);
+  assert.ok(capped.trisAfter > plain.trisAfter && capped.trisAfter < capped.trisBefore, `${capped.trisAfter} vs ${plain.trisAfter}`);
+  assert.equal(decimate(s, 0.1, { maxError: 1e9 }).trisAfter, plain.trisAfter);
+  assert.throws(() => decimate(s, 0.5, { maxError: -1 }), LodError);
+  assert.ok(lodChain(s, [0.5, 0.1], { maxError: 1e-4 }).every((l) => l.mesh.stoppedEarly));
+});
+
 test("a texture seam is held: corners with different uv stay apart", () => {
   // Two 4x4 grids side by side sharing places along x = 1 but with different uv: a seam down the middle.
   const a = grid(4), b = grid(4);
