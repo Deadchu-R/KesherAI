@@ -446,3 +446,11 @@ test("a marketplace entry that defines the plugin itself (strict: false) is inst
   assert.deepEqual(back.adds.commands.map((c) => c.command), ["inline:hi"]);
   assert.equal(back.adds.mcp.length, 1);
 });
+
+test("removing a marketplace checks the folder name", async () => {
+  const { dir, store } = await setup();
+  await mkdir(join(dir, "marketplaces", "kept"), { recursive: true });
+  await writeFile(join(dir, "marketplaces", "kept", "marketplace.json"), "{}");
+  for (const name of ["..", ".", "...", "", "UPPER"]) await assert.rejects(store.removeMarketplace(name), /No such marketplace/, name);
+  assert.equal(await readFile(join(dir, "marketplaces", "kept", "marketplace.json"), "utf8"), "{}");
+});

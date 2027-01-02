@@ -18,6 +18,7 @@ use crate::routing::Reply;
 
 include!(concat!(env!("OUT_DIR"), "/port.rs"));
 pub(crate) use usage_log::usage_log_of;
+pub(crate) use run_records::{delete as delete_run_record, write as write_run_record, Record as RunRecord};
 /// The llama.cpp routes' logic (not mounted), for its host in `engines/llama_host.rs`.
 #[cfg_attr(not(test), allow(unused_imports))]
 pub(crate) mod llama_routes {
@@ -50,6 +51,8 @@ pub(crate) use generate::{clean_inline, clean_span_answer, clean_span_partial, e
 
 /// The K38 and K39 rules a hosted chat runs through ([`crate::session_host`]).
 pub(crate) use library_history_ops::{FolderCheckpoints, Goals, OpenChat};
+pub(crate) use chat_engine::{holding as holding_turns, on_give_back};
+pub(crate) use sessions::store as chat_store;
 pub(crate) use library_turns::{answer as answer_question, approval, clear as clear_queue, edit as edit_queued, move_to as move_queued, number as match_number, regenerate, resume as resume_queue, retry, send as send_message, send_queued_now, side_answer, side_messages, stop as stop_chat, unqueue, EditRefused, Gate, LiveChat, NumberMatch, Queued, Waiting};
 pub(crate) use library_turns::PHONE_REFUSED;
 

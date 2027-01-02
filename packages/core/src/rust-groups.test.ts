@@ -59,7 +59,7 @@ test("owners: chat storage writes kesherd.sessions, and only with the main toggl
 });
 
 test("owners: the data switch writes every store that can move, and nothing else", () => {
-  const stores = ["sd-prompts", "sd-canvases", "sd-design-proposals", "sd-sheets", "sd-decks", "sd-pages", "sd-ideas", "sd-travel"];
+  const stores = ["sd-prompts", "sd-canvases", "sd-design-proposals", "sd-sheets", "sd-decks", "sd-pages", "sd-ideas", "sd-study", "sd-travel"];
   const all = (owner: string) => Object.fromEntries(stores.map((id) => [id, owner]));
   const k = settings(true);
   k.owners["settings"] = "app";

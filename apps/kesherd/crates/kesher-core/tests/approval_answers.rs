@@ -55,6 +55,8 @@ struct Card {
     ask: Option<Value>,
     settled: Option<String>,
     answered: Option<String>,
+    /// The card is in the chat's events but nothing waits for it (as after a restart).
+    gone: bool,
 }
 
 impl AskedChats for Card {
@@ -64,8 +66,11 @@ impl AskedChats for Card {
     fn outcome(&mut self, _chat: &str, _request: &str) -> Option<String> {
         self.settled.clone()
     }
-    fn approve(&mut self, _chat: &str, _request: &str, decision: &str) -> bool {
-        let waits = self.ask.is_some() && self.settled.is_none();
+    fn waiting(&mut self, _chat: &str, _request: &str) -> bool {
+        !self.gone && self.ask.is_some() && self.settled.is_none()
+    }
+    fn approve(&mut self, chat: &str, request: &str, decision: &str) -> bool {
+        let waits = self.waiting(chat, request);
         if waits {
             self.answered = Some(decision.to_string());
         }
@@ -76,10 +81,12 @@ impl AskedChats for Card {
 struct Worker {
     says: Value,
     sent: Option<Value>,
+    from_phone: Option<bool>,
 }
 
 impl SelfWork for Worker {
-    fn approve(&mut self, request: &str, decision: &str) -> Option<(u16, Option<Value>)> {
+    fn approve(&mut self, request: &str, decision: &str, from_phone: bool) -> Option<(u16, Option<Value>)> {
+        self.from_phone = Some(from_phone);
         self.sent = Some(Value::Obj(vec![("requestId".into(), Value::text(request)), ("decision".into(), Value::text(decision))]));
         let status = self.says.get("status")?.as_f64()? as u16;
         Some((status, self.says.get("body").cloned()))
@@ -89,8 +96,8 @@ impl SelfWork for Worker {
 #[test]
 fn an_inbox_answer_as_the_app_gives_it() {
     for (line, case) in part("inbox") {
-        let mut chat = Card { ask: case.get("ask").cloned(), settled: case.get("settled").and_then(Value::as_str).map(str::to_string), answered: None };
-        let mut worker = case.get("worker").map(|says| Worker { says: says.clone(), sent: None });
+        let mut chat = Card { ask: case.get("ask").cloned(), settled: case.get("settled").and_then(Value::as_str).map(str::to_string), ..Card::default() };
+        let mut worker = case.get("worker").map(|says| Worker { says: says.clone(), sent: None, from_phone: None });
         let from = From { local: case.get("remote").is_none(), block_high_risk: case.get("setting") != Some(&Value::Bool(false)) };
         let (status, body) = inbox_answer(&mut chat, worker.as_mut().map(|w| w as &mut dyn SelfWork), case.get("body").unwrap(), from);
         assert_eq!(f64::from(status), case.get("status").and_then(Value::as_f64).unwrap(), "{line}");
@@ -98,6 +105,16 @@ fn an_inbox_answer_as_the_app_gives_it() {
         assert_eq!(chat.answered.as_deref(), case.get("answered").and_then(Value::as_str), "{line}");
         let sent = worker.and_then(|w| w.sent).unwrap_or(Value::Null);
         assert_eq!(Some(&sent), case.get("sent"), "{line}");
+    }
+}
+
+#[test]
+fn a_self_work_answer_says_where_it_came_from() {
+    let body = parse(r#"{"requestId":"ask-00000001","kind":"self-work","decision":"allow"}"#);
+    for local in [true, false] {
+        let mut worker = Worker { says: parse(r#"{"status":200}"#), sent: None, from_phone: None };
+        inbox_answer(&mut Card::default(), Some(&mut worker), &body, From { local, block_high_risk: true });
+        assert_eq!(worker.from_phone, Some(!local));
     }
 }
 
@@ -150,6 +167,9 @@ fn a_hubs_answer_keeps_nothing_without_a_waiting_card_or_a_save() {
     let ask = parse(r#"{"type":"approval_request","requestId":"ask-00000001","name":"write_file","reason":"write"}"#);
     let kept = Kept::default();
     let mut chat = Card { ask: Some(ask.clone()), settled: Some("deny".into()), ..Card::default() };
+    assert_eq!(answer_from_hub(&mut chat, &kept, "c", "ask-00000001", true, Some(30.0), 0), Ok(false));
+    assert!(kept.list().is_empty() && chat.answered.is_none());
+    let mut chat = Card { ask: Some(ask.clone()), gone: true, ..Card::default() };
     assert_eq!(answer_from_hub(&mut chat, &kept, "c", "ask-00000001", true, Some(30.0), 0), Ok(false));
     assert!(kept.list().is_empty() && chat.answered.is_none());
     let mut chat = Card { ask: Some(ask), ..Card::default() };

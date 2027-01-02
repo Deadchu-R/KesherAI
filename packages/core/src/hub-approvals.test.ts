@@ -60,6 +60,14 @@ test("answers from the hub: once, deny, for a while (a sub-agent's rule is helpe
   assert.equal(danger.cfg.permissions.length, 0);
 });
 
+test("a timed rule follows the answer the card takes", async () => {
+  const chat = rig({ name: "run_command", reason: "Runs a command" });
+  const deps = { ...chat.deps, find: async () => ({ request: { name: "run_command", reason: "Runs a command" }, approve: () => false }) };
+  assert.equal(await answerFromHub(deps, "c1", "r1", "allow", 60), false);
+  assert.equal(chat.cfg.permissions.length, 0);
+  assert.equal(chat.saved(), 0);
+});
+
 test("userOnlyApproval: dangerous commands, screen control and every-time browser asks stay the user's", () => {
   assert.equal(userOnlyApproval({ tool: "run_command", reason: "This command deletes files, so it always needs your approval." }), true);
   assert.equal(userOnlyApproval({ tool: "computer_use_app", reason: "Wants Unity." }), true);

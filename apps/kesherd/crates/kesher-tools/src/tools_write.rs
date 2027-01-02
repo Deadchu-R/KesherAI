@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use kesher_base::js::{js_space, trim};
 use kesher_base::json::{Value, Wire};
@@ -203,7 +203,20 @@ pub fn preview(roots: &Roots, name: &str, input: &Value) -> Result<String, Strin
 
 /// Runs `write_file` or `edit_file`.
 pub fn run(roots: &Roots, name: &str, input: &Value) -> Result<Written, String> {
+    run_noting(roots, name, input, &mut |_, _| Ok(()))
+}
+
+/// Told a file and its text before it is written.
+pub type Note<'a> = &'a mut dyn FnMut(&Path, Option<&str>) -> Result<(), String>;
+
+/// [`run`], telling `note` the file and its text before anything is written (tools.ts `recordChange`); an error of
+/// `note` leaves the file as it was.
+///
+/// # Errors
+/// The text the model is told.
+pub fn run_noting(roots: &Roots, name: &str, input: &Value, note: Note<'_>) -> Result<Written, String> {
     let c = change(roots, name, input)?;
+    note(&c.path, c.before.as_deref())?;
     if let (true, Some(folder)) = (name == "write_file", c.path.parent()) {
         fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     }

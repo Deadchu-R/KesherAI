@@ -284,7 +284,7 @@ impl GuestFront {
                 }
                 ok(answer)
             }
-            Err(e) => error(409, e),
+            Err(e) => error(409, public_error(&e, &host.home())),
         }
     }
 

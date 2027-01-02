@@ -20,6 +20,8 @@ pub const MAX_EDITOR_MESSAGE: usize = 64 * 1024 * 1024;
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 /// The most events kept for an owner that has not taken them; more are dropped.
 const MAX_NOTES: usize = 256;
+/// The most connection notes (attached, closed) kept the same way; the oldest goes first.
+const MAX_CONNECTION_NOTES: usize = 16;
 
 /// What happened on the link and waits for its owner. The number is the connection's, counted from 1.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +40,25 @@ struct State {
     writer: Option<Arc<Mutex<TcpStream>>>,
     waiting: HashMap<String, Sender<String>>,
     notes: VecDeque<Note>,
+}
+
+impl State {
+    /// Adds an attached or closed note; connections that come and go never grow the queue.
+    fn note_connection(&mut self, note: Note) {
+        self.notes.push_back(note);
+        let connection = |n: &Note| !matches!(n, Note::Message(..));
+        if self.notes.iter().filter(|n| connection(n)).count() > MAX_CONNECTION_NOTES {
+            if let Some(oldest) = self.notes.iter().position(connection) {
+                self.notes.remove(oldest);
+            }
+        }
+    }
+
+    /// Whether an event of `bytes` still fits: by count, and all waiting events together under one message's limit.
+    fn room(&self, bytes: usize) -> bool {
+        let held: usize = self.notes.iter().map(|n| if let Note::Message(_, text) = n { text.len() } else { 0 }).sum();
+        self.notes.len() < MAX_NOTES && held.saturating_add(bytes) <= MAX_EDITOR_MESSAGE
+    }
 }
 
 /// One editor connection at a time.
@@ -87,7 +108,7 @@ impl EditorLink {
             // Dropping the senders rejects what the replaced editor was asked.
             state.waiting.clear();
             let generation = state.generation;
-            state.notes.push_back(Note::Attached(generation));
+            state.note_connection(Note::Attached(generation));
             (generation, state.writer.replace(writer.clone()))
         };
         self.noted.notify_all();
@@ -129,7 +150,7 @@ impl EditorLink {
             if state.generation == generation {
                 state.writer = None;
                 state.waiting.clear();
-                state.notes.push_back(Note::Closed(generation));
+                state.note_connection(Note::Closed(generation));
             }
         }
         self.noted.notify_all();
@@ -143,7 +164,7 @@ impl EditorLink {
             return;
         }
         if message.get("event").and_then(Value::as_str).is_some_and(|e| self.events.contains(&e)) {
-            if state.notes.len() < MAX_NOTES {
+            if state.room(text.len()) {
                 state.notes.push_back(Note::Message(generation, text));
                 self.noted.notify_all();
             }
@@ -193,5 +214,23 @@ impl EditorLink {
         let state = lock(&self.state);
         let (state, _) = self.noted.wait_timeout_while(state, timeout, |s| s.notes.is_empty()).unwrap_or_else(std::sync::PoisonError::into_inner);
         !state.notes.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waiting_notes_stay_bounded() {
+        let mut state = State::default();
+        state.notes.push_back(Note::Message(1, "x".repeat(MAX_EDITOR_MESSAGE - 1)));
+        assert!(state.room(1) && !state.room(2));
+        for generation in 1..1000 {
+            state.note_connection(Note::Attached(generation));
+        }
+        assert_eq!(state.notes.len(), MAX_CONNECTION_NOTES + 1);
+        assert_eq!(state.notes.back(), Some(&Note::Attached(999)));
+        assert!(matches!(state.notes.front(), Some(Note::Message(1, _))));
     }
 }

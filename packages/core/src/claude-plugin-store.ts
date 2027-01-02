@@ -823,8 +823,11 @@ export class ClaudePluginStore {
   /** Removes a marketplace (plugins installed from it stay). */
   async removeMarketplace(name: string): Promise<void> {
     await this.load();
+    // Only a marketplace's own folder is removed.
+    const folder = name.replace(/[^a-z0-9._-]/g, "");
+    if (/^\.*$/.test(folder)) throw new PluginError("No such marketplace.");
     this.state.marketplaces = this.state.marketplaces.filter((m) => m.name !== name);
-    await rm(join(this.dir, "marketplaces", name.replace(/[^a-z0-9._-]/g, "")), { recursive: true, force: true });
+    await rm(join(this.dir, "marketplaces", folder), { recursive: true, force: true });
     await this.save();
   }
 

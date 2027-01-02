@@ -16,14 +16,17 @@ pub trait AskedChats {
     fn ask(&mut self, chat: &str, request: &str) -> Option<Value>;
     /// The first decision of a request already answered or expired.
     fn outcome(&mut self, chat: &str, request: &str) -> Option<String>;
+    /// Whether this request's card waits for an answer now.
+    fn waiting(&mut self, chat: &str, request: &str) -> bool;
     /// Answers a waiting card; `false` when none waits.
     fn approve(&mut self, chat: &str, request: &str, decision: &str) -> bool;
 }
 
 /// The self-work run's own server.
 pub trait SelfWork {
-    /// Passes the answer on: the status and body, or `None` when it did not answer.
-    fn approve(&mut self, request: &str, decision: &str) -> Option<(u16, Option<Value>)>;
+    /// Passes the answer on: the status and body, or `None` when it did not answer. With `from_phone` the request body
+    /// says `fromPhone: true`, and the worker applies the phone rule for high-risk steps.
+    fn approve(&mut self, request: &str, decision: &str, from_phone: bool) -> Option<(u16, Option<Value>)>;
 }
 
 /// Who asks, and the setting that limits another device.
@@ -69,7 +72,7 @@ pub fn inbox_answer(chats: &mut dyn AskedChats, self_work: Option<&mut dyn SelfW
     }
     let chat = id_of(body, "conversationId");
     if let Some(worker) = self_work.filter(|_| string(body, "kind") == "self-work") {
-        return match worker.approve(&request, decision) {
+        return match worker.approve(&request, decision, !from.local) {
             None => error(502, "Self-work did not answer. Is it still running?"),
             Some((200..=299, _)) => ok(),
             Some((status, said)) => (status, said.unwrap_or_else(|| error(status, "That request is no longer waiting.").1)),
@@ -98,7 +101,7 @@ pub fn inbox_answer(chats: &mut dyn AskedChats, self_work: Option<&mut dyn SelfW
 /// The rule was not saved: the card still waits.
 pub fn answer_from_hub(chats: &mut dyn AskedChats, rules: &dyn SavedRules, chat: &str, request: &str, allow: bool, for_minutes: Option<f64>, now: u64) -> Result<bool, String> {
     let Some(ask) = chats.ask(chat, request) else { return Ok(false) };
-    if chats.outcome(chat, request).is_some() {
+    if !chats.waiting(chat, request) {
         return Ok(false);
     }
     let decision = if allow { "allow" } else { "deny" };
