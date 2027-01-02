@@ -1717,3 +1717,25 @@ test("a task run removes its own temporary folder without asking; the same delet
   assert.equal(session.isTempCleanup("c3_0"), false);
   session.approve(req.type === "approval_request" ? req.requestId : "", "deny");
 });
+
+test("an error naming tools after the model used one fails the turn; before that it answers without them and keeps why", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+  const session = (model: ModelTurn) => new AgentSession({ id: "s", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys" });
+  let n = 0;
+  const later = session(async () => {
+    if (n++ === 0) return { text: "", toolCalls: [{ id: "c1", name: "list_files", arguments: {} }] };
+    if (n === 2) throw new Error("502 upstream: tool_use ids were rejected");
+    return { text: "words only", toolCalls: [] };
+  });
+  await later.send("go");
+  await waitFor(later, (e) => e.type === "status" && (e.status === "error" || e.status === "idle"));
+  assert.equal(later.info().status, "error");
+  assert.equal(later.toolsRefusal, undefined);
+  const first = session(async (r) => {
+    if (r.tools.length) throw new Error("tools are not accepted");
+    return { text: "words only", toolCalls: [] };
+  });
+  await first.send("go");
+  await waitFor(first, (e) => e.type === "status" && (e.status === "error" || e.status === "idle"));
+  assert.equal(first.toolsRefusal, "tools are not accepted");
+});

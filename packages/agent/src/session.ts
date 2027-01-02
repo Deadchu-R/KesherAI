@@ -617,6 +617,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   /** The runs' receipts this session made (kept in memory too, for a store that fails). */
   private readonly runs = new Map<string, RunFiles>();
   private toolsUnsupported = false;
+  /** This model has called a tool: a later error naming tools is a failure, not a model without them. */
+  private toolsWorked = false;
+  /** The service's words when the tools were dropped (an unattended run that needs them fails with these). */
+  toolsRefusal?: string;
   private readonly team?: () => TeamMember[];
   private readonly toolSearch?: () => readonly string[] | undefined;
   private readonly stablePrefix?: () => boolean;
@@ -973,6 +977,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.modelId = modelId;
     this.model = model;
     this.toolsUnsupported = false;
+    this.toolsWorked = false;
+    this.toolsRefusal = undefined;
     this.onChange?.(this);
   }
 
@@ -2269,14 +2275,16 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
             result = await this.recoverBrokenFormat(conversation, abort.signal, onText);
           } else
           // Many local models reject the `tools` field. Retry once without tools.
-          if (!this.toolsUnsupported && /tool|function/i.test((err as Error).message) && !abort.signal.aborted) {
+          if (!this.toolsUnsupported && !this.toolsWorked && /tool|function/i.test((err as Error).message) && !abort.signal.aborted) {
             this.toolsUnsupported = true;
+            this.toolsRefusal = (err as Error).message.replace(/\s+/g, " ").slice(0, 200);
             this.push({ type: "note", text: "This model does not support tools, so it will answer without them (no files, commands or images)." });
             result = await this.model({ messages: conversation, tools: [] }, abort.signal, onText);
           } else throw err;
         }
         thinkingCut = false;
         result = await this.repairBrokenArguments(result, conversation, abort.signal, onText);
+        if (!quick && !gated && result.toolCalls.length) this.toolsWorked = true;
         // One id per call over the whole conversation, whatever the server numbers them (call-ids.ts).
         if (result.toolCalls.length) result = { ...result, toolCalls: uniqueCallIds(this.messages, result.toolCalls) };
         // The main model's own call (not the quick or gate model, not the tool-less last step): watch its stable prefix.

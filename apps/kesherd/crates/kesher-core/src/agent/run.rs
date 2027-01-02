@@ -127,6 +127,8 @@ fn tokens_after(error: &str, before: &str) -> f64 {
 struct Turns<'m> {
     model: &'m mut dyn ModelTurn,
     tools_unsupported: bool,
+    /// The model has called a tool: a later error naming tools is a failure, not a model without them.
+    tools_worked: bool,
     turn: u32,
     first_at: Option<Instant>,
 }
@@ -221,7 +223,7 @@ impl Turns<'_> {
             return self.ask(chat, plain, vec![], stop);
         }
         let lower = error.to_lowercase();
-        if !self.tools_unsupported && (lower.contains("tool") || lower.contains("function")) {
+        if !self.tools_unsupported && !self.tools_worked && (lower.contains("tool") || lower.contains("function")) {
             self.tools_unsupported = true;
             chat.note("This model does not support tools, so it will answer without them (no files, commands or images).");
             return self.ask(chat, conversation.to_vec(), vec![], stop);
@@ -315,7 +317,7 @@ fn shorter(chat: &mut Chat, turns: &mut Turns, options: &mut Options, mut error:
 
 fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: Limits, options: &mut Options, steers: &mut dyn FnMut() -> Vec<String>, stop: &AtomicBool) -> Result<(), String> {
     let stopped = || stop.load(Ordering::Relaxed);
-    let mut turns = Turns { model, tools_unsupported: false, turn: options.turns.as_deref().copied().unwrap_or(0), first_at: None };
+    let mut turns = Turns { model, tools_unsupported: false, tools_worked: false, turn: options.turns.as_deref().copied().unwrap_or(0), first_at: None };
     let (mut nudges, mut cut_nudged, mut reshaped, mut empty_asked) = (0, false, false, false);
     let mut nudged = BTreeSet::new();
     let mut finish_used: HashSet<&str> = HashSet::new();

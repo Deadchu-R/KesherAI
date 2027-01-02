@@ -297,6 +297,8 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
           // The turn ended while its own command still runs: the run waits for it (its end wakes the chat), for a limit
           // (a server left running would otherwise hold the run for good).
           if (commandRunning && now - (waitingSince ??= now) < COMMAND_WAIT_MS) continue;
+          // A task run without tools cannot change a file: it fails with what the service said, not "changed no files".
+          if (s.toolsRefusal) throw new Error(`The service refused the request with tools, so no file could be changed: ${s.toolsRefusal}`);
           const answer = [...events].reverse().find((e) => e.type === "assistant");
           return { text: answer && answer.type === "assistant" ? answer.text : "" };
         }
