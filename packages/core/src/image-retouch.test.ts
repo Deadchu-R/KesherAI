@@ -51,6 +51,30 @@ test("healDisc leaves the alpha alone and handles a disc at the patch edge", () 
   assert.ok(Math.abs(at(dst, W, 1, 1) - 60) < 3);
 });
 
+test("healDisc with healAlpha fills a transparent hole with opaque pixels and no dark edge; off leaves it", () => {
+  const W = 31;
+  const make = () => {
+    const d = new Uint8ClampedArray(W * W * 4);
+    for (let i = 0; i < W * W; i++) d.set([200, 120, 60, 255], i * 4);
+    for (let y = 13; y <= 17; y++) for (let x = 13; x <= 17; x++) d.set([0, 0, 0, 0], (y * W + x) * 4);
+    return d;
+  };
+  const src = new Uint8ClampedArray(W * W * 4);
+  for (let i = 0; i < W * W; i++) src.set([200, 120, 60, 255], i * 4);
+  const off = make();
+  healDisc(off, src, W, W, 15, 15, 6);
+  assert.equal(off[(15 * W + 15) * 4 + 3], 0);
+  const on = make();
+  healDisc(on, src, W, W, 15, 15, 6, true);
+  for (let y = 10; y <= 20; y++) for (let x = 10; x <= 20; x++) {
+    if ((x - 15) ** 2 + (y - 15) ** 2 > 36) continue;
+    const o = (y * W + x) * 4;
+    assert.equal(on[o + 3], 255, `alpha at ${x},${y}`);
+    assert.ok(Math.abs(on[o]! - 200) <= 3 && Math.abs(on[o + 1]! - 120) <= 3 && Math.abs(on[o + 2]! - 60) <= 3, `colour at ${x},${y}`);
+  }
+  assert.equal(on[0], 200);
+});
+
 test("spotHeal removes a dark dot from a smooth gradient and touches nothing far from it", () => {
   const W = 80, H = 60;
   const img = grey(W, H, (x, y) => 60 + x * 1.5 + y * 0.8);

@@ -50,9 +50,11 @@ export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 
  * @param cx - The disc's centre x in the patch.
  * @param cy - The disc's centre y in the patch.
  * @param r - Radius in pixels (up to {@link MAX_RADIUS}).
+ * @param healAlpha - When true the alpha is healed too, and the colour is solved premultiplied so transparent pixels do not
+ *   pull a dark fringe in. Default false: the alpha stays and the result is the same as before.
  * @returns The number of pixels healed.
  */
-export function healDisc(dst, src, pw, ph, cx, cy, r) {
+export function healDisc(dst, src, pw, ph, cx, cy, r, healAlpha = false) {
   r = Math.min(MAX_RADIUS, r);
   const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(pw - 1, Math.ceil(cx + r));
   const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(ph - 1, Math.ceil(cy + r));
@@ -64,28 +66,30 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
   const N = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const f = new Float64Array(n), rhs = new Float64Array(n), diag = new Uint8Array(n);
   const nbr = new Int32Array(n * 4).fill(-1); // neighbour inside the disc (its index), else -1
-  for (let c = 0; c < 3; c++) {
+  // With healAlpha the solver works on premultiplied floats (4 channels); otherwise directly on the bytes (3 channels).
+  const D = healAlpha ? premultiplied(dst) : dst, S = healAlpha ? premultiplied(src) : src;
+  for (let c = 0; c < (healAlpha ? 4 : 3); c++) {
     // The right-hand side: the source's gradients, plus the destination's pixels just outside the disc.
     let off = 0, offN = 0;
     for (let k = 0; k < n; k++) {
       const p = pix[k], x = p % pw, y = (p - x) / pw;
       let b = 0, cnt = 0;
-      const gp = src[p * 4 + c];
+      const gp = S[p * 4 + c];
       for (let j = 0; j < 4; j++) {
         const qx = x + N[j][0], qy = y + N[j][1];
         if (qx < 0 || qy < 0 || qx >= pw || qy >= ph) { nbr[k * 4 + j] = -1; continue; }
         cnt++;
         const q = qy * pw + qx;
-        b += gp - src[q * 4 + c];
+        b += gp - S[q * 4 + c];
         if (index[q] >= 0) nbr[k * 4 + j] = index[q];
-        else { nbr[k * 4 + j] = -1; b += dst[q * 4 + c]; off += dst[q * 4 + c] - src[q * 4 + c]; offN++; }
+        else { nbr[k * 4 + j] = -1; b += D[q * 4 + c]; off += D[q * 4 + c] - S[q * 4 + c]; offN++; }
       }
       diag[k] = cnt;
       rhs[k] = b;
     }
     // Start from the source with the rim's average colour difference added: close to the answer already.
     const shift = offN ? off / offN : 0;
-    for (let k = 0; k < n; k++) f[k] = src[pix[k] * 4 + c] + shift;
+    for (let k = 0; k < n; k++) f[k] = S[pix[k] * 4 + c] + shift;
     // Gauss-Seidel with over-relaxation until the change is under a twentieth of a level.
     const maxIter = Math.min(500, 60 + Math.round(r * 8)), w = 1.75;
     for (let it = 0; it < maxIter; it++) {
@@ -99,9 +103,28 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
       }
       if (delta < 0.05) break;
     }
-    for (let k = 0; k < n; k++) dst[pix[k] * 4 + c] = clamp255(Math.round(f[k]));
+    // Premultiplied mode keeps the floats in D until all four channels are solved, then converts back below.
+    if (healAlpha) for (let k = 0; k < n; k++) D[pix[k] * 4 + c] = f[k];
+    else for (let k = 0; k < n; k++) dst[pix[k] * 4 + c] = clamp255(Math.round(f[k]));
+  }
+  if (healAlpha) {
+    for (let k = 0; k < n; k++) {
+      const o = pix[k] * 4, a = clamp255(Math.round(D[o + 3]));
+      for (let c = 0; c < 3; c++) dst[o + c] = a ? clamp255(Math.round(Math.min(Math.max(D[o + c], 0), a) * 255 / a)) : 0;
+      dst[o + 3] = a;
+    }
   }
   return n;
+}
+
+/** The bytes as floats with the colour multiplied by alpha (0..255 scale). */
+function premultiplied(px) {
+  const out = new Float64Array(px.length);
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3];
+    out[i] = px[i] * a / 255; out[i + 1] = px[i + 1] * a / 255; out[i + 2] = px[i + 2] * a / 255; out[i + 3] = a;
+  }
+  return out;
 }
 
 /**
