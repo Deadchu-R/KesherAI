@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { CHANNELS, channelValue, curveGraph, easePath, LIMITS, advance, autoKey, samePose, animationChatMessages, clipDuration, easeAt, eulerToQuat, quatToEuler, slerp, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
+import { CHANNELS, channelValue, curveGraph, easePath, LIMITS, advance, autoKey, autoKeyMove,samePose, animationChatMessages, clipDuration, easeAt, eulerToQuat, quatToEuler, slerp, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
 
 const near = (a: number, b: number, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
 const nearAll = (a: number[], b: number[], tol = 1e-9) => a.forEach((v, i) => near(v, b[i], tol));
@@ -150,6 +150,26 @@ test("autoKey: the first change of a part with no keys also keys where it stood,
   assert.deepEqual([k[0].p[0], k[1].p[0]], [0, 4]);
   assert.equal(autoKey([], 1.5, pose(0), pose(0)).length, 0);
   assert.deepEqual(autoKey([], 0, pose(4), pose(0)).map((x: Key) => x.t), [0], "on frame 0 one key is enough");
+});
+
+test("autoKeyMove: flag off, new key, updated key, unchanged pose, keys cap", () => {
+  const keys: Key[] = setKey(setKey([], 0, pose(0), "linear"), 4, pose(10), "hold");
+  assert.equal(autoKeyMove(keys, 3, pose(0), pose(5), false), keys, "flag off: keys unchanged");
+  assert.equal(autoKeyMove(keys, 3, pose(5), pose(5), true), keys, "unchanged pose adds nothing");
+  const added: Key[] = autoKeyMove(keys, 3, pose(0), pose(5), true);
+  assert.deepEqual(added.map((k) => k.t), [0, 3, 4]);
+  assert.equal(added[1].p[0], 5);
+  assert.equal(added[1].e, "hold", "a new key takes the easing of the nearest key");
+  const held: Key[] = setKey(keys, 4, pose(10), "out");
+  const updated: Key[] = autoKeyMove(held, 4, pose(10), pose(12), true);
+  assert.equal(updated.length, 2);
+  assert.equal(updated[1].p[0], 12);
+  assert.equal(updated[1].e, "out", "an old key keeps its easing");
+  let full: Key[] = [];
+  for (let i = 0; i < LIMITS.keys; i++) full = setKey(full, i * 0.5, pose(i));
+  assert.equal(full.length, LIMITS.keys);
+  assert.equal(autoKeyMove(full, 0.25, pose(0), pose(99), true), full, "a full list gets no new key");
+  assert.equal(autoKeyMove(full, 0.5, pose(1), pose(99), true)[1].p[0], 99, "a full list still updates a key");
 });
 
 test("samePose: rotation compares as a turn, so 0 and 360 degrees match", () => {

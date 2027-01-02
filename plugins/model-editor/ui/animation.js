@@ -213,6 +213,27 @@ export function autoKey(keys, t, pose, before) {
   return setKey(next, time, pose, keys.length ? undefined : "ease");
 }
 
+/**
+ * Auto-key with the record flag (Blender's record button), for a finished move of one part. With the flag off the keys
+ * are returned unchanged. With it on, a changed transform sets or updates a key at the playhead `t`: an old key there
+ * keeps its easing, a new key takes the easing of the nearest key (default "ease"). An unchanged pose adds nothing.
+ * The keys cap and the value ranges of LIMITS are respected (a full list is returned as it is).
+ * @param {object[]} keys the part's keys
+ * @param {number} t the playhead, seconds
+ * @param {{p:number[],r:number[],s:number[]}} before the pose before the move
+ * @param {{p:number[],r:number[],s:number[]}} after the pose after the move
+ * @param {boolean} enabled the auto-key flag
+ * @returns the same list when nothing is keyed, else a new one
+ */
+export function autoKeyMove(keys, t, before, after, enabled) {
+  if (!enabled || !after || samePose(before, after)) return keys;
+  const time = keyTime(t);
+  if (keys.some((k) => k.t === time)) return setKey(keys, time, after);
+  if (!keys.length) return setKey(keys, time, after, "ease");
+  const nearest = keys.reduce((a, b) => (Math.abs(b.t - time) < Math.abs(a.t - time) ? b : a));
+  return setKey(keys, time, after, nearest.e);
+}
+
 /** The clip's length: the longer of the length chosen and the last key of any part (`lists` = every part's keys). */
 export function clipDuration(chosen, lists) {
   const last = Math.max(0, ...lists.map((ks) => ks?.[ks.length - 1]?.t ?? 0));
