@@ -94,7 +94,7 @@ pub fn json_string(value: &str) -> String {
 }
 
 /// Headers a request may carry only once: two of them could be read two ways.
-const ONCE: [&str; 6] = ["host", "authorization", "origin", "content-length", "transfer-encoding", "x-api-key"];
+const ONCE: [&str; 7] = ["host", "authorization", "origin", "content-length", "transfer-encoding", "x-api-key", crate::editor_token::TOKEN_HEADER];
 
 /// A header name: of its ASCII characters only those of an HTTP token (RFC 9110). Other letters are let through; they
 /// match no name a check reads.

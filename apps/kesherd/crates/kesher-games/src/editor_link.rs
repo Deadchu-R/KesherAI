@@ -82,6 +82,12 @@ fn shut(writer: &Mutex<TcpStream>) {
     let _ = lock(writer).shutdown(Shutdown::Both);
 }
 
+/// [`shut`] on a thread of its own: an editor that stopped reading holds its writer for up to [`WRITE_TIMEOUT`], and
+/// the caller holds the `games.owner` lock's mutex.
+fn shut_aside(writer: Arc<Mutex<TcpStream>>) {
+    thread::spawn(move || shut(&writer));
+}
+
 impl EditorLink {
     /// `editor` is its name in messages; `events` are the `event` values it sends on its own.
     pub fn new(editor: &'static str, events: &'static [&'static str]) -> Arc<EditorLink> {
@@ -107,13 +113,15 @@ impl EditorLink {
             state.generation += 1;
             // Dropping the senders rejects what the replaced editor was asked.
             state.waiting.clear();
+            // Events of the replaced editor that nobody took must not crowd out the new one's.
+            state.notes.retain(|n| !matches!(n, Note::Message(..)));
             let generation = state.generation;
             state.note_connection(Note::Attached(generation));
             (generation, state.writer.replace(writer.clone()))
         };
         self.noted.notify_all();
         if let Some(old) = old {
-            shut(&old);
+            shut_aside(old);
         }
         let (link, mut decoder) = (self.clone(), Decoder::with_max(MAX_EDITOR_MESSAGE));
         decoder.push(received);
@@ -189,7 +197,7 @@ impl EditorLink {
         };
         self.noted.notify_all();
         if let Some(old) = old {
-            shut(&old);
+            shut_aside(old);
         }
     }
 

@@ -1,5 +1,5 @@
 //! The upgrade of `GET /api/godot/ws` and `GET /api/unreal/ws` (routes/godot.ts, routes/unreal.ts, GE5.1). The editors'
-//! addons send the token of [`kesher_core::editor_token`] in its header, which the app does not ask for; the other
+//! addons send the token of [`kesher_core::editor_token`] in its header; the other
 //! checks are the app's for these two paths: this computer only (a loopback address, no
 //! tunnel or proxy header, this computer's name in `Host`, as `isLocalRequest`) and no other website's page (as
 //! `allowedOrigin`). Stricter than it: the path written any other way and the phone app's origins are refused (a

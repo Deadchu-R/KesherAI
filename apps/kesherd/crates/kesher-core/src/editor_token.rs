@@ -16,6 +16,23 @@ fn usable(token: &str) -> bool {
     token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// A token of `data` that no earlier holder has: the kept one is removed and another made. The addons read the file at
+/// every connect, so they follow it. `None` as for [`ensure`].
+pub fn renew(data: &Path) -> Option<String> {
+    remove(data)?;
+    ensure(data)
+}
+
+/// Removes the token of `data`, so the addons send none. Anything but a file under its name is left as it is (`None`).
+pub fn remove(data: &Path) -> Option<()> {
+    let path = data.join(TOKEN_FILE);
+    match fs::symlink_metadata(&path) {
+        Ok(meta) if meta.is_file() => fs::remove_file(&path).ok(),
+        Err(e) if e.kind() == ErrorKind::NotFound => Some(()),
+        _ => None,
+    }
+}
+
 /// The token of `data`, made on the first call and readable by its owner only. `None` when it cannot be kept: a link
 /// or a folder under its name is neither read nor written through.
 pub fn ensure(data: &Path) -> Option<String> {

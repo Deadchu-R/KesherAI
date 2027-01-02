@@ -55,13 +55,22 @@ impl EditorHost for KesherGames {
             Vec::new()
         };
         let mut link = links().godot.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(asked) = editor_routes::ask(method, path, body, &mut link) {
+            // The wait for the editor is outside the lock.
+            drop(link);
+            return Some(editor_answer(asked()));
+        }
         let mut spawn = |program: &Path, args: &[String], dir: &Path| {
             let _ = editor_start::start(program, args, dir);
         };
         let mut host = GodotHost { link: &mut link, editors: &editors, spawn: &mut spawn, local: false };
-        Some(match editor_routes::godot(method, path, body, &mut host)? {
-            Answer::Json(status, value) => EditorAnswer::Json(status, value),
-            Answer::Png(bytes) => EditorAnswer::Png(bytes),
-        })
+        editor_routes::godot(method, path, body, &mut host).map(editor_answer)
+    }
+}
+
+fn editor_answer(answer: Answer) -> EditorAnswer {
+    match answer {
+        Answer::Json(status, value) => EditorAnswer::Json(status, value),
+        Answer::Png(bytes) => EditorAnswer::Png(bytes),
     }
 }

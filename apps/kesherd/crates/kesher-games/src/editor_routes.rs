@@ -12,7 +12,7 @@ use kesher_core::json::Value;
 
 use super::checkpoints::Checkpoints;
 use super::godot::Editor;
-use super::godot_link::GodotLink;
+use super::godot_link::{picture, play_command, GodotLink, SCREENSHOT_TIMEOUT, TIMEOUT};
 use super::unity_link::project_key;
 
 /// What a route answers.
@@ -50,23 +50,49 @@ pub struct GodotHost<'a> {
     pub local: bool,
 }
 
+/// The rest of a route that waits for the editor; it does not borrow the link.
+pub type Asked = Box<dyn FnOnce() -> Answer + Send>;
+
+fn result(answer: Result<Value, String>) -> Answer {
+    answer.map_or_else(|e| error(409, &e), |v| Answer::Json(200, v))
+}
+
+/// One of the routes that ask the connected editor, with its command made; `None` for another method or path.
+pub fn ask(method: &str, path: &str, body: &Value, link: &mut GodotLink) -> Option<Asked> {
+    let none = Value::Obj(Vec::new());
+    Some(match (method, path) {
+        ("GET", "/api/godot/tree") => {
+            let asked = link.ask("tree", &none, TIMEOUT);
+            Box::new(move || result(asked()))
+        }
+        ("GET", "/api/godot/log") => {
+            let asked = link.ask("log", &none, TIMEOUT);
+            Box::new(move || result(asked()))
+        }
+        ("GET", "/api/godot/screenshot") => {
+            let asked = link.ask("screenshot", &none, SCREENSHOT_TIMEOUT);
+            Box::new(move || asked().and_then(|a| picture(&a)).map_or_else(|e| error(409, &e), Answer::Png))
+        }
+        ("POST", "/api/godot/play") => {
+            let action = body.get("action").and_then(Value::as_str).unwrap_or("");
+            let asked = link.ask(play_command(action), &none, TIMEOUT);
+            Box::new(move || result(asked().map(|_| object(vec![("ok", Value::Bool(true))]))))
+        }
+        _ => return None,
+    })
+}
+
 /// One of the Godot routes; `None` for another method or path. The socket is [`super::editor_upgrade`]'s.
 pub fn godot(method: &str, path: &str, body: &Value, host: &mut GodotHost<'_>) -> Option<Answer> {
-    let result = |answer: Result<Value, String>| answer.map_or_else(|e| error(409, &e), |v| Answer::Json(200, v));
-    let none = Value::Obj(Vec::new());
+    if let Some(asked) = ask(method, path, body, host.link) {
+        return Some(asked());
+    }
     Some(match (method, path) {
         ("GET", "/api/godot") => {
             let Value::Obj(mut status) = host.link.status() else { return None };
             let editors = host.editors.iter().map(|e| object(vec![("path", Value::text(e.path.to_string_lossy())), ("csharp", Value::Bool(e.csharp)), ("version", Value::text(&e.version))]));
             status.push(("editors".to_string(), Value::Arr(editors.collect())));
             Answer::Json(200, Value::Obj(status))
-        }
-        ("GET", "/api/godot/tree") => result(host.link.request("tree", &none)),
-        ("GET", "/api/godot/log") => result(host.link.request("log", &none)),
-        ("GET", "/api/godot/screenshot") => host.link.screenshot(None).map_or_else(|e| error(409, &e), Answer::Png),
-        ("POST", "/api/godot/play") => {
-            let action = body.get("action").and_then(Value::as_str).unwrap_or("");
-            result(host.link.play(action).map(|()| object(vec![("ok", Value::Bool(true))])))
         }
         ("POST", "/api/godot/connect") => {
             if !host.local {

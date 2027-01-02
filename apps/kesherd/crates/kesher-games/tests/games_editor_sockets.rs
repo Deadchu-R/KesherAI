@@ -141,6 +141,8 @@ fn an_editor_connects_only_to_the_owner_and_with_the_token() {
     // The token is not a key to anything else.
     assert_eq!(upgrade(addr, "/api/games/owner", &auth).0, 401);
 
+    assert_eq!(upgrade(addr, "/api/godot/ws", &format!("{auth}{auth}")).0, 400, "a token given twice");
+
     let (status, mut editor) = upgrade(addr, "/api/godot/ws", &auth);
     assert_eq!(status, 101);
     say(&mut editor, r#"{"event":"hello","project":"Made up","engine":"4.3","bridge":"0.1.4","projectFile":"","pid":1,"csharp":false}"#);
@@ -157,19 +159,51 @@ fn an_editor_connects_only_to_the_owner_and_with_the_token() {
     let (status, body) = playing.join().unwrap();
     assert!(status == 200 && body.ends_with(r#"{"ok":true}"#), "{body}");
 
+    // A request that waits for the editor does not hold up the others.
+    let waiting = {
+        let app = app.clone();
+        thread::spawn(move || call(addr, &app, "GET /api/godot/tree", ""))
+    };
+    let (_, command) = hear(&mut editor);
+    let id = command.split(r#""id":""#).nth(1).and_then(|rest| rest.split('"').next()).unwrap();
+    assert!(call(addr, &app, "GET /api/godot", "").1.contains(r#""connected":true"#));
+    say(&mut editor, &format!(r#"{{"id":"{id}","ok":true,"result":{{"scene":null}}}}"#));
+    assert_eq!(waiting.join().unwrap().0, 200);
+
     // Giving the lock back disconnects the editor and closes the paths again.
     assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"app"}"#).0, 200);
     assert_eq!(hear(&mut editor).0, 8);
     assert_eq!(upgrade(addr, "/api/godot/ws", &auth).0, 401);
     assert_eq!(call(addr, &app, "GET /api/godot", "").0, 503);
+    assert!(!token_file.exists(), "no token for the addons to send while the app has the group");
 
-    // The same token after a take again: the addons keep working.
+    // A new take has a new token, and the earlier one is refused; asking again while holding keeps it.
     assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"kesherd"}"#).0, 200);
-    assert_eq!(fs::read_to_string(&token_file).unwrap(), token);
+    let second = fs::read_to_string(&token_file).unwrap();
+    assert_ne!(second, token);
+    assert_eq!(upgrade(addr, "/api/godot/ws", &auth).0, 401);
+    assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"kesherd"}"#).0, 200);
+    assert_eq!(fs::read_to_string(&token_file).unwrap(), second);
+
+    // A token left by a kesherd that ended while holding the lock is replaced too, and a link is not followed.
+    assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"app"}"#).0, 200);
+    fs::write(&token_file, &token).unwrap();
+    assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"kesherd"}"#).0, 200);
+    assert_ne!(fs::read_to_string(&token_file).unwrap(), token);
+    #[cfg(unix)]
+    {
+        assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"app"}"#).0, 200);
+        let elsewhere = s.0.join("elsewhere");
+        fs::write(&elsewhere, &token).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &token_file).unwrap();
+        assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"kesherd"}"#).0, 503);
+        assert_eq!(fs::read_to_string(&elsewhere).unwrap(), token);
+        fs::remove_file(&token_file).unwrap();
+        assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"kesherd"}"#).0, 200);
+    }
 
     // A folder under the token's name: the group is not taken.
     assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"app"}"#).0, 200);
-    fs::remove_file(&token_file).unwrap();
     fs::create_dir(&token_file).unwrap();
     assert_eq!(call(addr, &app, "POST /api/games/owner", r#"{"owner":"kesherd"}"#).0, 503);
     assert!(call(addr, &app, "GET /api/games/owner", "").1.contains(r#""owner":"app""#));

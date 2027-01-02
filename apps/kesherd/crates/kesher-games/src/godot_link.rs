@@ -78,17 +78,24 @@ impl GodotLink {
         object(out)
     }
 
+    /// A command for the editor connected now, as the work that sends it and waits. The work does not borrow this
+    /// link, so a server can run it without holding its lock: other requests are not held up by a slow answer.
+    pub fn ask(&mut self, command: &str, args: &Value, timeout: Duration) -> impl FnOnce() -> Result<Value, String> + Send + 'static {
+        self.pump();
+        let prepared = if self.connected() { Ok((self.link(), self.generation, editor_command(&(self.id)(), command, args))) } else { Err(NOT_CONNECTED.to_string()) };
+        move || {
+            let (link, generation, message) = prepared?;
+            let reply = link.call(generation, &message, timeout)?;
+            match editor_message(&reply, "") {
+                Some(Incoming::Answer { result, .. }) => result,
+                _ => Err("The Godot editor could not do that.".to_string()),
+            }
+        }
+    }
+
     /// Sends a command to the editor.
     pub fn request_within(&mut self, command: &str, args: &Value, timeout: Duration) -> Result<Value, String> {
-        self.pump();
-        if !self.connected() {
-            return Err(NOT_CONNECTED.to_string());
-        }
-        let reply = self.link.call(self.generation, &editor_command(&(self.id)(), command, args), timeout)?;
-        match editor_message(&reply, "") {
-            Some(Incoming::Answer { result, .. }) => result,
-            _ => Err("The Godot editor could not do that.".to_string()),
-        }
+        self.ask(command, args, timeout)()
     }
 
     /// [`Self::request_within`] with the usual time limit (what [`super::godot::editor_tool`] asks through).
@@ -119,15 +126,13 @@ impl GodotLink {
 
     /// `POST /api/godot/play`: `stop` stops the game, anything else runs it.
     pub fn play(&mut self, action: &str) -> Result<(), String> {
-        self.request(if action == "stop" { "stop" } else { "run" }, &Value::Obj(Vec::new())).map(|_| ())
+        self.request(play_command(action), &Value::Obj(Vec::new())).map(|_| ())
     }
 
     /// The editor view as PNG bytes; `view` is `2d` or `3d`, `None` for the one shown.
     pub fn screenshot(&mut self, view: Option<&str>) -> Result<Vec<u8>, String> {
         let args = Value::Obj(view.iter().map(|v| ("view".to_string(), Value::text(*v))).collect());
-        let answer = self.request_within("screenshot", &args, SCREENSHOT_TIMEOUT)?;
-        let png = answer.get("png").and_then(Value::as_str).ok_or("The Godot editor gave no picture.")?;
-        Ok(super::unity_edit::unbase64(png))
+        picture(&self.request_within("screenshot", &args, SCREENSHOT_TIMEOUT)?)
     }
 
     /// The `godot_screenshot` tool: `keep` saves the picture as a chat asset and returns its id.
@@ -136,6 +141,21 @@ impl GodotLink {
         let id = keep(&self.screenshot(Some(view))?)?;
         Ok(object(vec![("output", Value::text("The editor view is shown to the user.")), ("assetIds", Value::Arr(vec![Value::text(id)]))]))
     }
+}
+
+/// The command of `POST /api/godot/play`'s `action`.
+pub(super) fn play_command(action: &str) -> &'static str {
+    if action == "stop" {
+        "stop"
+    } else {
+        "run"
+    }
+}
+
+/// The PNG bytes of a `screenshot` command's answer.
+pub(super) fn picture(answer: &Value) -> Result<Vec<u8>, String> {
+    let png = answer.get("png").and_then(Value::as_str).ok_or("The Godot editor gave no picture.")?;
+    Ok(super::unity_edit::unbase64(png))
 }
 
 /// The project folder, when the path given is its `project.godot`.

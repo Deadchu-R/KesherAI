@@ -114,20 +114,30 @@ fn set(request: &Request<'_>, host: &dyn Host) -> Response {
         _ => return Response::error(400, "owner is \"kesherd\" or \"app\""),
     };
     let Some(mut locks) = held() else { return Response::declined() };
+    let was_held = locks.contains_key(&data);
     if !owned {
-        // Closing the file gives the lock back; the editors go first.
-        if locks.contains_key(&data) {
-            if let Some(games) = host.games() {
-                games.close_editors();
-            }
+        if was_held {
+            give_back(&mut locks, host, &data);
         }
-        locks.remove(&data);
     } else if let Err(refused) = take(&mut locks, &data) {
         return refused;
-    } else if editor_token::ensure(&data).is_none() {
-        // Without a token no editor could connect: the group stays with the app.
-        locks.remove(&data);
-        return Response::declined();
+    } else {
+        // A new take has a new token: one an addon sent to anything else before this is of no use.
+        let token = if was_held { editor_token::ensure(&data) } else { editor_token::renew(&data) };
+        if token.is_none() {
+            // Without a token no editor could connect: the group stays with the app.
+            give_back(&mut locks, host, &data);
+            return Response::declined();
+        }
     }
     answer(owned)
+}
+
+/// Closes the editors' connections, removes their token and then gives the lock back (by closing its file).
+fn give_back(locks: &mut HashMap<PathBuf, File>, host: &dyn Host, data: &Path) {
+    if let Some(games) = host.games() {
+        games.close_editors();
+    }
+    let _ = editor_token::remove(data);
+    locks.remove(data);
 }

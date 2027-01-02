@@ -1,6 +1,6 @@
 # Security notes: Rust game links (GE), own review
 
-Written by the agent that wrote the code. It is not an independent review. Nothing here is wired or on.
+Written by the agent that wrote the code, except where a section says it had an independent review. Nothing here is on.
 
 ## Checkpoint restore (`kg/checkpoints.rs`, GE-11)
 
@@ -16,7 +16,7 @@ Open: the checks and the write are separate steps, so a program of the same user
 them could redirect one write. That program already has the user's rights. The TypeScript (`game-checkpoints.ts`) keeps
 its older behaviour for hard links and folders.
 
-## Editor sockets (`kg/editor_upgrade.rs`, `kg/editor_link.rs`, `kg/editor_host.rs`, GE5.1). Needs independent review
+## Editor sockets (`kg/editor_upgrade.rs`, `kg/editor_link.rs`, `kg/editor_host.rs`, GE5.1)
 
 `server.rs` reaches `/api/godot/ws` and `/api/unreal/ws` ahead of its bearer-token check, and only while this kesherd
 holds the `games.owner` lock of its own app folder (`port/games_owner.rs`, `admit`). Without the lock, or without the
@@ -24,15 +24,27 @@ game tools, they are paths like any other. The group is not ready, so the app ne
 
 - Let in: a loopback peer, no tunnel or proxy header, a `Host` that names this computer (DNS rebinding), no page of
   another website (`Origin`, `Sec-Fetch-Site`), and the editors' token in `x-kesher-editor` (`editor_token.rs`). A
-  header given twice is refused by the parser.
+  header given twice is refused by the parser, the token's included.
 - The token is 32 random bytes in `editor.token` in the app's data folder, readable by its owner only (on Windows: the
-  folder's rights), made when the lock is taken, kept after that, compared in constant time. A link or a folder under
-  that name is refused and the lock is not taken. The addons read the file; no new permission is asked of the user.
+  folder's rights), compared in constant time. Each new take of the lock makes a new one; giving the lock back removes
+  it. A link or a folder under that name is refused and the lock is not taken. The addons read the file at each connect;
+  no new permission is asked of the user.
 - Giving the lock back closes the editors' connections, under the same mutex that lets one in.
+- A route that waits for the editor waits outside the link's lock, so other requests are answered meanwhile.
 - One editor of each kind at a time; messages have a size limit, waiting events have a count limit.
-- The app (TypeScript) does not ask for the token: its two paths behave as before.
+- The app's (TypeScript) two paths are unchanged.
 
-Not checked: the two addons were not run in Godot or Unreal.
+### Independent review (2.1.2027): pass, for the kesherd side on this branch
+
+Reviewed: `kc/editor_token.rs`, `kc/port/games_owner.rs`, `kc/port/games_live.rs`, the hand-off in `kc/server.rs`,
+`kg/editor_upgrade.rs`, `kg/editor_link.rs`, `kg/editor_host.rs`, and the token code of both addons (read only). Changed
+in the review, with tests: the token's renewal and removal, the repeated token header, the wait outside the lock,
+closing a replaced connection on its own thread.
+
+Not covered: the group stays not ready, and this is no pass for switch b. The two addons were not run in Godot or
+Unreal. Both kept their version numbers: a Godot project gets the new script when it is connected again, and an Unreal
+plugin already built for an engine is used as it is. Switch
+b needs new versions and a check in both editors.
 
 ## Starting an editor (`kg/editor_start.rs`)
 
@@ -58,4 +70,4 @@ For a reviewer (not the author):
 - The gap between the link check and the open (a program of the same user could swap the file).
 - Switch b must not move the group while the answer's `closed` list is not empty. The app cannot test an OS lock
   itself, so it must ask kesherd and, when it holds the lock, ask for it back before writing.
-- Who is let onto the editors' sockets (`kesher-games/tests/games_editor_sockets.rs`).
+- Who is let onto the editors' sockets and how long the token lasts (`kesher-games/tests/games_editor_sockets.rs`).
