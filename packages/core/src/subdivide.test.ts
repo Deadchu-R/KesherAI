@@ -91,3 +91,24 @@ test("edge creases: a fully creased cube keeps its corners and volume, and the c
   // Every corner of the sharp result lies on the cube's surface.
   for (let i = 0; i < sharp.positions.length; i += 3) assert.ok([0, 1, 2].some((k) => sharp.positions[i + k] === 0 || sharp.positions[i + k] === 1));
 });
+
+test("partial crease weights: 1 is the sharp result, 0 is no crease, 0.5 lies between", async () => {
+  const { creasePairs, subdivide: sd } = await import("../../../plugins/model-editor/ui/subdivide.js");
+  const { sharpEdges } = await import("../../../plugins/model-editor/ui/bevel.js");
+  const { positions, index } = cube();
+  const creases = creasePairs(sharpEdges({ positions, index }, 30), 8);
+  const at = (wt: number | undefined) => sd({ positions, index, creases, ...(wt === undefined ? {} : { weights: creases.map(() => wt) }) }, 1);
+  const none = sd({ positions, index }, 1), full = at(undefined);
+  assert.deepEqual(Array.from(at(1).positions), Array.from(full.positions));
+  assert.deepEqual(Array.from(at(0).positions), Array.from(none.positions));
+  assert.equal(at(0).creases, undefined);
+  const half = at(0.5);
+  for (let i = 0; i < full.positions.length; i++) {
+    const lo = Math.min(none.positions[i], full.positions[i]) - 1e-6, hi = Math.max(none.positions[i], full.positions[i]) + 1e-6;
+    assert.ok(half.positions[i] >= lo && half.positions[i] <= hi);
+  }
+  assert.ok(half.positions.some((v: number, i: number) => Math.abs(v - none.positions[i]) > 1e-4 && Math.abs(v - full.positions[i]) > 1e-4));
+  assert.equal(half.weights.length, half.creases.length);
+  assert.ok(half.weights.every((x: number) => x === 0.25));
+  assert.equal(full.weights, undefined);
+});
