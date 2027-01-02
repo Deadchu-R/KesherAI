@@ -5824,3 +5824,15 @@ them back adds memory.
 
 **Suggestion (the owner decides).** 34 MB at rest and no faster opening do not pay for rebuilding the list above. The
 larger items are the server (about 120 MB) and the web engine (about 110 MB), which a change of shell does not remove.
+
+## 2026-12-28
+
+### Plugin sandbox on Windows (category 8, C1)
+Question: can plugin MCP servers and hooks run sandboxed on Windows with only what Windows has, like bwrap (Linux) and sandbox-exec (macOS)?
+- Restricted token / low integrity: `CreateRestrictedToken` + `CreateProcessAsUser` are Win32 API calls. No built-in command does it, and Node's `child_process` cannot set a token. The built-in file-label tools only label files; they do not start a process at low integrity.
+- AppContainer: also only through `CreateProcess` attributes (native code). No built-in launcher.
+- Job object: limits memory, process count and lifetime, but does not hide folders or turn the network off, so it cannot meet the rules (no ~/.ssh, ~/.claude, data folder; network off).
+- PowerShell `Add-Type` with C# P/Invoke could call the APIs, but it compiles code at run time, cannot be verified on the build machines, and is a fragile security boundary. Not chosen.
+- Windows Sandbox / Hyper-V: needs an edition feature and a VM; not a per-plugin wrapper.
+- Options (Roee decides): a small native helper in the Rust core (new code, no download), or a restricted-token launcher dependency.
+Decision: no way works without native code, a new dependency or a download. `win32` stays `none("unsupported-os")` with a clearer `detail` text (`WINDOWS_UNSUPPORTED_DETAIL`); the card keeps the "not sandboxed" badge. Linux and macOS plans are unchanged.
