@@ -51,6 +51,38 @@ test("healDisc leaves the alpha alone and handles a disc at the patch edge", () 
   assert.ok(Math.abs(at(dst, W, 1, 1) - 60) < 3);
 });
 
+test("healDisc with alpha on an opaque picture gives the same bytes as RGB-only", () => {
+  const W = 41;
+  const mk = () => grey(W, W, (x, y) => 100 + ((x * 3 + y) % 7));
+  const src = grey(W, W, (x, y) => 180 + (((x + y) % 4) - 1.5) * 6);
+  const a = mk(), b = mk();
+  healDisc(a, src, W, W, 20, 20, 10);
+  healDisc(b, src, W, W, 20, 20, 10, { alpha: true });
+  assert.deepEqual(Array.from(b), Array.from(a));
+});
+
+test("healDisc with alpha fills a hole in a semi-transparent layer from the alpha around it", () => {
+  const W = 41;
+  const dst = grey(W, W, () => 100), src = grey(W, W, () => 100);
+  for (let i = 3; i < dst.length; i += 4) { dst[i] = 128; src[i] = 128; }
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if ((x - 20) ** 2 + (y - 20) ** 2 <= 16) dst[(y * W + x) * 4 + 3] = 0;
+  healDisc(dst, src, W, W, 20, 20, 10, { alpha: true });
+  assert.ok(Math.abs(dst[(20 * W + 20) * 4 + 3]! - 128) <= 1);
+  assert.ok(Math.abs(at(dst, W, 20, 20) - 100) <= 1);
+});
+
+test("healDisc with alpha takes no hidden colour from transparent source pixels", () => {
+  const W = 41;
+  const dst = grey(W, W, () => 100), src = grey(W, W, () => 255);
+  for (let i = 3; i < dst.length; i += 4) dst[i] = 255;
+  for (let i = 3; i < src.length; i += 4) src[i] = 0; // fully transparent, bright hidden colour
+  healDisc(dst, src, W, W, 20, 20, 10, { alpha: true });
+  assert.equal(at(dst, W, 0, 0), 100);
+  // The alpha level comes from the destination's rim; the colour is the destination's 100, not the source's hidden 255.
+  assert.ok(Math.abs(dst[(20 * W + 20) * 4 + 3]! - 255) <= 1);
+  assert.ok(Math.abs(at(dst, W, 20, 20) - 100) <= 2, `colour ${at(dst, W, 20, 20)}`);
+});
+
 test("spotHeal removes a dark dot from a smooth gradient and touches nothing far from it", () => {
   const W = 80, H = 60;
   const img = grey(W, H, (x, y) => 60 + x * 1.5 + y * 0.8);
