@@ -317,3 +317,39 @@ test("mirrorBones copies a bone's keys mirrored: the copy's pose is the reflecti
   const two = poseVertex([-1.5, 0.3, 0.2], [1, 0, 0, 0], [1, 0, 0, 0], bones, poses, whole);
   flip(one).forEach((v, i) => assert.ok(Math.abs(v - two[i]) < 1e-6, `${v} ${two[i]}`));
 });
+
+// ---------- scale: a bone's scale about its head, inherited by children, and the GLB scale channel ----------
+test("a bone's scale doubles a weighted vertex's distance from the head and a child inherits it", () => {
+  const bones = chain();
+  const one = [1, 1, 1, 1].map((_, k) => (k === 0 ? 1 : 0));
+  // Hip scale 2 (a number): a point on the hip, 1 away from its head at the origin, goes 2 away.
+  const hip = poseVertex([0, 1, 0], [0, 0, 0, 0], one, bones, [{ q: [0, 0, 0, 1], t: [0, 0, 0], s: 2 }]);
+  assert.deepEqual(hip.map((v: number) => Math.round(v * 1e6) / 1e6), [0, 2, 0]);
+  // The knee (child, no pose of its own) follows: a point on it, 1 above its head at y=1, lands at y = 2 + 2.
+  const child = poseVertex([0, 2, 0], [1, 0, 0, 0], one, bones, [{ q: [0, 0, 0, 1], t: [0, 0, 0], s: [2, 2, 2] }, undefined, undefined]);
+  assert.deepEqual(child.map((v: number) => Math.round(v * 1e6) / 1e6), [0, 4, 0]);
+  // A pose without scale (or scale 1) leaves worldPoses without a matrix.
+  assert.equal("m" in worldPoses(bones, [{ q: [0, 0, 0, 1], t: [0, 0, 0], s: 1 }])[0], false);
+});
+
+test("poseSkin rotates given normals with the bones and leaves them out otherwise", () => {
+  const bones = bend(), rest = new Float32Array([1, 0, 0]), sk = skinWeights(bones, rest);
+  const posed = poseSkin(rest, sk.joints, sk.weights, bones, bonePoses(bones, 1), new Float32Array([1, 0, 0])) as Float32Array & { normals?: Float32Array };
+  assert.ok(Math.abs(posed.normals![0]) < 1e-5 && Math.abs(posed.normals![1] - 1) < 1e-5);
+  assert.equal((poseSkin(rest, sk.joints, sk.weights, bones, []) as { normals?: unknown }).normals, undefined);
+});
+
+test("the GLB gets a scale channel only for bones with scale keys", () => {
+  const scaled = cleanBones([{ id: "a", head: [0, 0, 0], tail: [0, 1, 0], anim: [{ t: 0, s: [1, 1, 1] }, { t: 1, s: [2, 2, 2], e: "linear" }] }]);
+  assert.deepEqual(bonePoses(scaled, 1)[0].s, [2, 2, 2]);
+  const back = readGlb(addSkinToGlb(triangleGlb({ extras: { kesherSkin: { m: IDENTITY } } }).glb, scaled, { duration: 1, fps: 10 }))!;
+  const anim = back.json.animations[0];
+  assert.deepEqual(anim.channels.map((c: { target: { path: string } }) => c.target.path), ["translation", "rotation", "scale"]);
+  const acc = back.json.accessors[anim.samplers[2].output];
+  assert.deepEqual([acc.type, acc.count], ["VEC3", 11]);
+  assert.deepEqual(floats(back.bin, back.json.bufferViews[acc.bufferView].byteOffset, 33).slice(-3), [2, 2, 2]);
+  // Keys that never leave scale 1 write no scale channel.
+  const flat = cleanBones([{ id: "a", head: [0, 0, 0], tail: [0, 1, 0], anim: [{ t: 0, r: [0, 0, 0] }, { t: 1, r: [0, 0, 90], e: "linear" }] }]);
+  const plain = readGlb(addSkinToGlb(triangleGlb({ extras: { kesherSkin: { m: IDENTITY } } }).glb, flat, { duration: 1, fps: 10 }))!;
+  assert.equal(plain.json.animations[0].channels.length, 2);
+});
