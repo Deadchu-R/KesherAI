@@ -657,6 +657,9 @@ test("an outside agent's turn shows its text, steps and diff, and its approval q
     external: {
       turn: async (text, io) => {
         io.text(`On it: ${text}. `);
+        const plan = [{ content: "Edit a.ts", status: "in_progress" }, { content: "Check", status: "pending" }];
+        io.plan(plan);
+        io.plan(plan);
         io.tool({ id: "t1", name: "Edit a.ts" });
         const d = await io.approve({ callId: "t1", name: "Edit a.ts", preview: "a → b", reason: "Antigravity asks first." });
         io.tool({ id: "t1", name: "Edit a.ts", ok: d !== "deny", output: d, diff: "-a\n+b" });
@@ -672,7 +675,9 @@ test("an outside agent's turn shows its text, steps and diff, and its approval q
   assert.equal(s.approve(req.requestId, "allow"), true);
   await waitFor(s, (e) => e.type === "status" && e.status === "idle");
   const kinds = s.events.map((e) => e.type).filter((t) => t !== "status");
-  assert.deepEqual(kinds, ["user", "tool_call", "approval_request", "approval_result", "tool_result", "assistant"]);
+  assert.deepEqual(kinds, ["user", "todo", "tool_call", "approval_request", "approval_result", "tool_result", "assistant"]);
+  // The agent's plan is the chat's task list (the card), once while it does not change.
+  assert.deepEqual((s.events.find((e) => e.type === "todo") as Extract<AgentEvent, { type: "todo" }>).items, [{ id: "1", title: "Edit a.ts", state: "in_progress" }, { id: "2", title: "Check", state: "pending" }]);
   const result = s.events.find((e) => e.type === "tool_result") as Extract<AgentEvent, { type: "tool_result" }>;
   assert.equal(result.ok, true);
   assert.equal(result.diff, "-a\n+b");

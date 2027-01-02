@@ -68,7 +68,7 @@ export function outsideAgent(modelId: string, workspace: string | undefined, sta
     update: (u: AcpUpdate) => {
       if (!io) return;
       if (u.kind === "text") io.text(u.text);
-      else if (u.kind === "plan") io.plan(u.entries.map((e) => `${e.status === "completed" ? "✓" : e.status === "in_progress" ? "▸" : "○"} ${e.content}`).join("\n"));
+      else if (u.kind === "plan") io.plan(u.entries);
       else if (u.kind === "tool") {
         const st = steps.get(u.id) ?? { name: u.title || u.toolKind || "step" };
         if (u.title) st.name = u.title;

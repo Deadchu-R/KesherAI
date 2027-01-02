@@ -1,7 +1,7 @@
 /**
  * The chat's live task list (as Claude's TaskCreate/TaskUpdate and TodoWrite): the agent writes a short list of the
  * steps of the current job with the `todo` tool and marks each one as it goes; the chat shows it as a checklist card
- * ("✅ done · 🔄 now · ⬜ next") and the turn's status line counts it ("3/7"). One list per chat: the newest `todo`
+ * (done steps ticked, the current one highlighted, the next ones open) and the turn's status line counts it ("3/7"). One list per chat: the newest `todo`
  * event holds the whole list, so it is saved with the chat's events and comes back when the chat is opened again.
  * Pure helpers, used by the agent loop (session.ts), its tool reply, and the page's card (TodoCard.tsx).
  */
@@ -72,6 +72,19 @@ export function applyTodo(prev, input) {
     if (input.items === undefined && input.set === undefined)
         return { error: 'todo needs "items" (the whole list) or "set" (state changes by id).' };
     return { items };
+}
+/**
+ * An outside agent's plan (ACP `plan` entries) as the chat's list. Every entry is kept: the agent wrote it, not a weak
+ * local model.
+ *
+ * @param entries - The plan's entries, each with its text and its status ("pending", "in_progress", "completed").
+ * @returns The list; entries without text are left out.
+ */
+export function planItems(entries) {
+    return entries
+        .map((e) => ({ title: text(e.content), state: todoState(e.status) ?? "pending" }))
+        .filter((e) => e.title)
+        .map((e, n) => ({ id: String(n + 1), ...e }));
 }
 /**
  * Counts the list for the card's header and the status line.
