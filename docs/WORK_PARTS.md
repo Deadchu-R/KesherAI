@@ -599,7 +599,7 @@ comments screen (`web/FigmaComments.tsx`).
 |---|---|---|---|---|---|---|---|
 | O1 | A chat in the phone app that runs on the phone and talks to the hub | `apps/android/www` (new page), `apps/hub/src` | - | lists what runs, adds and runs a task with the PC off | 12 | 1 | C |
 | O2 | History sync and phone log through the hub when away | `apps/hub/src`, `apps/hub/page`, the core history sync, `apps/android/www/phone-log.js` | O1 (same hub files) | sealed end to end; the hub only relays | 8 | 1 | C |
-| O3 | Paired devices: a devices card and token change after "revoke" | `web/AccessLogSection.tsx`, core pairing routes | - | a revoked device cannot come back (test) | 4 | 1 | C |
+| O3 | Paired devices: a devices card and token change after "revoke" | `web/AccessLogSection.tsx`, core pairing routes | - | a revoked device cannot come back (test) | 4 | 1 | C | core side done: revoke removes the key, changes the shared token and blocks the name/address; the old token is refused and a new key comes only from an allowed pairing (`routes/remote-devices.test.ts`); devices card in web is left |
 
 **Waits for the owner:** HB-4 sign-in decision; HB-3 on a fresh Cloudflare account; hub and phone checks.
 

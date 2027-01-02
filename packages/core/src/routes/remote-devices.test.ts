@@ -7,6 +7,7 @@ import { DeviceKeys, type BlockedDevice, type DeviceKey } from "../device-keys.j
 import { registerRemoteAuth } from "../auth.js";
 import type { KesherServices } from "../services.js";
 import { remoteDeviceRoutes } from "./remote-devices.js";
+import { pairRoutes } from "./pair.js";
 import type { AccessLog } from "../access-log.js";
 
 test("Revoke link: the old key is refused, a live stream closes within 200 ms, and the device cannot trade the shared token back silently", async () => {
@@ -87,5 +88,52 @@ test("Revoke link: the old key is refused, a live stream closes within 200 ms, a
   assert.equal(keys.isBlocked("Test phone", undefined), false);
   // Revoking a device that is gone already says so.
   assert.equal((await app.inject({ method: "POST", url: `/api/remote/devices/${id}/revoke`, headers: { host: "127.0.0.1:7420" } })).statusCode, 404);
+  await app.close();
+});
+
+test("Revoked device: its old key is refused on every route, and a new key comes only from a pairing the user allows", async () => {
+  const devices: DeviceKey[] = [];
+  const blocked: BlockedDevice[] = [];
+  const keys = new DeviceKeys(() => devices, async () => undefined, () => blocked);
+  const oldKey = await keys.issue("Old phone");
+  const id = devices[0]!.id;
+  const s = { saveConfig: async () => undefined, config: { port: 7420, remote: { enabled: true, token: "the-shared-token-123", devices, blocked, anywhereDevicesOnly: false, anywhereIdleDays: 0 } }, deviceKeys: keys, notifier: { send: async () => undefined }, tunnel: { status: () => ({}) } } as unknown as KesherServices;
+  const app = Fastify();
+  registerRemoteAuth(app, () => s.config.remote.token, {}, undefined, {
+    find: (k) => keys.find(k),
+    seen: (d, a) => keys.seen(d as DeviceKey, a),
+    devicesOnly: () => false,
+    idleDays: () => 0,
+    track: (i, req, res) => keys.track(i, req, res),
+  });
+  app.get("/api/test-ping", async () => ({ ok: true }));
+  await remoteDeviceRoutes(app, s, keys, { list: () => [], clear: async () => undefined } as unknown as AccessLog);
+  await pairRoutes(app, s);
+  const lan = (auth?: string) => ({ host: "192.168.1.2:7420", ...(auth ? { authorization: `Bearer ${auth}` } : {}) });
+  const phone = "192.168.1.50";
+  const computer = { host: "127.0.0.1:7420" };
+
+  assert.equal((await app.inject({ url: "/api/test-ping", remoteAddress: phone, headers: lan(oldKey) })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: `/api/remote/devices/${id}/revoke`, headers: computer })).statusCode, 200);
+  // The old key and the old shared token are refused.
+  assert.equal((await app.inject({ url: "/api/test-ping", remoteAddress: phone, headers: lan(oldKey) })).statusCode, 401);
+  assert.equal((await app.inject({ url: "/api/test-ping", remoteAddress: phone, headers: lan("the-shared-token-123") })).statusCode, 401);
+
+  // A new pairing request is marked as blocked, and nothing is handed out until the user allows it.
+  const asked = await app.inject({ method: "POST", url: "/api/pair", remoteAddress: phone, headers: lan(), payload: { device: "Old phone" } });
+  assert.equal(asked.statusCode, 200);
+  const pid = (asked.json() as { id: string }).id;
+  const waiting = await app.inject({ url: "/api/pair", headers: computer });
+  assert.equal((waiting.json() as Array<{ blocked?: boolean }>)[0]?.blocked, true);
+  assert.equal((await app.inject({ url: `/api/pair/${pid}`, remoteAddress: phone, headers: lan() })).json<{ state: string }>().state, "pending");
+  assert.equal(devices.length, 0);
+
+  // The user allows it: the phone gets a new key that works; the old one stays dead.
+  assert.equal((await app.inject({ method: "POST", url: `/api/pair/${pid}`, headers: computer, payload: { allow: true } })).statusCode, 200);
+  const got = (await app.inject({ url: `/api/pair/${pid}`, remoteAddress: phone, headers: lan() })).json<{ state: string; token: string }>();
+  assert.equal(got.state, "allowed");
+  assert.notEqual(got.token, oldKey);
+  assert.equal((await app.inject({ url: "/api/test-ping", remoteAddress: phone, headers: lan(got.token) })).statusCode, 200);
+  assert.equal((await app.inject({ url: "/api/test-ping", remoteAddress: phone, headers: lan(oldKey) })).statusCode, 401);
   await app.close();
 });
