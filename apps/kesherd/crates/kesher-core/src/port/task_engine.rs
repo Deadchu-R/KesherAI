@@ -24,7 +24,7 @@ pub(crate) const BY: &str = "x-kesher-by";
 /// app's own code on this computer (docs, "Calls into the engine that are not in routes").
 const METHODS: &[&str] = &[
     "addResearchTasks", "agQuotaSummary", "askMessage", "busyNow", "cancelMessage", "chatCodeAdd", "chatCodeCheck", "chatCodeLeases",
-    "chatCodeQueue", "chatCodeReoffer", "chatCodeRelease", "chatCodeSubmit", "chatCodeView", "ciFix", "claudeIdle", "cleanForSpace",
+    "chatCodeQueue", "chatCodeReoffer", "chatCodeRelease", "chatCodeSubmit", "chatCodeView", "ciFix", "claudeIdle", "cleanForSpace", "coderLog", "coderStep",
     "dispatchLogRows", "dispatchPreview", "dispatchStats", "docFiles", "dropResearch", "executorOpen", "flushCommits", "fromDrive",
     "fromHub", "handToChat", "lastCleanup", "limitsView", "list", "localQueuedCount", "modelNames", "openAsks", "openSteps",
     "quotaMoves", "recheckSensitivity", "recordClaudeQuota", "recordResearch", "recoverForChat", "releaseLocalQueue", "releaseStuckBusy", "repoFolder",
