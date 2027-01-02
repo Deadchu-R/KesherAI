@@ -319,6 +319,13 @@
       "response": { "calls": [{ "id": "number", "name": "string" }] }
     },
     {
+      "id": "turn-keys",
+      "method": "POST",
+      "path": "/v1/turn-keys",
+      "doc": "{\"hello\"?, \"keys\"?: [{\"id\", \"type\", \"baseUrl\"?, \"key\"}], \"bye\"?}: the model connections' keys for the hosted chats, held in memory only and dropped after a goodbye, 10 s of silence or the turns given back. It never waits. 503 unless kesherd holds the chat turns. Content-Length up to 2 MiB.",
+      "response": { "calls": [{ "id": "number", "name": "string" }] }
+    },
+    {
       "id": "computer",
       "method": "POST",
       "path": "/v1/computer",

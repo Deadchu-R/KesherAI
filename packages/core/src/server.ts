@@ -44,6 +44,8 @@ import { startKesherdStores } from "./kesherd-stores.js";
 import { machineHandedOver, startKesherdComputer } from "./kesherd-computer.js";
 import { installRustForward } from "./rust-forward.js";
 import { HostedTurns } from "./hosted-turns.js";
+import { handedKeys } from "./kesherd-keys.js";
+import { whyNotAskable } from "./kesherd-turn-keys.js";
 import { takeGameShot } from "./routes/game.js";
 import { turns } from "./rust-groups/turns.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
@@ -903,6 +905,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     dataDir: paths.root,
     link: () => services.kesherd ?? options.kesherd,
     ready: options.turnsReady ?? turns.ready,
+    providerKeys: () => handedKeys(config.providers),
+    askable: (modelId) => whyNotAskable(modelId, config.providers, managedPolicy(paths.root) ?? config.business),
     worker: !!worker,
     hookCount: () => claudePlugins.hookCommands().length,
     chat: (id) => library.getConversation(id),

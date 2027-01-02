@@ -4,6 +4,7 @@ use crate::guard::{Group, FOLDER, Src::{Body, Inside}};
 
 pub(super) static GROUP: Group = Group {
     owns: &[
+        "/v1/turn-keys",
         "/v1/turns",
         "/api/turns",
         "/api/conversations/:id/worktree",
@@ -40,6 +41,8 @@ pub(super) static GROUP: Group = Group {
         ("POST", "/api/turns/owner", &[]),
         // A hosted chat (`port/turn_chats.rs`), only under the same lock: named by id in the data folder. A message's
         // chat folder comes in the header, and the route asks that the chat's own folder is that one.
+        // The app hands over the model keys while kesherd holds the turns (`endpoints/turn_keys.rs`): no path is taken.
+        ("POST", "/v1/turn-keys", &[]),
         ("GET", "/api/turns/chats/:id", &[]),
         ("POST", "/api/turns/chats/:id/messages", &[FOLDER]),
         ("POST", "/api/turns/chats/:id/stop", &[]),
