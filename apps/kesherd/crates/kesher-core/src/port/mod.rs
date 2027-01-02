@@ -28,6 +28,7 @@ pub(crate) use work_owner::{may_run as work_may_run, seat as seat_work_owner};
 pub(crate) use autonomy::seat as seat_autonomy;
 pub(crate) use routines::seat as seat_routines;
 pub(crate) use lead_morning::seat as seat_morning;
+pub(crate) use work_cards::seat as seat_work_cards;
 
 /// The guest, share, room and lock rules [`crate::guest_front`] is built on.
 pub(crate) use chat_typing::Typing;

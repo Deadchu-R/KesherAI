@@ -75,6 +75,10 @@ pub const CALLS: &[(&str, Closed)] = &[
     ("routine.state", Closed::Fail),
     ("routine.discard", Closed::Keep),
     ("routine.telegram", Closed::Keep),
+    // The lead's life sign and start, and the areas of the resume card (`work/lead_calls.rs`).
+    ("lead.lastSeen", Closed::Fail),
+    ("lead.wake", Closed::Fail),
+    ("resume.area", Closed::Fail),
 ];
 
 /// A secret held in memory: `Debug` never shows it, and nothing writes it.

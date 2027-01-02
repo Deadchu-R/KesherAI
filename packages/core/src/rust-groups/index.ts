@@ -27,6 +27,7 @@ export interface RustGroupState {
   id: string;
   he: string;
   en: string;
+  /** Can be used: its switch is built and what it depends on can be turned on. */
   ready: boolean;
   /** It has a switch of its own: ready (or on, so it can be turned off), and not moved by the main toggle. */
   switchable: boolean;
@@ -41,8 +42,13 @@ export interface RustGroupState {
  * @returns Every group, with whether the settings have it on: never while the main toggle is off.
  */
 export function rustGroupStates(kesherd: KesherdSettings, settings: SlotSettings = { taskInbox: {} }): RustGroupState[] {
-  return RUST_GROUPS.map(({ id, he, en, ready, dependsOn, on }) => {
-    const isOn = kesherd.enabled && on?.(kesherd, settings) === true;
+  const onNow = (slot: RustGroupSlot) => kesherd.enabled && slot.on?.(kesherd, settings) === true;
+  /** Ready, and so is each group it waits for, unless that one is on already. */
+  const offered = (slot: RustGroupSlot): boolean => slot.ready && slot.dependsOn.every((d) => RUST_GROUPS.some((s) => s.id === d && (onNow(s) || offered(s))));
+  return RUST_GROUPS.map((slot) => {
+    const { id, he, en, dependsOn } = slot;
+    const ready = offered(slot);
+    const isOn = onNow(slot);
     return { id, he, en, ready, switchable: id !== "helpers" && (ready || isOn), dependsOn, on: isOn };
   });
 }

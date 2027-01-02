@@ -290,7 +290,7 @@ export interface KesherServices {
   /** Set while KesherAI restarts (the tunnel is kept for the next start). */
   restarting?: boolean;
   /** "Continue what was running" after a restart (resume-board.ts); the main app only, never a worker. */
-  resume?: import("./resume-board.js").ResumeBoard;
+  resume?: import("./kesherd-resume.js").ResumeDesk;
   /** "Stop what is stuck": the record of every stop for no progress (stuck-stops.ts); the main app only. */
   stuckStops?: import("./stuck-stops.js").StuckStops;
   /** Search by meaning (embeddings). */

@@ -13,7 +13,8 @@ use crate::json::Value;
 
 use super::app_calls::{object, AppCalls};
 
-/// The calls no link table has yet: until the switch adds them and the app answers them, they are refused.
+/// Every call these hosts make. The lead session's and the resume card's are in the task engine's table
+/// ([`crate::tasks::app_link::CALLS`]); the lead chat's and the outside runs' are not, as those stay with the app.
 pub(crate) const LEAD_CALLS: Calls = &[
     // The lead: its last life sign (the app gets the lead's calls), and a headless Claude Code run with the app's checks.
     ("lead.lastSeen", Closed::Fail),
@@ -29,12 +30,8 @@ pub(crate) const LEAD_CALLS: Calls = &[
     ("agents.phone", Closed::Drop),
     ("agents.optIns", Closed::Fail),
     ("agents.activity", Closed::Drop),
-    // The resume card's areas live in the app.
-    ("resume.chat", Closed::Fail),
-    ("resume.helper", Closed::Fail),
-    ("resume.inbox", Closed::Fail),
-    ("resume.selfWork", Closed::Fail),
-    ("resume.engine", Closed::Fail),
+    // The resume card's areas live in the app: each is asked by name.
+    ("resume.area", Closed::Fail),
 ];
 
 /// A short question.

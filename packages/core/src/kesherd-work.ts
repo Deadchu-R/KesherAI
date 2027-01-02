@@ -14,7 +14,7 @@ import { kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
 import { kesherdRunsTasks } from "./task-engine-switch.js";
 
 /** The loops with a host in kesherd; it offers only those it can run whole (`work/seated.rs`). */
-export type WorkLoop = "night-self-check" | "self-work-watchdog" | "work-feeder" | "autonomy" | "routines" | "lead-morning";
+export type WorkLoop = "night-self-check" | "self-work-watchdog" | "work-feeder" | "autonomy" | "routines" | "lead-morning" | "lead-session" | "resume-card";
 
 /** How often a hand-over is renewed; kesherd drops it after 45 seconds (`LEASE_MS` in `work/owner.rs`). */
 export const RENEW_MS = 15_000;
@@ -112,7 +112,7 @@ export function workSwitch(o: WorkSwitchOptions): WorkSwitch {
     let status: number;
     let body: unknown;
     try {
-      const headers = { authorization: `Bearer ${at.token}`, "x-kesher-data": encodeURIComponent(o.dataDir), ...(send ? { "content-type": "application/json" } : {}) };
+      const headers = { authorization: `Bearer ${at.token}`, "x-kesher-by": "pc", "x-kesher-data": encodeURIComponent(o.dataDir), ...(send ? { "content-type": "application/json" } : {}) };
       const response = await (o.fetch ?? fetch)(at.url, { headers, ...(send ? { method: send.method, body: JSON.stringify(send.body) } : {}), signal: AbortSignal.timeout(timeoutMs) });
       status = response.status;
       body = await response.json();

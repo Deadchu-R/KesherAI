@@ -1,22 +1,27 @@
-//! The host of the "Continue what was running" card ([`crate::resume_board`], UA-22) with its areas
-//! ([`crate::resume_sources`], UA-21) and the lead's resume note. The record (`resume.json`) is kesherd's; chats,
-//! helpers, the inbox's runs, self-work and engine syncs are the app's and are asked of it. No timer: the switch serves
-//! the `/api/resume` routes with it and calls [`ResumeRunner::save`] before a close.
-
-#![allow(dead_code)]
+//! The host of the "Continue what was running" card ([`crate::resume_board`], UA-22). The record (`resume.json`) is
+//! kesherd's; what runs now, and continuing or dropping it, are the app's: each area is asked by its name
+//! (`resume.area`), and the app answers with its own source of that name (`core/kesherd-resume.ts`). No timer: the app
+//! calls the routes of [`crate::port`] (`work_cards.rs`), and saves the card before it closes.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use crate::json::Value;
 use crate::resume_board::{ResumeBoard, ResumeIo, ResumeSource};
-use crate::resume_sources::{ChatDeps, ChatSource, EngineSyncDeps, EngineSyncSource, HelperDeps, HelperSource, InboxDeps, InboxSource, Interrupted, SelfWorkDeps, SelfWorkSource};
 use crate::settings_store::write_safe;
 
 use super::app_calls::{object, why, AppCalls};
-use super::lead::LeadRunner;
 use super::lead_calls::SOON;
+use super::per_run::{started_at, PerRun};
+
+/// The app's areas (`server/build-resume.ts`, `routes/downloads.ts`), in the card's order.
+pub(crate) const AREAS: [&str; 7] = ["chat", "helper", "inbox", "self-work", "engine-sync", "download", "lead"];
+
+/// As the app's own waits: at a close, after the start, and for the card.
+const SNAPSHOT: Duration = Duration::from_secs(2);
+const FOUND: Duration = Duration::from_secs(10);
+const ALIVE: Duration = Duration::from_secs(3);
 
 struct Record(PathBuf);
 
@@ -30,177 +35,47 @@ impl ResumeIo for Record {
     }
 }
 
-/// The app's side of the areas. `failed` notes a question without an answer.
-#[derive(Clone)]
-struct Areas {
+/// One area of the app.
+struct AppArea {
+    name: &'static str,
     app: Arc<dyn AppCalls>,
-    failed: Arc<AtomicBool>,
 }
 
-fn text(v: &Value, key: &str) -> String {
-    v.get(key).and_then(Value::as_str).unwrap_or_default().to_string()
-}
-
-impl Areas {
-    fn question(&self, name: &str, op: &str, mut args: Vec<(&str, Value)>) -> Result<Value, String> {
+impl AppArea {
+    fn question(&self, op: &str, mut args: Vec<(&str, Value)>, wait: Duration) -> Result<Value, String> {
+        args.insert(0, ("name", Value::text(self.name)));
         args.insert(0, ("op", Value::text(op)));
-        self.app.ask(name, object(args), SOON).map_err(|e| {
-            self.failed.store(true, Ordering::Relaxed);
-            why(e)
-        })
+        self.app.ask("resume.area", object(args), wait).map_err(why)
     }
 
-    fn list(&self, name: &str, op: &str) -> Result<Vec<Value>, String> {
-        match self.question(name, op, Vec::new())? {
+    fn items(&self, op: &str, args: Vec<(&str, Value)>, wait: Duration) -> Result<Vec<Value>, String> {
+        match self.question(op, args, wait)? {
             Value::Arr(all) => Ok(all),
             _ => Err("KesherAI's answer could not be read.".into()),
         }
     }
-
-    fn word(&self, name: &str, op: &str, id: &str) -> Option<String> {
-        self.question(name, op, vec![("id", Value::text(id))]).ok()?.as_str().map(str::to_string)
-    }
-
-    fn done(&self, name: &str, op: &str, args: Vec<(&str, Value)>) -> Result<(), String> {
-        self.question(name, op, args).map(drop)
-    }
 }
 
-impl ChatDeps for Areas {
-    fn working(&mut self) -> Vec<String> {
-        self.list("resume.chat", "working").unwrap_or_default().iter().filter_map(Value::as_str).map(str::to_string).collect()
+impl ResumeSource for AppArea {
+    fn snapshot(&mut self, reason: &str, _: f64) -> Result<Vec<Value>, String> {
+        self.items("snapshot", vec![("reason", Value::text(reason))], SNAPSHOT)
     }
 
-    fn running_tool(&mut self, id: &str) -> Option<String> {
-        self.word("resume.chat", "tool", id)
+    fn found(&mut self, saved: &[Value], _: f64) -> Result<Vec<Value>, String> {
+        self.items("found", vec![("saved", Value::Arr(saved.to_vec()))], FOUND)
     }
 
-    fn interrupted(&mut self) -> Result<Vec<Interrupted>, String> {
-        let all = self.list("resume.chat", "interrupted")?;
-        Ok(all.iter().map(|c| Interrupted { id: text(c, "id"), at: text(c, "at"), stuck: c.get("stuck") == Some(&Value::Bool(true)), minutes: c.get("minutes").and_then(Value::as_f64) }).collect())
-    }
-
-    fn resume(&mut self, id: &str, dismiss: bool) -> Result<bool, String> {
-        Ok(self.question("resume.chat", "resume", vec![("id", Value::text(id)), ("dismiss", Value::Bool(dismiss))])? == Value::Bool(true))
-    }
-
-    fn title(&mut self, id: &str) -> Option<String> {
-        self.word("resume.chat", "title", id)
-    }
-
-    fn skip(&mut self) -> Option<String> {
-        self.question("resume.chat", "skip", Vec::new()).ok()?.as_str().map(str::to_string)
-    }
-}
-
-impl HelperDeps for Areas {
-    fn resumed(&mut self) -> Vec<(String, String, String)> {
-        self.list("resume.helper", "resumed").unwrap_or_default().iter().map(|r| (text(r, "id"), text(r, "chatId"), text(r, "title"))).collect()
-    }
-
-    fn state(&mut self, id: &str) -> Option<String> {
-        self.word("resume.helper", "state", id)
-    }
-
-    fn stop(&mut self, id: &str) {
-        let _ = self.done("resume.helper", "stop", vec![("id", Value::text(id))]);
-    }
-}
-
-impl InboxDeps for Areas {
-    fn running(&mut self) -> Option<(String, String)> {
-        let task = self.question("resume.inbox", "running", Vec::new()).ok()?;
-        Some((text(&task, "id"), text(&task, "title"))).filter(|t| !t.0.is_empty())
-    }
-
-    fn status(&mut self, id: &str) -> Result<Option<String>, String> {
-        Ok(self.question("resume.inbox", "status", vec![("id", Value::text(id))])?.as_str().map(str::to_string))
-    }
-
-    fn run_here(&mut self, id: &str) -> Result<(), String> {
-        self.done("resume.inbox", "runHere", vec![("id", Value::text(id))])
-    }
-
-    fn ask(&mut self, id: &str) -> Result<(), String> {
-        self.done("resume.inbox", "ask", vec![("id", Value::text(id))])
-    }
-}
-
-impl SelfWorkDeps for Areas {
-    fn current(&mut self) -> Option<(String, String)> {
-        let run = self.question("resume.selfWork", "current", Vec::new()).ok()?;
-        Some((text(&run, "status"), text(&run, "goal"))).filter(|r| !r.0.is_empty())
-    }
-
-    fn resume(&mut self) -> Result<(), String> {
-        self.done("resume.selfWork", "resume", Vec::new())
-    }
-
-    fn stop(&mut self) -> Result<(), String> {
-        self.done("resume.selfWork", "stop", Vec::new())
-    }
-}
-
-impl EngineSyncDeps for Areas {
-    fn running(&mut self) -> Result<Vec<(String, String)>, String> {
-        Ok(self.list("resume.engine", "running")?.iter().map(|s| (text(s, "engine"), text(s, "project"))).collect())
-    }
-
-    fn waiting(&mut self, engine: &str, project: &str) -> Result<usize, String> {
-        let n = self.question("resume.engine", "waiting", vec![("engine", Value::text(engine)), ("project", Value::text(project))])?;
-        n.as_f64().map(|n| n.max(0.0) as usize).ok_or_else(|| "KesherAI's answer could not be read.".into())
-    }
-
-    fn sync(&mut self, engine: &str, project: &str) {
-        let _ = self.done("resume.engine", "sync", vec![("engine", Value::text(engine)), ("project", Value::text(project))]);
-    }
-}
-
-/// An area whose item stays on the card when the app did not answer, instead of counting as gone.
-struct Steady<S> {
-    source: S,
-    failed: Arc<AtomicBool>,
-}
-
-impl<S: ResumeSource> ResumeSource for Steady<S> {
-    fn snapshot(&mut self, reason: &str, now: f64) -> Result<Vec<Value>, String> {
-        self.source.snapshot(reason, now)
-    }
-
-    fn found(&mut self, saved: &[Value], now: f64) -> Result<Vec<Value>, String> {
-        self.source.found(saved, now)
-    }
-
+    /// An item the app does not answer for stays on the card.
     fn alive(&mut self, item: &Value) -> Result<bool, String> {
-        self.failed.store(false, Ordering::Relaxed);
-        let alive = self.source.alive(item);
-        if self.failed.load(Ordering::Relaxed) { Ok(true) } else { alive }
+        Ok(self.question("alive", vec![("item", item.clone())], ALIVE) != Ok(Value::Bool(false)))
     }
 
     fn resume(&mut self, item: &Value, local: bool) -> Result<(), String> {
-        self.source.resume(item, local)
+        self.question("continue", vec![("item", item.clone()), ("local", Value::Bool(local))], SOON).map(drop)
     }
 
     fn discard(&mut self, item: &Value) -> Result<(), String> {
-        self.source.discard(item)
-    }
-}
-
-/// No card item: the lead writes its own note before a close.
-struct LeadNote(Arc<Mutex<LeadRunner>>);
-
-impl ResumeSource for LeadNote {
-    fn snapshot(&mut self, reason: &str, now: f64) -> Result<Vec<Value>, String> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).before_restart(reason, now);
-        Ok(Vec::new())
-    }
-
-    fn resume(&mut self, _: &Value, _: bool) -> Result<(), String> {
-        Ok(())
-    }
-
-    fn discard(&mut self, _: &Value) -> Result<(), String> {
-        Ok(())
+        self.question("drop", vec![("item", item.clone())], SOON).map(drop)
     }
 }
 
@@ -212,22 +87,11 @@ pub(crate) struct ResumeRunner {
 }
 
 impl ResumeRunner {
-    /// Of a data folder; `lead` is the lead session when kesherd runs it too.
-    pub(crate) fn new(data: &Path, app: Arc<dyn AppCalls>, lead: Option<Arc<Mutex<LeadRunner>>>) -> ResumeRunner {
-        let areas = Areas { app: app.clone(), failed: Arc::new(AtomicBool::new(false)) };
+    /// Of a data folder.
+    pub(crate) fn new(data: &Path, app: Arc<dyn AppCalls>) -> ResumeRunner {
         let mut board: ResumeBoard<dyn ResumeSource + Send> = ResumeBoard::empty();
-        macro_rules! area {
-            ($name:literal, $source:expr) => {
-                board.add($name, Box::new(Steady { source: $source, failed: areas.failed.clone() }))
-            };
-        }
-        area!("chat", ChatSource(areas.clone()));
-        area!("helper", HelperSource(areas.clone()));
-        area!("inbox", InboxSource(areas.clone()));
-        area!("self-work", SelfWorkSource(areas.clone()));
-        area!("engine-sync", EngineSyncSource(areas.clone()));
-        if let Some(lead) = lead {
-            board.add("lead", Box::new(LeadNote(lead)));
+        for name in AREAS {
+            board.add(name, Box::new(AppArea { name, app: app.clone() }));
         }
         ResumeRunner { board, io: Record(data.join("resume.json")), app }
     }
@@ -243,6 +107,26 @@ impl ResumeRunner {
     pub(crate) fn save(&mut self, reason: &str, now: f64) -> Result<usize, String> {
         self.ready()?;
         Ok(self.board.save(reason, now, &mut self.io))
+    }
+
+    /// After the app's start: reads the record and adds what each area's own store kept.
+    ///
+    /// # Errors
+    /// No app.
+    pub(crate) fn start(&mut self, now: f64) -> Result<(), String> {
+        self.ready()?;
+        self.board.start(now, &mut self.io);
+        Ok(())
+    }
+
+    /// Puts one item on the card while KesherAI runs.
+    ///
+    /// # Errors
+    /// No app.
+    pub(crate) fn push(&mut self, item: Value, now: f64) -> Result<(), String> {
+        self.ready()?;
+        self.board.push(item, now, &mut self.io);
+        Ok(())
     }
 
     /// What the card shows. Without an app nothing is judged gone.
@@ -273,5 +157,42 @@ impl ResumeRunner {
     pub(crate) fn drop_waiting(&mut self, now: f64) -> Result<usize, String> {
         self.ready()?;
         Ok(self.board.drop_waiting(now, &mut self.io))
+    }
+}
+
+/// What the card's routes ask of kesherd's card.
+pub(crate) trait CardDesk: Send + Sync {
+    /// Does one thing with the card of this run of the app.
+    fn with(&self, step: &mut dyn FnMut(&mut ResumeRunner));
+}
+
+/// The card behind the routes.
+pub(crate) struct SharedResume {
+    data: PathBuf,
+    app: Arc<dyn AppCalls>,
+    seated_at: f64,
+    held: Mutex<PerRun<ResumeRunner>>,
+}
+
+impl SharedResume {
+    /// Of a data folder, seated at `now`.
+    pub(crate) fn new(data: &Path, app: Arc<dyn AppCalls>, now: f64) -> SharedResume {
+        SharedResume { data: data.to_path_buf(), app, seated_at: now, held: Mutex::default() }
+    }
+
+    /// The app has the card again: it is read anew at the next hand-over.
+    pub(crate) fn forget(&self) {
+        // Never waits: a card being asked of the app is forgotten at a later look.
+        if let Ok(mut held) = self.held.try_lock() {
+            held.forget();
+        }
+    }
+}
+
+impl CardDesk for SharedResume {
+    fn with(&self, step: &mut dyn FnMut(&mut ResumeRunner)) {
+        let started = started_at(&*self.app, self.seated_at);
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        step(held.of(started, |_| ResumeRunner::new(&self.data, self.app.clone())));
     }
 }

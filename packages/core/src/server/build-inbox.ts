@@ -657,6 +657,8 @@ export function closeTaskInbox(engine: TaskEngine): Promise<void> {
  * @returns The engine, connecting to kesherd.
  */
 export function buildKesherdTaskInbox(p: TaskInboxParts): KesherdTaskEngine {
+  // When this run of the server started: kesherd keeps the lead session and the resume card per run.
+  const startedAt = Date.now();
   const engine = new KesherdTaskEngine({
     target: kesherdTarget(p.config.kesherd, process.env),
     ...(p.kesherdLink ? { link: p.kesherdLink } : {}),
@@ -666,7 +668,7 @@ export function buildKesherdTaskInbox(p: TaskInboxParts): KesherdTaskEngine {
       const lang = chosenLang();
       const worktreesRoot = getWorktreesRoot();
       // Minutes ahead of UTC: a reset time an agent words as a clock time is this computer's.
-      return { zone: -new Date().getTimezoneOffset(), includeText: p.config.notifications?.includeText === true, claimHolder: claimHolder(join(p.root, "task-inbox.json")), ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
+      return { startedAt, zone: -new Date().getTimezoneOffset(), includeText: p.config.notifications?.includeText === true, claimHolder: claimHolder(join(p.root, "task-inbox.json")), ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
     },
     ...(p.githubToken ? { githubToken: p.githubToken } : {}),
     providerKeys: () => handedKeys(p.config.providers),

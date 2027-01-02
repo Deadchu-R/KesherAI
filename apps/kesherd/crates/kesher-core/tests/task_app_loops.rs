@@ -90,6 +90,10 @@ impl Host for App {
         self.now
     }
     fn notify(&self, _: &str, _: &str) {}
+    /// The app opens a chat for every task but one.
+    fn open_chat(&self, id: &str) -> Result<String, String> {
+        if id == "r-20261201-05" { Err("no chat here".into()) } else { Ok("made-up chat".into()) }
+    }
 }
 
 fn sh(dir: &Path, args: &[&str]) {
@@ -212,6 +216,19 @@ fn the_apps_loops_get_the_same_answers_from_kesherd_as_from_the_apps_runner() {
     method(&engine, "startOnClaude", vec![Value::text("r-20261201-05")]);
     got.push(("claude", pair(&engine, "r-20261201-05")));
     got.push(("idleAfter", method(&engine, "claudeIdle", Vec::new())));
+
+    // `handToChat` (the app's own test of it is kesherd-task-engine.test.ts): a chat that does not open leaves the task
+    // as it was; one that opens sets it aside and names the chat.
+    let hand = |id: &str| engine.call(Call::Method { name: "handToChat", args: obj(vec![("args", texts(&[id, "a tester"]))]) });
+    let other = engine.tasks().unwrap().into_iter().map(|t| word(&t, "id").to_string()).find(|id| id == "r-20261201-04").unwrap();
+    let was = by_id(&engine, "r-20261201-05");
+    if !matches!(word(&was, "status"), "running" | "needs-approval") {
+        assert_eq!(hand("r-20261201-05").unwrap_err().code, 400);
+        assert_eq!(by_id(&engine, "r-20261201-05").write(), was.write());
+    }
+    assert_eq!(hand(&other).unwrap().as_str(), Some("made-up chat"));
+    assert_eq!(word(&by_id(&engine, &other), "status"), "skipped");
+    assert!(word(&by_id(&engine, &other), "note").contains("made-up chat"));
 
     let expect = get(&scenario, "expect");
     for (key, value) in &got {

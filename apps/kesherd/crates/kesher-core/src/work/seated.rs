@@ -1,6 +1,6 @@
 //! What `kesherd --task-engine` seats beside the engine: the work loops it can run whole (UA-28): the night
-//! self-check, the self-work watchdog, the work feeder, the autonomy loop, the routines
-//! and the lead's morning pass. Each runs only while the app has handed it over
+//! self-check, the self-work watchdog, the work feeder, the autonomy loop, the routines,
+//! the lead's morning pass, the lead session with its night watchdog, and the resume card. Each runs only while the app has handed it over
 //! ([`super::owner`]), is connected, and has the task inbox in kesherd (docs/RUST_SPLIT.md "UA").
 
 use std::path::Path;
@@ -12,6 +12,8 @@ use super::morning::{MorningDesk, SharedMorning, EVERY_MS as MORNING_MS};
 use super::routines::{RoutineDesk, SharedRoutines};
 use super::autonomy::{may_pass, shared_loop, AutonomyHost, Desk, SharedLoop};
 use super::feeder::work_feeder;
+use super::lead::{LeadNotes, SharedLead, SESSION_EVERY_MS};
+use super::resume::{CardDesk, SharedResume};
 use super::loops::Loops;
 use super::night::NightHost;
 use super::owner::{FileLock, Owner};
@@ -20,7 +22,7 @@ use super::watchdog::WatchdogHost;
 use super::{now_ms, AppPort, CopyZone};
 use crate::local_time::Zone;
 use crate::night_self_check::NightSelfCheck;
-use crate::port::{seat_autonomy, seat_morning, seat_routines, seat_work_owner, work_may_run};
+use crate::port::{seat_autonomy, seat_morning, seat_routines, seat_work_cards, seat_work_owner, work_may_run};
 use crate::self_work_watchdog::Watchdog;
 use crate::tasks::app_link::{AppLink, APP};
 use crate::tasks::engine::chosen;
@@ -40,6 +42,10 @@ const AUTONOMY: &str = "autonomy";
 /// As `buildAutonomy` starts it.
 const AUTONOMY_MS: u64 = 5 * 60_000;
 const MORNING: &str = "lead-morning";
+/// The lead session with the night lead watchdog, which share the lead's life signs.
+const LEAD: &str = "lead-session";
+/// The resume card has no clock: its routes serve it while it is handed over.
+const RESUME: &str = "resume-card";
 /// The routines have a clock and threads of their own: an action may take hours.
 const ROUTINES: &str = "routines";
 /// How often the clock is looked at.
@@ -55,7 +61,7 @@ impl Zone for AppZone {
 }
 
 /// The loops over an engine and the app, writing the app's own files in `data`.
-fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink, autonomy: Option<Arc<SharedLoop<AutonomyHost>>>, morning: Arc<SharedMorning>) -> Loops {
+fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink, autonomy: Option<Arc<SharedLoop<AutonomyHost>>>, morning: Arc<SharedMorning>, lead: Arc<SharedLead>) -> Loops {
     let port = Arc::new(app) as Arc<dyn AppPort>;
     let host = NightHost::new(Arc::clone(&engine), Arc::clone(&port));
     let mut night = NightSelfCheck::new(host, AppZone(app), Some(data.join("night-self-check.json")));
@@ -82,6 +88,7 @@ fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink, autonomy: 
     };
     loops.add(FEEDER, FEEDER_MS, Box::new(tick));
     loops.add(MORNING, MORNING_MS, Box::new(move || morning.tick()));
+    loops.add(LEAD, SESSION_EVERY_MS, Box::new(move || lead.tick(now_ms())));
     if let Some(autonomy) = autonomy {
         let tick = move || {
             if may_pass(&app) {
@@ -103,11 +110,15 @@ pub fn seat_app_work(data: &Path, engine: Arc<dyn Engine>) {
     seat_autonomy(autonomy.clone().map(|a| (data.to_path_buf(), a as Arc<dyn Desk>)));
     let morning = SharedMorning::new(data, Arc::clone(&engine), Arc::new(app) as Arc<dyn AppCalls>);
     seat_morning(Some((data.to_path_buf(), Arc::clone(&morning) as Arc<dyn MorningDesk>)));
-    let mut loops = loops(data, engine, app, autonomy.clone(), Arc::clone(&morning));
+    let lead = Arc::new(SharedLead::new(data, Arc::new(app) as Arc<dyn AppCalls>, now_ms()));
+    let card = Arc::new(SharedResume::new(data, Arc::new(app) as Arc<dyn AppCalls>, now_ms()));
+    seat_work_cards(Some((data.to_path_buf(), (Arc::clone(&lead) as Arc<dyn LeadNotes>, Arc::clone(&card) as Arc<dyn CardDesk>))));
+    let mut loops = loops(data, engine, app, autonomy.clone(), Arc::clone(&morning), Arc::clone(&lead));
     let routines = SharedRoutines::new(data, Arc::new(app) as Arc<dyn AppCalls>, || work_may_run(ROUTINES));
     seat_routines(Some((data.to_path_buf(), Arc::new(Arc::clone(&routines)) as Arc<dyn RoutineDesk>)));
     let mut names = loops.names();
     names.push(ROUTINES);
+    names.push(RESUME);
     let owner = Owner::new(Box::new(FileLock::new(data)), names).gated(move || app.connected() && chosen(app));
     seat_work_owner(Some(owner));
     std::thread::spawn(move || loop {
@@ -121,6 +132,12 @@ pub fn seat_app_work(data: &Path, engine: Arc<dyn Engine>) {
         }
         if !work_may_run(MORNING) {
             morning.forget();
+        }
+        if !work_may_run(LEAD) {
+            lead.forget();
+        }
+        if !work_may_run(RESUME) {
+            card.forget();
         }
         loops.tick(work_may_run, now_ms());
     });
@@ -137,6 +154,10 @@ mod tests {
         let engine = super::super::fakes::Tasks::new(|_| Err(Refusal::new(501, "not here")));
         let autonomy = shared_loop(Path::new("made-up"), engine.clone(), Arc::new(&APP), Arc::new(AppGit(Arc::new(&APP)))).ok();
         let morning = SharedMorning::new(Path::new("made-up"), engine.clone(), Arc::new(&APP));
-        assert_eq!(loops(Path::new("made-up"), engine, &APP, autonomy, morning).names(), ["night-self-check", "self-work-watchdog", "work-feeder", "lead-morning", "autonomy"]);
+        let lead = Arc::new(SharedLead::new(Path::new("made-up"), Arc::new(&APP), 0.0));
+        assert_eq!(
+            loops(Path::new("made-up"), engine, &APP, autonomy, morning, lead).names(),
+            ["night-self-check", "self-work-watchdog", "work-feeder", "lead-morning", "lead-session", "autonomy"]
+        );
     }
 }

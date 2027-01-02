@@ -23,6 +23,10 @@ pub(super) static GROUP: Group = Group {
         // Who runs a work loop (`port/work_owner.rs`): loop names only.
         ("GET", "/api/work/owner", &[]),
         ("POST", "/api/work/release", &[]),
+        // The lead's resume note and the resume card (`port/work_cards.rs`): ids, words and the card's own items.
+        ("POST", "/api/work/lead/note", &[]),
+        ("GET", "/api/work/resume", &[]),
+        ("POST", "/api/work/resume", &[]),
         // The handed-over loops' routes: numbers, ids and words, but for a routine's folders.
         ("GET", "/api/autonomy", &[]),
         ("POST", "/api/autonomy/prs/:n/:action", &[]),

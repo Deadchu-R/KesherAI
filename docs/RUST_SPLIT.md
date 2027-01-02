@@ -464,21 +464,26 @@ serve the app's chat loop and self-work), the worktree rules (UA-10, pure). The 
   `releaseHold` (without it every self-release is held), `selfWork.current`, `resume.push`;
 - the calls `draining`, `lowSpace`, `busy`, `helpers.ask`, `notify`, `forClaude` answered while these loops run, not
   only while the task engine does;
-- engine methods not built: `ciFix` (a red pull request goes to the owner), `handToChat`;
 - the engine taking a claim (`work::claims`) before it starts a task;
 - one writer for `work-feeder.json`, `autonomy.json`, `stuck-stops.json` and `eta-log.json`: the app's loops off while
   kesherd holds the lease.
 
-**Hosts of UA-16 and UA-18 to UA-24 (30.12, built, not seated or started):** `kc/work/lead.rs` (lead session with the night watchdog), `morning.rs` (morning pass on the task engine), `lead_desk.rs` (lead chat), `outside.rs` (outside runs, commit watcher, agent activity), `resume.rs` (resume card with its areas), `lead_calls.rs` (the calls, `LEAD_CALLS`, and the key check). UA-17 is a read tool with no loop or route and has no host here. The switch still needs: a link table with `LEAD_CALLS` and the app's answers, `lang` and `zone` in the settings copy, the `/api/lead-chat*`, `/api/agents/external` and `/api/resume*` routes served where the hosts run (with the app's own checks of who asks), a way for the app's helper and inbox snapshots to reach `AgentsRunner::observe`, the start time for `LeadRunner`, a thread of its own for these ticks, and the app not loading its own copy of a handed-over object (both write the same file).
+**Hosts of UA-16 and UA-18 to UA-24 (30.12; seated since 2.1: morning, lead session, resume card):** `kc/work/lead.rs` (lead session with the night watchdog), `morning.rs` (morning pass on the task engine), `lead_desk.rs` (lead chat), `outside.rs` (outside runs, commit watcher, agent activity), `resume.rs` (resume card with its areas), `lead_calls.rs` (the calls, `LEAD_CALLS`, and the key check). UA-17 is a read tool with no loop or route and has no host here.
 
-**The switch (UA-28/29, 30.12): built for the night self-check, self-work watchdog, work feeder, autonomy loop, routines, Batch API collector and morning pass; the group is `ready: false`.** Off unless
-`config.json` has `kesherd.owners.agents: "kesherd"`, the main toggle is on and the task inbox runs in kesherd
-(`taskInbox.engine`); the card shows the group as unavailable and can only turn it off. `kesherd --task-engine` serves
-`/api/work/owner` and `/api/work/release` (`work/seated.rs`), offers a loop only while the app is connected and has the
-inbox in kesherd, and runs it on its own thread under the 45 s lease and `work.lock`. A change applies at the next app
-start; back to the app, the same `night-self-check.json` and `work-feeder.json` are read again. Off, on and off is tested
-against a built kesherd (`core/kesherd-switch.test.ts`, Linux): the loops are handed over and the routines, with fields
-neither side knows, are kept (1.1; before that fix the app did not name itself as `pc`, so no loop ever moved).
+**The switch (UA-28/29; 30.12, built out 2.1): the group `agents` is `ready: true`, off by default.** Its new routes and
+host calls (`port/work_cards.rs`, `lead.lastSeen`, `lead.wake`, `resume.area`) passed a review
+([security/agents-switch.md](security/agents-switch.md)). It moves the night
+self-check, self-work watchdog, work feeder, autonomy loop, routines, Batch API collector, morning pass, lead session
+with the night lead watchdog, and the resume card. It is on only while `kesherd.owners.agents` is `kesherd`, the main
+toggle is on and the task inbox runs in kesherd (`taskInbox.engine`), and the card shows it on only then; it depends on
+the task runner's group, and while that one is not offered the card does not offer this one. `kesherd --task-engine` serves `/api/work/*` (`work/seated.rs`), offers a
+loop only while the app is connected and has the inbox in kesherd, and runs it under the 45 s lease and `work.lock`. A
+change applies at the next app start. Off, on and off is tested against a built kesherd (`core/kesherd-switch.test.ts`,
+Linux; Windows and the desktop app are checked before a release): the loops are handed over, the routines with fields
+neither side knows are kept, a close writes `resume.json` and the lead's note through kesherd, and kesherd's look asks
+the app for the lead's life sign. **The lead chat and the outside agent runs stay the app's** (the card says so): a
+model's reply comes whole over a host call, and the phone, the owner's opt-ins and the sealed send to the hub are the
+app's.
 
 | Area | Now | What it needs first |
 |---|---|---|
@@ -490,10 +495,10 @@ neither side knows, are kept (1.1; before that fix the app did not name itself a
 | Batch API collector | **moves** (the app's is part of its task runner, which does not run while the inbox is kesherd's; no cancel yet) | a run on the PC with a real key |
 | Playtest receipts | nothing to switch | nothing in the app calls them |
 | Morning pass | **moves** (its `/api/lead-chat/morning*` routes; an open page does not hear the timer's own pass) | a run on the PC |
-| Lead session, night lead watchdog | app | the update wait reads the lead's hold at once, and the note before a restart must be written before the app closes: both need a last-known copy or their callers made to wait. `LEAD_CALLS` answers |
-| Lead chat | app | a model's reply comes whole over a host call, so the page would lose the text as it is written |
-| Outside runs and agent activity | app | the phone, the owner's opt-ins and the sealed send to the hub are the app's; the hosts need those answered (`LEAD_CALLS`) |
-| Resume card | app | its areas and the items pushed to it live in the app; it is saved while the app closes |
+| Lead session, night lead watchdog | **moves** (`lead-session`). The life signs and the update wait's hold stay in the app; the start of a lead is the app's (`lead.wake`), with its own checks; at a close the app asks for the note (`/api/work/lead/note`) | a run on the PC |
+| Resume card | **moves** (`resume-card`): `resume.json` is kesherd's; the areas, downloads included, stay the app's and are asked by name (`resume.area`) | a run on the PC |
+| Lead chat | app, by design | a reply that streams over a host call |
+| Outside runs and agent activity | app, by design | the phone, the opt-ins and the hub send answered over `LEAD_CALLS` |
 
 With the inbox in kesherd, the app's own copies of these loops call the same engine methods; they are in
 `tasks/engine/app_loops.rs` (`tests/fixtures/task-app-loops.json` holds both runners to the same answers). Still answered

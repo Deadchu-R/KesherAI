@@ -155,6 +155,11 @@ export class ResumeBoard {
     this.sources.set(name, source);
   }
 
+  /** A registered area, for kesherd's card to ask (kesherd-resume.ts). */
+  source(name: string): ResumeSource | undefined {
+    return this.sources.get(name);
+  }
+
   /**
    * Writes the record: what every source says is running now, beside the items still waiting from an earlier close.
    * Called on shutdown and before an update installs.
