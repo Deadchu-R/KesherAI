@@ -1,5 +1,5 @@
 //! `/api/games/owner` through a real loopback server (GE5.1, switch a): the `games.owner` lock, and what is refused.
-//! The editors' sockets stay closed.
+//! The editors' sockets are as any other path here, where the server has no game tools.
 
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -74,7 +74,7 @@ fn kesherd_takes_and_gives_back_the_lock() {
     let app = s.0.join("app");
     let addr = server(&app);
     let read = || send(addr, "GET /api/games/owner", &signed(&app), "");
-    let closed = r#""closed":["/api/godot/ws","/api/unreal/ws"]"#;
+    let closed = r#""closed":["/api/godot/connect","/api/unreal","/api/unity","/api/games"]"#;
     let (code, out) = read();
     assert!(code == 200 && out.ends_with(&format!(r#"{{"owner":"app",{closed}}}"#)), "{out}");
     assert!(!app.join("games.owner.lock").exists(), "reading makes nothing");
@@ -138,7 +138,7 @@ fn a_link_in_the_locks_place_is_not_followed() {
     assert!(!outside.exists());
 }
 
-/// Decision 3's gates: nothing of this group is let in without the token, so the addons' sockets are not served.
+/// Without the game tools (`games_editor_sockets.rs` runs with them and the lock), the editors' paths are as any other.
 #[test]
 fn the_editor_sockets_stay_closed() {
     let s = Scratch::new("sockets");

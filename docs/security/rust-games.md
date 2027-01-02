@@ -16,18 +16,23 @@ Open: the checks and the write are separate steps, so a program of the same user
 them could redirect one write. That program already has the user's rights. The TypeScript (`game-checkpoints.ts`) keeps
 its older behaviour for hard links and folders.
 
-## Editor sockets (`kg/editor_upgrade.rs`, `kg/editor_link.rs`, GE5.1)
+## Editor sockets (`kg/editor_upgrade.rs`, `kg/editor_link.rs`, `kg/editor_host.rs`, GE5.1). Needs independent review
 
-The two editor addons send no token, so these paths cannot ask for one without changing the addons.
+`server.rs` reaches `/api/godot/ws` and `/api/unreal/ws` ahead of its bearer-token check, and only while this kesherd
+holds the `games.owner` lock of its own app folder (`port/games_owner.rs`, `admit`). Without the lock, or without the
+game tools, they are paths like any other. The group is not ready, so the app never takes the lock.
 
-- Let in: a loopback peer, no tunnel or proxy header, a `Host` that names this computer (DNS rebinding), and no page of
-  another website (`Origin`, `Sec-Fetch-Site`). A header given twice is refused by the parser.
-- One editor at a time; messages have a size limit, waiting events have a count limit.
+- Let in: a loopback peer, no tunnel or proxy header, a `Host` that names this computer (DNS rebinding), no page of
+  another website (`Origin`, `Sec-Fetch-Site`), and the editors' token in `x-kesher-editor` (`editor_token.rs`). A
+  header given twice is refused by the parser.
+- The token is 32 random bytes in `editor.token` in the app's data folder, readable by its owner only (on Windows: the
+  folder's rights), made when the lock is taken, kept after that, compared in constant time. A link or a folder under
+  that name is refused and the lock is not taken. The addons read the file; no new permission is asked of the user.
+- Giving the lock back closes the editors' connections, under the same mutex that lets one in.
+- One editor of each kind at a time; messages have a size limit, waiting events have a count limit.
+- The app (TypeScript) does not ask for the token: its two paths behave as before.
 
-Open: any program on this computer, of any user, can connect and pose as the editor, as with the app today. Unreal's
-path also takes any loopback `Origin`, so a page served by another local web server can do the same (as today). A token
-in the addons would close both; it needs a new addon version. Before serving these paths, `server.rs` has to reach them
-ahead of its bearer-token check, which is a change to what kesherd lets in (gates of decision 3 apply).
+Not checked: the two addons were not run in Godot or Unreal.
 
 ## Starting an editor (`kg/editor_start.rs`)
 
@@ -39,11 +44,13 @@ does not exist in kesherd yet.
 
 `GET` and `POST /api/games/owner`, with two rules in `kc/guard_rules/games.rs` that name no path. The token, the browser
 check and the data-folder check of every request apply. A take or give back needs `x-kesher-data` to be kesherd's own
-app folder. The only file touched is `games.owner.lock` there; a link or folder under that name is not opened. Nothing
-calls the route and no route looks at the lock. No route was added to the forwarding hook.
+app folder. The only files touched are `games.owner.lock` and `editor.token` there; a link or folder under either name
+is not opened. Nothing in the app calls the route. No route was added to the forwarding hook.
 
-Stays closed: `/api/godot/ws` and `/api/unreal/ws` (tokenless; gates of decision 3), and with them every route that
-needs a live editor. Checkpoint restore and compare are not served either: the app still writes the checkpoint index.
+While the lock is held, `GET /api/godot`, `/api/godot/tree`, `/api/godot/log`, `/api/godot/screenshot` and
+`POST /api/godot/play` ask the connected editor (`port/games_live.rs`, behind the usual token and data-folder checks).
+Not served: `/api/godot/connect`, the Unreal and Unity routes, checkpoint restore and compare (the app still writes the
+checkpoint index). The app forwards nothing and does not relay the editors' connections to kesherd.
 
 For a reviewer (not the author):
 
@@ -51,4 +58,4 @@ For a reviewer (not the author):
 - The gap between the link check and the open (a program of the same user could swap the file).
 - Switch b must not move the group while the answer's `closed` list is not empty. The app cannot test an OS lock
   itself, so it must ask kesherd and, when it holds the lock, ask for it back before writing.
-- That the tokenless sockets are still refused (`tests/games_owner.rs`, `the_editor_sockets_stay_closed`).
+- Who is let onto the editors' sockets (`kesher-games/tests/games_editor_sockets.rs`).

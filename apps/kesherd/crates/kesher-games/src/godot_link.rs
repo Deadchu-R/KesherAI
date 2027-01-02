@@ -1,7 +1,7 @@
 //! The Godot editor link of godot-bridge.ts, routes/godot.ts and the `godot_screenshot` tool: the editor's state, its
 //! commands, adding the addon to a project, opening it, run and stop, and screenshots. The messages' words are
 //! [`super::godot`]'s, the socket [`super::editor_link`]'s. Change it with the TypeScript.
-//! `tests/games_godot_link.rs` replays the recording. Library only, no endpoint.
+//! `tests/games_godot_link.rs` replays the recording. [`super::editor_host`] holds the one of the server.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -32,13 +32,13 @@ pub struct GodotLink {
     link: Arc<EditorLink>,
     generation: u64,
     editor: Option<Value>,
-    id: Box<dyn Fn() -> String>,
-    now: Box<dyn Fn() -> String>,
+    id: Box<dyn Fn() -> String + Send>,
+    now: Box<dyn Fn() -> String + Send>,
 }
 
 impl GodotLink {
     /// `id` gives a new unique id, `now` the ISO time.
-    pub fn new(id: Box<dyn Fn() -> String>, now: Box<dyn Fn() -> String>) -> Self {
+    pub fn new(id: Box<dyn Fn() -> String + Send>, now: Box<dyn Fn() -> String + Send>) -> Self {
         Self { link: EditorLink::new("Godot editor", &["hello"]), generation: 0, editor: None, id, now }
     }
 

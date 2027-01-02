@@ -5,7 +5,6 @@
 
 mod fake_editor;
 
-use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 use std::thread;
@@ -69,17 +68,14 @@ fn the_messages_and_pictures_are_those_of_the_typescript() {
     let p = project.to_string_lossy().into_owned();
     let file = project.join("project.godot");
     fs::write(&file, "config_version=5\n\n[application]\n\nconfig/name=\"Example\"\n").unwrap();
-    let fixture = include_str!("../../kesher-core/tests/fixtures/godot-link.jsonl");
+    // The recording holds the hash of the addon's script from before it sent the editors' token; only that differs.
+    let addon = Value::parse(include_str!("../../kesher-core/tests/fixtures/godot-link-addon.jsonl")).unwrap();
+    let hash = |key: &str| addon.get(key).and_then(Value::as_str).unwrap().to_string();
+    let fixture = include_str!("../../kesher-core/tests/fixtures/godot-link.jsonl").replace(&hash("before"), &hash("now"));
     let log: Log = Log::default();
     let mut rec = Recording { root: root.to_string_lossy().into_owned(), log: log.clone(), lines: fixture.lines().map(|l| Value::parse(l).unwrap()).collect(), line: 0 };
-    let next = std::rc::Rc::new(Cell::new(0));
-    let id = {
-        let next = next.clone();
-        move || {
-            next.set(next.get() + 1);
-            format!("ID{}", next.get())
-        }
-    };
+    let next = std::sync::atomic::AtomicUsize::new(1);
+    let id = move || format!("ID{}", next.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     let mut bridge = GodotLink::new(Box::new(id), Box::new(|| "NOW".to_string()));
     let link = bridge.link();
     let none = Value::Obj(Vec::new());

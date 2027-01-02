@@ -1,8 +1,8 @@
 //! The answers of the Godot editor's routes (routes/godot.ts) and of a checkpoint's restore and diff
 //! (`POST /api/games/checkpoints/:id/restore` and `GET .../:id/diff` of routes/games.ts), GE5.1: status and body as the
 //! app gives them, for
-//! kesherd to serve once these paths have their guard rules. Change it with the TypeScript. Stricter than it: a
-//! project is added only by its full path. Library only: no route calls this yet.
+//! kesherd to serve. Change it with the TypeScript. Stricter than it: a project is added only by its full path.
+//! [`super::editor_host`] calls [`godot`] for the routes kesherd has; restore, diff and connect have none yet.
 
 use std::path::Path;
 

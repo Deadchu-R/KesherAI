@@ -1,7 +1,7 @@
 //! The WebSocket to a game editor, shared by the Godot and Unreal links (godot-bridge.ts and unreal-bridge.ts
 //! `attach`, `request`, `rejectWaiting`): one editor at a time, a newer one replaces the older one, and what the older
 //! one was asked is rejected at once. The editor connects to kesherd, from this computer only; the server hands the
-//! stream over after its own token and upgrade checks. Library only, no endpoint.
+//! stream over after its own token and upgrade checks ([`super::editor_upgrade`]).
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
@@ -170,6 +170,26 @@ impl EditorLink {
             }
         } else if let Some(waiter) = message.get("id").and_then(Value::as_str).and_then(|id| state.waiting.remove(id)) {
             let _ = waiter.send(text);
+        }
+    }
+
+    /// Closes the open connection, if there is one, and rejects what it was asked.
+    pub fn close(&self) {
+        let old = {
+            let mut state = lock(&self.state);
+            let old = state.writer.take();
+            if old.is_some() {
+                let generation = state.generation;
+                state.note_connection(Note::Closed(generation));
+                // The reading thread of this connection has nothing more to say.
+                state.generation += 1;
+                state.waiting.clear();
+            }
+            old
+        };
+        self.noted.notify_all();
+        if let Some(old) = old {
+            shut(&old);
         }
     }
 

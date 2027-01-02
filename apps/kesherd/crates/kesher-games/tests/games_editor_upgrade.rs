@@ -8,6 +8,7 @@ use kesher_core::protocol::{parse_request, Request};
 use kesher_games::editor_link::{EditorLink, Note};
 use kesher_games::editor_upgrade::{check, take, Socket};
 
+const TOKEN: &str = "made-up-editor-token";
 const UPGRADE: &str = "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==";
 
 fn head(path: &str, headers: &str) -> Request {
@@ -69,14 +70,14 @@ fn pair() -> (TcpStream, TcpStream) {
 fn an_accepted_editor_is_linked_and_a_refused_one_is_not() {
     let link = EditorLink::new("Godot editor", &["hello"]);
     let (mut editor, server) = pair();
-    let refused = take(Socket::Godot, &head(Socket::Godot.path(), "Origin: https://example.com\r\n"), server, &[], &link, "");
+    let refused = take(Socket::Godot, &head(Socket::Godot.path(), "Origin: https://example.com\r\n"), server, &[], &link, "", TOKEN);
     assert!(refused.is_err() && link.next_note().is_none());
     let mut answer = String::new();
     editor.read_to_string(&mut answer).unwrap();
     assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
 
     let (mut editor, server) = pair();
-    let generation = take(Socket::Godot, &head(Socket::Godot.path(), ""), server, &[], &link, "").unwrap();
+    let generation = take(Socket::Godot, &head(Socket::Godot.path(), &format!("x-kesher-editor: {TOKEN}\r\n")), server, &[], &link, "", TOKEN).unwrap();
     let mut answer = [0; 12];
     editor.read_exact(&mut answer).unwrap();
     assert_eq!(&answer, b"HTTP/1.1 101");

@@ -186,6 +186,12 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
                 let _ = stream.write_all(json_response(code, &body).as_bytes());
                 return;
             }
+            // The editors' sockets come without the bearer token: their own checks, only while the lock is held.
+            if let (Some(games), Some(app)) = (status.games.as_deref(), status.app.as_deref()) {
+                if crate::port::admit_editor(&req, app, games, &stream, &early) {
+                    return;
+                }
+            }
             let reply = match route(&req, token) {
                 // Only after the browser and token checks let it through to "no such endpoint".
                 Reply::Json(404, _) if req.method == "GET" && req.path.starts_with(web_files::PREFIX) && status.web.is_some() => {

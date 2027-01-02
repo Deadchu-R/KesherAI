@@ -24,6 +24,7 @@ pub(crate) use run_records::{delete as delete_run_record, write as write_run_rec
 pub(crate) mod llama_routes {
     pub(crate) use super::engine_llama::{answer, run, Call, Hardware, Host, Job, Paths, Reply, State};
 }
+pub(crate) use games_owner::admit as admit_editor;
 pub(crate) use work_owner::{may_run as work_may_run, seat as seat_work_owner};
 pub(crate) use autonomy::seat as seat_autonomy;
 pub(crate) use routines::seat as seat_routines;

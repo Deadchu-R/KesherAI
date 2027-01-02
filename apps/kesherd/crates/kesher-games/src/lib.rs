@@ -23,7 +23,8 @@
 //! and [`unreal_link`] Unreal's (GE1.3); [`unity_link`] is Unity's line server and [`unity_moves`] the moves queued
 //! for it (GE2.3).
 //! For the switch (GE5.1, unwired): [`editor_upgrade`] lets an editor onto its socket, [`editor_start`] starts one,
-//! [`write_checkpoints`] keeps the files before a write and [`editor_routes`] gives the routes' answers.
+//! [`write_checkpoints`] keeps the files before a write, [`editor_routes`] gives the routes' answers and
+//! [`editor_host`] keeps the server's editor links.
 //! [`service`] is all of it as the core's interface; [`graph_page`] answers the Visual Scripting page.
 
 pub mod bp_ops;
@@ -35,6 +36,7 @@ pub mod game_watch;
 pub mod game_backups;
 pub mod godot_words;
 pub mod godot;
+pub mod editor_host;
 pub mod editor_link;
 pub mod editor_routes;
 pub mod editor_start;

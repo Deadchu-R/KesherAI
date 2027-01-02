@@ -7,6 +7,8 @@ use kesher_base::json::Value;
 use kesher_games::game_watch::*;
 
 const FIXTURE: &str = include_str!("../../kesher-core/tests/fixtures/game_watch.jsonl");
+/// The addon's text since it sends the editors' token; the first fixture's `addon` line is the text before that.
+const ADDON: &str = include_str!("../../kesher-core/tests/fixtures/game_watch_addon.jsonl");
 
 fn obj(members: Vec<(&str, Value)>) -> Value {
     Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
@@ -127,7 +129,7 @@ fn digest(text: &str) -> String {
 #[test]
 fn matches_typescript() {
     let mut seen = 0;
-    for line in FIXTURE.lines() {
+    for line in FIXTURE.lines().filter(|l| !l.starts_with(r#"{"in":{"kind":"addon"}"#)).chain(ADDON.lines()) {
         let case = Value::parse(line).expect("a JSON line");
         let (input, want) = (case.get("in").unwrap(), case.get("out").unwrap());
         let got = match input.get("kind").and_then(Value::as_str).unwrap() {

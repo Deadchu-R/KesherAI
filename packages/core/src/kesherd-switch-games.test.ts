@@ -94,11 +94,11 @@ test("the games group: kesherd's closed paths leave it with the app, and off, on
   assert.equal((await a.inject("PUT", "/api/rust-groups/games", { owner: "kesherd" })).statusCode, 409);
   await a.handOver("games");
   assert.equal((await a.group("games")).on, true);
-  // The app's side asks the real kesherd: it names the editors' sockets as closed, so nothing is taken.
+  // The app's side asks the real kesherd: it still names paths of the group as closed, so nothing is taken.
   const owner = gamesOwner({ config: { kesherd: { enabled: true, owners: { games: "kesherd" }, url: a.url } }, dataDir: a.dataDir, link: () => ({ target: async () => ({ url: a.url, token: TOKEN }), stop: () => undefined }) });
   const answer = await owner.ask();
   assert.equal(answer?.owner, "app");
-  assert.ok(answer.closed.includes("/api/godot/ws") && answer.closed.includes("/api/unreal/ws"));
+  assert.ok(answer.closed.includes("/api/unreal") && answer.closed.includes("/api/godot/connect"));
   assert.equal(await owner.take(), false);
   assert.equal((await owner.ask())?.owner, "app");
   assert.deepEqual(await labels(), ["before the switch"]);

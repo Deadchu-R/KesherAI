@@ -25,6 +25,12 @@ pub(super) static GROUP: Group = Group {
         // which is checked on every request.
         ("GET", "/api/games/owner", &[]),
         ("POST", "/api/games/owner", &[]),
+        // The connected Godot editor (`port/games_live.rs`): the request names no path.
+        ("GET", "/api/godot", &[]),
+        ("GET", "/api/godot/tree", &[]),
+        ("GET", "/api/godot/log", &[]),
+        ("GET", "/api/godot/screenshot", &[]),
+        ("POST", "/api/godot/play", &[]),
         ("GET", "/api/games/checkpoints", &[FOLDER]),
         ("GET", "/api/games/source/files", &[FOLDER]),
         ("GET", "/api/games/search", &[FOLDER]),

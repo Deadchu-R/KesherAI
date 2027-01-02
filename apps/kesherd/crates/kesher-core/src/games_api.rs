@@ -2,10 +2,12 @@
 //! implementation to [`crate::server::ServiceStatus::games`], and without one the routes that need it are left to the app.
 
 use std::fmt::Debug;
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::json::Value;
+use crate::protocol::Request;
 
 /// A project found on this computer.
 #[derive(Debug, Clone, PartialEq)]
@@ -70,5 +72,26 @@ pub trait EngineTools {
     fn unity_fast(&self, request: &Value) -> (u16, String);
 }
 
+/// What a live editor route answers.
+#[derive(Debug, PartialEq)]
+pub enum EditorAnswer {
+    /// A status and a JSON body.
+    Json(u16, Value),
+    /// A PNG picture.
+    Png(Vec<u8>),
+}
+
+/// The editors that connect to kesherd (GE5.1). Who may reach these is the core's to decide: it calls them only while
+/// it holds the `games.owner` lock (`port/games_owner.rs`).
+pub trait EditorHost {
+    /// Answers the upgrade on an editor's socket path and keeps the connection, or writes the refusal. `token` is what
+    /// the editor must send; `received` is what was read after the request's head.
+    fn editor_socket(&self, head: &Request, stream: TcpStream, received: &[u8], token: &str);
+    /// Closes the editors' connections.
+    fn close_editors(&self);
+    /// A route that asks the connected editor; `None` for another method or path. `app` is the app's data folder.
+    fn editor_route(&self, method: &str, path: &str, body: &Value, app: &Path) -> Option<EditorAnswer>;
+}
+
 /// Everything the core asks of the game tools.
-pub trait Games: ProjectFinder + ProjectContent + EngineTools + Debug + Send + Sync {}
+pub trait Games: ProjectFinder + ProjectContent + EngineTools + EditorHost + Debug + Send + Sync {}

@@ -203,6 +203,7 @@ pub mod machine_routes;
 pub mod terminal;
 pub mod terminal_run;
 pub mod editor_files;
+pub mod editor_token;
 pub mod ssh;
 pub mod ide;
 pub mod hub_diag;

@@ -12,6 +12,7 @@
 #include "Misc/App.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/EngineVersion.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "FileHelpers.h"
 #include "HAL/PlatformProcess.h"
@@ -29,6 +30,23 @@ DEFINE_LOG_CATEGORY_STATIC(LogKesherAI, Log, All);
 
 /** The plugin's version, sent to KesherAI so it can say when a newer one is out. */
 static const TCHAR* BridgeVersion = TEXT("0.1.33");
+
+/** The token KesherAI keeps for its editor plugins, in its data folder; empty when there is none. */
+static FString EditorToken()
+{
+	FString Dir = FPlatformMisc::GetEnvironmentVariable(TEXT("KESHER_DATA_DIR"));
+	if (Dir.IsEmpty())
+	{
+		const FString Home = FPlatformMisc::GetEnvironmentVariable(PLATFORM_WINDOWS ? TEXT("USERPROFILE") : TEXT("HOME"));
+		if (Home.IsEmpty()) return FString();
+		Dir = FPaths::Combine(Home, TEXT(".kesher"));
+	}
+	const FString Path = FPaths::Combine(Dir, TEXT("editor.token"));
+	FString Token;
+	if (!FPaths::FileExists(Path) || !FFileHelper::LoadFileToString(Token, *Path)) return FString();
+	Token.TrimStartAndEndInline();
+	return Token.Len() == 64 ? Token : FString();
+}
 
 void FKesherAIBridgeModule::StartupModule()
 {
@@ -77,7 +95,10 @@ void FKesherAIBridgeModule::Connect()
 	if (Port.IsEmpty()) Port = TEXT("7420");
 	const FString Url = FString::Printf(TEXT("ws://127.0.0.1:%s/api/unreal/ws"), *Port);
 	bConnecting = true;
-	Socket = FWebSocketsModule::Get().CreateWebSocket(Url, TEXT(""));
+	TMap<FString, FString> Headers;
+	const FString Token = EditorToken();
+	if (!Token.IsEmpty()) Headers.Add(TEXT("x-kesher-editor"), Token);
+	Socket = FWebSocketsModule::Get().CreateWebSocket(Url, TEXT(""), Headers);
 	Socket->OnConnected().AddLambda([this]()
 	{
 		bConnecting = false;

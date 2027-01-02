@@ -21,7 +21,24 @@ func _open() -> void:
 	_ws = WebSocketPeer.new()
 	_ws.inbound_buffer_size = 16 * 1024 * 1024
 	_ws.outbound_buffer_size = 16 * 1024 * 1024
+	var token := _token()
+	if token != "":
+		_ws.handshake_headers = PackedStringArray(["x-kesher-editor: " + token])
 	_ws.connect_to_url(URL)
+
+## The token KesherAI keeps for its editor addons, in its data folder; "" when there is none.
+func _token() -> String:
+	var dir := OS.get_environment("KESHER_DATA_DIR")
+	if dir == "":
+		var home := OS.get_environment("USERPROFILE" if OS.get_name() == "Windows" else "HOME")
+		if home == "":
+			return ""
+		dir = home.path_join(".kesher")
+	var path := dir.path_join("editor.token")
+	if not FileAccess.file_exists(path):
+		return ""
+	var token := FileAccess.get_file_as_string(path).strip_edges()
+	return token if token.length() == 64 and token.is_valid_hex_number() else ""
 
 func _process(delta: float) -> void:
 	_ws.poll()
