@@ -1,7 +1,8 @@
 /**
  * The app's switch of the chat turns group (CP9): while kesherd holds `turns.owner`, a plain chat's message, Stop, live
- * events, cards and questions are kesherd's (`/api/turns/chats`). Who runs which chat, the queue, goals, retry, undo
- * and the app's own turns are in `hosted-handback.ts`. Other changes of a chat kesherd holds are refused. The app takes
+ * events, cards and questions are kesherd's (`/api/turns/chats`). Who runs which chat, the queue, goals, retry, undo,
+ * the app's own turns and the chats kesherd does not take are in `hosted-handback.ts`. Changes of a chat that are
+ * neither there nor below are refused. The app takes
  * the turns only when the group is ready (rust-groups/turns.ts), which it is not, and gives them back as soon as the
  * settings say so.
  *
@@ -138,7 +139,6 @@ export class HostedTurns implements EngineCards {
       spoke: (id) => o.spoke?.(id),
       takes: (id) => this.takes(id),
       chat: (id) => o.chat(id),
-      leave: (id) => o.leave(id),
       checked: checkedFor,
       watch: (id) => this.watch(id),
       unwatch: (id) => {

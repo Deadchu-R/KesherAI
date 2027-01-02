@@ -57,6 +57,7 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
   app.get("/api/conversations/:id/approvals/:requestId/match", own);
   app.post("/api/conversations/:id/answers/:questionId", own);
   app.patch("/api/conversations/:id", own);
+  app.delete("/api/conversations/:id", own);
   app.get("/api/conversations/:id/commands", own);
   app.get("/api/conversations/:id/commands/:cid/output", own);
   app.post("/api/conversations/:id/commands/:cid/stop", own);
@@ -64,7 +65,8 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
   app.get("/api/conversations/:id/events", own);
   await switched.start();
   const send = (url: string, payload: object = { text: " hi " }, method: "POST" | "PATCH" | "GET" = "POST", headers: Record<string, string> = {}) => app.inject({ method, url, headers, ...(method === "GET" ? {} : { payload }) });
-  return { switched, calls, ran, kept, send, config, lose: () => (owner = "app") };
+  const remove = (url: string) => app.inject({ method: "DELETE", url });
+  return { switched, calls, ran, kept, send, remove, config, lose: () => (owner = "app") };
 }
 
 const until = async (done: () => boolean) => {
@@ -92,20 +94,19 @@ test("hosted turns: a message and Stop are kesherd's, and the app runs nothing o
   assert.deepEqual(asked(posts), ['POST /api/turns/chats/c1/messages {"text":"hi","system":"made-up prompt of c1 for hi"}', 'POST /api/turns/chats/c1/stop {"after":"clear"}']);
   assert.equal(posts[0]!.headers["x-kesher-clear"], encodeURIComponent("hooks,guard,gate"));
   assert.equal(posts[0]!.headers["x-kesher-folder"], encodeURIComponent("/made up"));
-  for (const [url, method] of [["/api/conversations/c1/approvals/a1", "POST"], ["/api/conversations/c1", "PATCH"]] as const) {
-    assert.equal((await s.send(url, { decision: "always" }, method)).statusCode, 409);
-  }
+  assert.equal((await s.send("/api/conversations/c1/approvals/a1", { decision: "always" })).statusCode, 409);
   assert.deepEqual(s.ran, []);
   assert.deepEqual((await s.send("/api/conversations/c1", {}, "GET")).json(), { app: true });
 });
 
 const ran = (calls: Array<{ call: string }>) => asked(calls).filter((c) => c.includes("/chats/") && !c.includes("/release"));
 
-test("hosted turns: a chat with hooks or what kesherd lacks is not sent", async () => {
+test("hosted turns: a chat with hooks or what kesherd lacks is not sent, and the app runs it", async () => {
   for (const o of [{ hooks: 1 }, { sessions: true }, { chat: { personaId: "p" } }, { chat: { toolsOff: ["files"] } }, { chat: { modelId: "agent/claude" } }, { chat: { auto: true } }]) {
     const s = await setup(o);
-    assert.equal((await s.send("/api/conversations/c1/messages")).statusCode, 409, JSON.stringify(o));
-    assert.deepEqual([s.ran, ran(s.calls)], [[], []], JSON.stringify(o));
+    // The app runs it, under its own checks; nothing of it reaches kesherd.
+    assert.deepEqual((await s.send("/api/conversations/c1/messages")).json(), { app: true }, JSON.stringify(o));
+    assert.deepEqual(ran(s.calls), [], JSON.stringify(o));
   }
 });
 
@@ -319,7 +320,10 @@ test("hosted turns: the mode and web settings change in kesherd; a looser mode i
   await s.send("/api/conversations/c1/messages");
   assert.equal((await patch({ mode: "auto" })).statusCode, 200);
   assert.equal((await patch({ web: { depth: "deep" } })).statusCode, 200);
-  assert.equal((await patch({ mode: "auto", title: "x" })).statusCode, 409);
+  // A rename goes to the app, once kesherd has let the chat go.
+  assert.deepEqual((await patch({ mode: "auto", title: "x" })).json(), { app: true });
+  assert.equal(asked(s.calls).at(-1), "POST /api/turns/chats/c1/release {}");
+  await s.send("/api/conversations/c1/messages");
   assert.equal((await patch({ mode: "all" })).statusCode, 400);
   o.hooks = 1;
   assert.equal((await patch({ mode: "auto-edit" })).statusCode, 409);
@@ -329,7 +333,7 @@ test("hosted turns: the mode and web settings change in kesherd; a looser mode i
     'POST /api/turns/chats/c1/settings {"web":{"depth":"deep"}}',
     'POST /api/turns/chats/c1/settings {"mode":"plan"}',
   ]);
-  assert.deepEqual(s.ran, []);
+  assert.deepEqual(s.ran, ["PATCH /api/conversations/:id"]);
   await s.switched.giveBack();
 });
 
@@ -355,5 +359,36 @@ test("hosted turns: a call that waits for a pass gets the checks of a message, a
     assert.ok(asked(s.calls).includes(call), `${url}: ${asked(s.calls).slice(-3).join()}`);
   }
   assert.deepEqual(s.ran, []);
+  await s.switched.giveBack();
+});
+
+test("hosted turns: a held chat kesherd no longer takes goes back to the app, once it rests", async () => {
+  const o = { hooks: 0, running: false, busy: false };
+  const s = await setup(o);
+  await s.send("/api/conversations/c1/messages", { text: "one" });
+  Object.assign(o, { hooks: 1, busy: true });
+  assert.equal((await s.send("/api/conversations/c1/messages", { text: "two" })).statusCode, 409);
+  assert.equal((await s.send("/api/conversations/c1", { title: "x" }, "PATCH")).statusCode, 409);
+  assert.deepEqual(s.ran, []);
+  o.busy = false;
+  assert.deepEqual((await s.send("/api/conversations/c1/messages", { text: "two" })).json(), { app: true });
+  assert.equal(ran(s.calls).filter((c) => c.startsWith("POST /api/turns/chats/c1/messages")).length, 1);
+  await s.switched.giveBack();
+});
+
+test("hosted turns: rename, delete, model and pin are the app's, after kesherd lets the chat go", async () => {
+  const s = await setup();
+  for (const body of [{ title: "x" }, { pinned: true }, { modelId: "cloud/n" }]) {
+    await s.send("/api/conversations/c1/messages");
+    assert.deepEqual((await s.send("/api/conversations/c1", body, "PATCH")).json(), { app: true }, JSON.stringify(body));
+    assert.equal(asked(s.calls).at(-1), "POST /api/turns/chats/c1/release {}");
+  }
+  await s.send("/api/conversations/c1/messages");
+  assert.deepEqual((await s.send("/api/conversations/c1", {}, "GET")).json(), { app: true });
+  assert.deepEqual((await s.switched.away("c1", "go", async () => undefined)), false);
+  await s.send("/api/conversations/c1/messages");
+  const gone = await s.remove("/api/conversations/c1");
+  assert.deepEqual(gone.json(), { app: true });
+  assert.equal(asked(s.calls).at(-1), "POST /api/turns/chats/c1/release {}");
   await s.switched.giveBack();
 });

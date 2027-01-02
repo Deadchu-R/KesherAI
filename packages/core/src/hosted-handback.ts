@@ -2,9 +2,12 @@
  * Who runs a chat while kesherd holds the chat turns (`hosted-turns.ts`). One writer at a time, chat by chat:
  *
  * - kesherd's are the chats the person's messages were sent to it ({@link Handback.sent});
- * - every other chat is the app's, which runs it as always: a task's or goal's chat, one the app is still working on,
- *   and the app's own turns (tasks, schedules, bots, guests, helpers, going on after a restart). Before the app writes a
- *   chat kesherd holds, kesherd lets it go (`/release`), which it does only when the chat rests.
+ * - every other chat is the app's, which runs it as always, under its own checks: a chat the switch does not send
+ *   (hooks, a persona, a team, tool switches, the gate, Auto, an outside agent, a task or a goal), one the app is still
+ *   working on, and the app's own turns (tasks, schedules, bots, guests, helpers, going on after a restart).
+ * - Before the app writes a chat kesherd holds (a rename, delete, pin or model change, or a message it does not take),
+ *   kesherd lets it go (`/release`), which it does only when the chat rests. The mode and web settings of a held chat
+ *   change in kesherd.
  *
  * Messages that arrive while kesherd answers wait here, not in kesherd, so each is checked again when it goes.
  */
@@ -27,7 +30,6 @@ export interface Engine {
   /** Why this chat is not sent to kesherd; else the chat. */
   takes(id: string): Promise<{ chat: Conversation } | { why: string }>;
   chat(id: string): Promise<Conversation | undefined>;
-  leave(id: string): string | undefined;
   /** What says to kesherd that the chat was checked now. */
   checked(chat: Conversation): Record<string, string>;
   /** Follows a run: hooks switched on stop it, and what waits goes when it rests. */
@@ -112,12 +114,9 @@ export class Handback {
     return "ok";
   }
 
-  /** Whether the chat is the app's by what it is, whatever the request. */
+  /** Whether the chat is the app's by what it is, whatever the request: kesherd holds none of it, and would not. */
   async appOwns(id: string): Promise<boolean> {
-    if (this.sent.has(id)) return false;
-    if (this.e.leave(id) !== undefined) return true;
-    const chat = await this.e.chat(id);
-    return !!chat && !!(chat.run || chat.goal);
+    return !this.sent.has(id) && "why" in (await this.e.takes(id));
   }
 
   /**
@@ -165,10 +164,9 @@ export class Handback {
       const now = await this.e.chat(id);
       if (head.run || now?.run || now?.goal) return await this.handOver(id);
       const taken = await this.e.takes(id);
-      if ("why" in taken) {
-        q.paused = true;
-        return;
-      }
+      // No longer kesherd's to run: the app sends what waits, under its own checks.
+      if ("why" in taken) return await this.handOver(id);
+      await this.give(id);
       q.list.shift();
       const body = { text: head.text, ...(head.web ? { web: true } : {}), ...(await this.e.brief(taken.chat, head.text)) };
       const r = await this.e.ask("POST", `/api/turns/chats/${id}/messages`, body, this.e.checked(taken.chat));
@@ -254,31 +252,48 @@ export class Handback {
     };
     const body = (request.body ?? {}) as { text?: unknown; web?: unknown; voice?: unknown; after?: unknown; dismiss?: unknown; to?: unknown };
     const here = this.sent.has(id);
+    // The app answers, once kesherd has let the chat go.
+    const toApp = async (busy = STOP_FIRST) => {
+      const let_ = await this.release(id);
+      if (let_ === "busy") return refuse(busy);
+      if (let_ === "gone" && here && !(await this.e.lost())) return refuse(this.e.away);
+      return "app" as const;
+    };
 
+    if (path === "" && (request.method === "PATCH" || request.method === "DELETE")) {
+      const keys = Object.keys((request.body ?? {}) as object);
+      // The mode and web settings of a chat kesherd holds change there, also while a run goes.
+      if (here && request.method === "PATCH" && keys.length && keys.every((k) => k === "mode" || k === "web")) return "next";
+      const by = await toApp();
+      if (by === "app" && request.method === "DELETE") this.waiting.delete(id);
+      return by;
+    }
     if (path === "/queue" || path.startsWith("/queue/")) {
-      if (!here) return "app";
+      if (!here && !this.waiting.has(id)) return "app";
       return this.queueRoute(request, reply, path, id, body);
     }
     if (path === "/messages") {
       const text = typeof body.text === "string" ? body.text.trim() : "";
-      if (here && text && !body.voice && (this.waiting.get(id)?.list.length || (await this.busy(id)))) {
-        const taken = await this.e.takes(id);
-        if ("why" in taken) return refuse(`${taken.why} ${this.e.away}`);
+      // Behind an answer, or behind what already waits: checked when it goes, by whoever sends it.
+      if (text && !body.voice && (this.waiting.get(id)?.list.length || (here && (await this.busy(id))))) {
         if ((this.waiting.get(id)?.list.length ?? 0) >= MOST_WAITING) return refuse("Too many messages are waiting.");
         this.e.spoke(id);
         void reply.send({ ok: true, queued: this.push(id, { text, ...(body.web === true ? { web: true } : {}) }) });
         return "done";
       }
+      const taken = await this.e.takes(id);
+      // What kesherd does not take (also a voice message) is the app's, so the person goes on writing.
+      if (text && ("why" in taken || body.voice)) return toApp(`${"why" in taken ? taken.why : this.e.away} Wait for the answer to end, or stop it, then send again.`);
       await this.give(id);
       return "next";
     }
     if (path === "/stop") {
-      if (here) this.stopped(id, body.after);
+      if (here || this.waiting.has(id)) this.stopped(id, body.after);
       return "next";
     }
     if (path === "/regenerate" || path === "/retry") {
       const taken = await this.e.takes(id);
-      if ("why" in taken) return refuse(`${taken.why} ${this.e.away}`);
+      if ("why" in taken) return toApp();
       await this.give(id);
       const said = [...(taken.chat.events ?? [])].reverse().find((x) => x.type === "user");
       // The run's events may take numbers already seen: its cards are looked at afresh.
@@ -295,11 +310,10 @@ export class Handback {
       }
       return "done";
     }
-    if (path === "/resume" && body.dismiss !== true && this.e.resume) return this.goOn(reply, id, refuse);
+    if (path === "/resume" && body.dismiss !== true && this.e.resume) return "why" in (await this.e.takes(id)) ? toApp() : this.goOn(reply, id, refuse);
     if (path === "/undo" || path === "/resume" || APPS.has(path)) {
-      const let_ = await this.release(id);
-      if (let_ === "busy") return refuse(STOP_FIRST);
-      if (let_ === "gone" && here && !(await this.e.lost())) return refuse(this.e.away);
+      const by = await toApp();
+      if (by !== "app") return by;
       // The writes of the runs kesherd made are known to it alone.
       if (path === "/undo" && here && this.e.holds) {
         const chat = await this.e.chat(id);
