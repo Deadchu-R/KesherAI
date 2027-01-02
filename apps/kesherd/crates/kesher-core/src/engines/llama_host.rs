@@ -1,9 +1,8 @@
 //! The host of the llama.cpp routes ([`crate::port::llama_routes`]) over a real llama-server ([`LlamaServer`]): the
 //! engine, its load rules, its status and the model files are answered here. What kesherd cannot answer yet is asked of
-//! [`Computer`] and [`AppServices`], and the settings of [`Settings`]; none of the three has a real implementation.
+//! [`Computer`] and [`AppServices`], and the settings of [`Settings`]; the real ones are in [`super::hosted`].
 //!
-//! **A library: no route uses it** (docs/security/md53-models-owner.md, "Waiting for a security review"). The engine
-//! gets its own arguments ([`llama_load`]) and none of the settings' (`engines.llamaArgs`, a model's load settings).
+//! The engine gets its own arguments ([`llama_load`]) and none of the settings' (`engines.llamaArgs`, a model's load settings).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -91,6 +90,12 @@ fn engines<'a>(config: &'a Value, key: &str) -> Option<&'a Value> {
 impl LlamaHost {
     pub(crate) fn new(app: PathBuf, server: LlamaServer, side: LlamaServer, settings: Arc<dyn Settings>, computer: Arc<dyn Computer>, services: Arc<dyn AppServices>) -> Self {
         LlamaHost { app, server, side, settings, computer, services, refusal: Mutex::default(), loaded: Mutex::default(), failure: Mutex::default() }
+    }
+
+    /// Stops both engines, also one still loading.
+    pub(crate) fn stop_all(&self, why: &str) {
+        self.server.stop(why);
+        self.side.stop(why);
     }
 
     fn models(&self) -> PathBuf {

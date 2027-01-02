@@ -1,4 +1,5 @@
-//! MD-53 (docs/RUST_SPLIT.md), switch a: the routes of [`super::engine_llama`] whose request names a model file, with
+//! MD-53 (docs/RUST_SPLIT.md), switch a: routes of [`super::engine_llama`] whose request names a model file and that
+//! are gates only (the ones kesherd answers are in `models_engines.rs`), with
 //! their rules in `guard_rules/models.rs`. Each checks who owns the models ([`crate::models_owner`]) and that the file
 //! is in a model folder (the guard's rule alone allows any folder of the app's, a project's too). No route uses the engine
 //! host (`engines/llama_host.rs`) yet, so what passes is "not ported" (501) and the app answers it, as without this file.
@@ -21,7 +22,6 @@ enum Names {
 }
 
 pub(super) static ROUTES: &[Route] = &[
-    Route { method: "POST", pattern: "/api/engines/llamacpp/load", handle: |req, host| gate(req, host, Names::Body("modelPath")) },
     Route { method: "POST", pattern: "/api/engines/beside/load", handle: |req, host| gate(req, host, Names::Body("modelPath")) },
     Route { method: "GET", pattern: "/api/models/load-settings", handle: |req, host| gate(req, host, Names::Query("path")) },
     Route { method: "PUT", pattern: "/api/models/load-settings", handle: save_load_settings },
@@ -42,7 +42,7 @@ fn not_ported() -> Response {
 }
 
 /// The app's data folder while this kesherd holds its models; else the answer.
-fn held(host: &dyn Host) -> Result<&Path, Response> {
+pub(super) fn held(host: &dyn Host) -> Result<&Path, Response> {
     let app = host.data_dir().ok_or_else(not_ported)?;
     match OWNER.hold(app) {
         Ok(()) => Ok(app),

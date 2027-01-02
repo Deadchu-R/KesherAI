@@ -1,6 +1,6 @@
 //! Local models and media.
 
-use crate::guard::{Group, Src::{Body, Query}};
+use crate::guard::{Group, Src::{Body, Data, Query}};
 
 pub(super) static GROUP: Group = Group {
     owns: &[
@@ -20,7 +20,20 @@ pub(super) static GROUP: Group = Group {
     ],
     rules: &[
         // MD-53 (`port/models_owner.rs`): the model a request names. The route also holds it to the model folders.
-        ("POST", "/api/engines/llamacpp/load", &[Body("modelPath")]),
+        // The engine routes kesherd answers, and the app's side (`port/models_engines.rs`): only with the app's own data
+        // folder named.
+        ("POST", "/api/engines/llamacpp/load", &[Data, Body("modelPath")]),
+        ("GET", "/api/engines/llamacpp", &[Data]),
+        ("POST", "/api/engines/llamacpp/stop", &[Data]),
+        ("GET", "/api/engines/beside", &[Data]),
+        ("POST", "/api/engines/beside/stop", &[Data]),
+        ("GET", "/api/engines/app", &[Data]),
+        ("POST", "/api/engines/app/key", &[Data]),
+        ("DELETE", "/api/engines/app/key", &[Data]),
+        ("GET", "/api/engines/app/outbox", &[Data]),
+        ("POST", "/api/engines/app/outbox", &[Data]),
+        ("POST", "/api/engines/app/load", &[Data, Body("modelPath")]),
+        ("POST", "/api/engines/app/stop", &[Data]),
         ("POST", "/api/engines/beside/load", &[Body("modelPath")]),
         ("GET", "/api/models/load-settings", &[Query("path")]),
         ("PUT", "/api/models/load-settings", &[Body("path")]),
