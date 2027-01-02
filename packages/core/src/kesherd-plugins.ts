@@ -102,6 +102,8 @@ class KesherdPlugin implements RunningPlugin {
       answer = (await this.link({ op: "start", id: this.o.id, dir: this.o.dir, dataDir: this.o.dataDir, settings: this.o.settings, approval: this.approval ?? null })) as Answer;
     } catch (err) {
       this.o.log("warn", `kesherd could not be reached (${(err as Error).message}); the plugin runs in the app.`);
+      // The start may still be on its way there: it must not run in both places.
+      await this.link({ op: "stop", id: this.o.id }).catch(() => undefined);
     }
     // A refusal is final: only "not here" and no answer at all send the plugin to the app.
     if (answer && answer.ok !== true) throw new Error(answer.error ?? "kesherd refused the plugin.");
@@ -161,8 +163,8 @@ export function runningPlugin(
 export interface PluginKeeper {
   /** The plugin, where it runs. */
   run(options: PluginOptions, dev: boolean): Promise<RunningPlugin>;
-  /** The owner turned it on, at the computer: what was agreed to is kept. */
-  turnedOn(id: string, dir: string): Promise<void>;
+  /** The owner turned it on, at the computer: what was agreed to is kept. `shown` is the permissions they saw. */
+  turnedOn(id: string, dir: string, shown: string[]): Promise<void>;
   /** Turned off, installed again, updated or removed: nothing stays agreed to. */
   forget(id: string): Promise<void>;
   /** The plugins leave kesherd. True when some were there, so the app has to load them again. */
@@ -193,6 +195,13 @@ export function pluginKeeper(o: PluginKeeperOptions): PluginKeeper {
   const installed = (dir: string) => dirname(resolve(dir)) === resolve(o.pluginsDir);
   /** kesherd may be running some. */
   let there = false;
+  /** Counts what was decided about each plugin, so an approval still on its way does not undo a later decision. */
+  const decided = new Map<string, number>();
+  const decide = (id: string) => {
+    const n = (decided.get(id) ?? 0) + 1;
+    decided.set(id, n);
+    return n;
+  };
   return {
     async run(options, dev) {
       if (dev || !o.chosen() || !installed(options.dir)) return inApp(options);
@@ -200,15 +209,22 @@ export function pluginKeeper(o: PluginKeeperOptions): PluginKeeper {
       const approval = await o.approvals.get(options.id);
       return runningPlugin(options, { where: "kesherd", link: o.link, ...(approval ? { approval } : {}) }, inApp);
     },
-    async turnedOn(id, dir) {
+    async turnedOn(id, dir, shown) {
+      const mine = decide(id);
       // Whatever was agreed to before does not carry over.
       await o.approvals.set(id, undefined);
       if (!o.chosen() || !installed(dir)) return;
       // Without an answer nothing is kept, and kesherd then refuses the plugin until it is turned on again.
       const approval = await approvePlugin(o.link, dir).catch(() => undefined);
-      if (approval) await o.approvals.set(id, approval);
+      // A permission the owner was not shown is not agreed to.
+      if (approval && decided.get(id) === mine && approval.permissions.every((p) => shown.includes(p))) await o.approvals.set(id, approval);
     },
-    forget: (id) => o.approvals.set(id, undefined),
+    async forget(id) {
+      decide(id);
+      await o.approvals.set(id, undefined);
+      // It may run there although this app holds no handle of it (an app that restarted).
+      if (o.chosen()) await o.link({ op: "stop", id }).catch(() => undefined);
+    },
     async release() {
       if (!there) return false;
       await stopKesherdPlugins(o.link).catch(() => undefined);

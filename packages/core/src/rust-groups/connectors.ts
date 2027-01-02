@@ -8,7 +8,7 @@ import type { RustGroupSlot } from "./slot.js";
  * kesherd and lets it renew them (`kesherd-signins.ts`), only with this group on and its lock held, which kesherd's list
  * of missing work keeps the app from taking.
  *
- * Built for installed plugins, waiting for a review (docs/security/plugin-host.md): kesherd runs those the owner turned
+ * Built for installed plugins and reviewed (docs/security/plugin-host.md): kesherd runs those the owner turned
  * on and approved (`kesherd-plugins.ts`), under the same lock.
  *
  * Not ready: installing and updating a plugin and the interactive sign-in are libraries in kesherd with no route,

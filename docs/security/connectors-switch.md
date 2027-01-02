@@ -6,7 +6,7 @@ libraries. Made-up data only.
 
 **State:** the routes added are `GET` and `POST /api/connectors/owner` (the owner lock) and, since 02.01,
 `POST /api/connectors/sign-ins` (waiting for its review, see [oauth-signins.md](oauth-signins.md)) and
-`POST /api/connectors/plugins` (waiting for its review, see [plugin-host.md](plugin-host.md)), each with its access
+`POST /api/connectors/plugins` (reviewed, see [plugin-host.md](plugin-host.md)), each with its access
 rule. `RUST_FORWARDS` lists nothing for the group. The lock's client (`kesherd-connectors.ts`) is used by the sign-ins
 and the plugins only, and kesherd answers that it does not do all of the group's work, so the app keeps the group. The slot stays
 `ready: false`.

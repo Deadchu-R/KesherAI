@@ -29,6 +29,9 @@ test("approvals are kept, dropped, and with the system's protection an unsealed 
   try {
     // "b" was written without the protection.
     assert.equal(await approvals.get("b"), undefined);
+    // Dropping from a file that cannot be trusted drops the file.
+    await approvals.set("b", undefined);
+    await assert.rejects(readFile(file, "utf8"), /ENOENT/);
     await approvals.set("c", approval);
     assert.match(await readFile(file, "utf8"), /^enc:v1:/);
     assert.deepEqual(await approvals.get("c"), approval);
@@ -58,18 +61,42 @@ test("only an installed plugin goes to kesherd, with the switch chosen; shipped 
   const k = keeper();
   await (await k.made.run(options("/app/plugins/made-up"), false)).start();
   await (await k.made.run(options("/data/plugins/made-up"), true)).start();
-  await k.made.turnedOn("made-up", "/app/plugins/made-up");
+  await k.made.turnedOn("made-up", "/app/plugins/made-up", ["network"]);
   await (await keeper(false).made.run(options("/data/plugins/made-up"), false)).start();
   assert.equal(await k.made.release(), false);
   assert.deepEqual([k.sent, k.seen], [[], ["made-up", "made-up"]]);
 
-  await k.made.turnedOn("made-up", "/data/plugins/made-up");
+  await k.made.turnedOn("made-up", "/data/plugins/made-up", ["network"]);
   await (await k.made.run(options("/data/plugins/made-up"), false)).start();
   assert.deepEqual(k.sent.map((c) => [c.op, c.approval]), [["approve", undefined], ["start", approval]]);
   await k.made.forget("made-up");
   assert.equal(k.kept.size, 0);
   assert.equal(await k.made.release(), true);
   assert.deepEqual([k.sent.at(-1)!.op, k.seen.at(-1)], ["stopAll", "given back"]);
+});
+
+test("an approval holds only what was shown and the latest decision; turning off also stops it there", async () => {
+  const k = keeper();
+  await k.made.turnedOn("made-up", "/data/plugins/made-up", []);
+  assert.equal(k.kept.size, 0);
+  const on = k.made.turnedOn("made-up", "/data/plugins/made-up", ["network"]);
+  await k.made.forget("made-up");
+  await on;
+  assert.equal(k.kept.size, 0);
+  assert.ok(k.sent.some((c) => c.op === "stop" && c.id === "made-up"));
+});
+
+test("a plugin found turned off loses its approval, however it was turned off", async () => {
+  const dir = await folder();
+  await install(dir, "made-up");
+  const forgotten: string[] = [];
+  const config = KesherConfigSchema.parse({});
+  config.plugins["made-up"] = { enabled: false, settings: {} };
+  const host = new PluginHost(new ProviderRegistry(), config, dir);
+  host.setKeeper({ run: async () => assert.fail("off"), turnedOn: async () => undefined, forget: async (id) => void forgotten.push(id), release: async () => false });
+  await host.loadAll([join(dir, "plugins")]);
+  assert.deepEqual(forgotten, ["made-up"]);
+  await rm(dir, { recursive: true, force: true });
 });
 
 /** A made-up installed plugin with one tool. */

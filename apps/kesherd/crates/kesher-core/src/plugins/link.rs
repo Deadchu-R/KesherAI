@@ -129,6 +129,9 @@ impl PluginLink {
     }
 
     fn start(&self, mut spec: PluginSpec, approved: Option<&Approval>) -> Result<Vec<(&'static str, Value)>, String> {
+        // A start replaces what runs under this id: an app that restarted no longer knows of it, and a refusal below must
+        // not leave it running.
+        self.stop(&spec.id);
         let stops = || (self.stops.load(Ordering::SeqCst), lock(&self.stopped).get(&spec.id).copied());
         let before = stops();
         let manifest = read_manifest(&spec.dir)?.ok_or("That folder has no kesher-plugin.json.")?;

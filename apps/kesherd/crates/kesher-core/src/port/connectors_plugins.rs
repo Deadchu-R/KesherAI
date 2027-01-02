@@ -30,13 +30,30 @@ const NODE: &str = "KESHER_PLUGIN_NODE";
 /// The app's `plugin-runner`.
 const RUNNER: &str = "KESHER_PLUGIN_RUNNER";
 
-/// What a relay or a proxy adds: the app asks directly and sends none.
-const FORWARDED: [&str; 4] = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip"];
+/// What a relay, a proxy or a tunnel adds: the app asks directly and sends none.
+const FORWARDED: [&str; 10] = [
+    "forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "cf-connecting-ip", "cf-ray",
+    "tailscale-user-login", "tailscale-headers-info", "tailscale-funnel-request",
+];
 
 type Links = HashMap<PathBuf, Arc<PluginLink>>;
 
 /// The plugins this process runs, by data folder.
 static HELD: Mutex<Option<Links>> = Mutex::new(None);
+
+/// How often each plugin (`""`: all of them) of a data folder was ended. A start that an end overtook, also before
+/// there was a link to tell, does not leave its plugin running.
+static ENDS: Mutex<Option<HashMap<(PathBuf, String), u64>>> = Mutex::new(None);
+
+fn end(data: &Path, id: &str) {
+    let mut ends = ENDS.lock().unwrap_or_else(PoisonError::into_inner);
+    *ends.get_or_insert_with(HashMap::new).entry((data.to_path_buf(), id.to_string())).or_default() += 1;
+}
+
+fn ends_of(data: &Path, id: &str) -> [u64; 2] {
+    let ends = ENDS.lock().unwrap_or_else(PoisonError::into_inner);
+    [id, ""].map(|id| ends.as_ref().and_then(|e| e.get(&(data.to_path_buf(), id.to_string()))).copied().unwrap_or_default())
+}
 
 /// One of the app's two programs, from kesherd's environment: a full path to a file.
 fn program(name: &str) -> Option<PathBuf> {
@@ -85,6 +102,7 @@ fn link(data: &Path) -> Option<Arc<PluginLink>> {
 
 /// Ends every plugin of this data folder: the group went back to the app.
 pub(super) fn stop_all(data: &Path) {
+    end(data, "");
     if let Some(link) = held(data) {
         let _ = link.handle(r#"{"op":"stopAll"}"#);
     }
@@ -128,6 +146,13 @@ fn command(request: &Request<'_>, host: &dyn Host) -> Response {
         body.retain(|(k, _)| k != "dataDir");
         body.push(("dataDir".to_string(), Json::text(data.join("plugin-data").join(id).to_string_lossy())));
     }
+    let id = text(&body, "id");
+    match op.as_str() {
+        "stop" => end(&data, &id),
+        "stopAll" => end(&data, ""),
+        _ => {}
+    }
+    let before = ends_of(&data, &id);
     let link = match if ends { held(&data) } else { link(&data) } {
         Some(link) => link,
         // Nothing runs here, so there is nothing to end.
@@ -135,7 +160,14 @@ fn command(request: &Request<'_>, host: &dyn Host) -> Response {
         None => return Response::declined(),
     };
     // A call waits for the plugin; no lock is held meanwhile.
-    match link.handle(&Json::Obj(body).write()) {
+    let answer = link.handle(&Json::Obj(body).write());
+    // The group may have gone back, or the app given up on this start, while it was on its way.
+    if op == "start" && (ends_of(&data, &id) != before || !super::connectors_owner::holds(&data)) {
+        let _ = link.handle(&Json::Obj(vec![("op".into(), Json::text("stop")), ("id".into(), Json::text(id))]).write());
+        let why = Json::text("The plugin was stopped while it started.");
+        return Response::ok(&Json::Obj(vec![("ok".into(), Json::Bool(false)), ("error".into(), why)]));
+    }
+    match answer {
         Ok(answer) => Json::parse(&answer).map_or_else(Response::declined, |a| Response::ok(&a)),
         Err(why) => Response::error(400, why),
     }

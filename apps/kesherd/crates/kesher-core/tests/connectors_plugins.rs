@@ -84,6 +84,7 @@ fn only_the_app_holding_the_group_runs_approved_installed_plugins() {
     assert_eq!(s.post(ROUTE, "Authorization: Bearer no\r\n", stop_all).0, 401);
     assert_eq!(s.send(ROUTE, "Origin: http://evil.example\r\n", stop_all).0, 403);
     assert_eq!(s.send(ROUTE, "x-forwarded-for: 10.0.0.9\r\n", stop_all).0, 403);
+    assert_eq!(s.send(ROUTE, "cf-connecting-ip: 10.0.0.9\r\n", stop_all).0, 403);
     // Ending needs no lock; anything else does.
     assert_eq!(s.send(ROUTE, "", stop_all).0, 200);
     assert_eq!(approve().0, 503);

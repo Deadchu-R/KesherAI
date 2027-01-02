@@ -68,8 +68,8 @@ export class PluginHost {
 
   /** The owner switched a plugin on (at the computer) or off. Call before {@link reload}. */
   async switched(id: string, enabled: boolean): Promise<void> {
-    const dir = this.plugins.find((p) => p.manifest.id === id)?.dir;
-    if (enabled && dir) await this.keeper?.turnedOn(id, dir);
+    const found = this.plugins.find((p) => p.manifest.id === id);
+    if (enabled && found) await this.keeper?.turnedOn(id, found.dir, found.manifest.permissions ?? []);
     else await this.keeper?.forget(id);
   }
 
@@ -154,7 +154,11 @@ export class PluginHost {
       record.error = `Another plugin already uses the id "${manifest.id}"`;
       return;
     }
-    if (this.config.plugins[manifest.id]?.enabled === false) return;
+    if (this.config.plugins[manifest.id]?.enabled === false) {
+      // However it was turned off, turning it on again is a new agreement.
+      await this.keeper?.forget(manifest.id).catch((err: Error) => console.warn(`[plugins] ${manifest.id}: ${err.message}`));
+      return;
+    }
     // The example plugins ship for developers to copy; they stay off until someone turns them on (they put an English
     // "Summary" button in every chat and a "Notes" tool in front of every user: audit 2026-11).
     if (/^example-/.test(manifest.id) && this.config.plugins[manifest.id]?.enabled !== true) return;
