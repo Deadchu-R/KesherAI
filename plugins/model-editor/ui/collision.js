@@ -7,11 +7,11 @@
 // stays convex and inside the real hull. The tests (packages/core/src/collision.test.ts) run this file.
 
 /** The kinds of shape, and the engines whose naming `collisionName` knows. */
-export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb"];
+export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb", "hulls"];
 export const ENGINES = ["generic", "unreal", "unity", "godot"];
 
 /** Limits: corners taken in one call, and the corners of a hull (physics engines such as PhysX take at most 255; Unreal advises under 32). */
-export const LIMITS = { corners: 1000000, hull: [8, 255], defaultHull: 32 };
+export const LIMITS = { corners: 1000000, hull: [8, 255], defaultHull: 32, hulls: [1, 32], defaultHulls: 8 };
 
 /** What the functions throw as `error.code`: "input" (not a usable mesh), "flat" (no volume to make a hull of) or "big". */
 export class CollisionError extends Error {
@@ -334,13 +334,75 @@ export function hullShape(positions, maxCorners = LIMITS.defaultHull) {
   return { ...r, type: "hull" };
 }
 
+/** The volume of the convex hull of some corners (0 when they are flat or too few). */
+function hullVolume(pts) {
+  const h = pts.length >= 12 ? convexHull(pts) : null;
+  return h ? Math.abs(meshVolume(h.positions, h.index)) : 0;
+}
+
+/** The best plane to cut a group of corners in two (corners on the plane go to both sides): `{ gain, a, b }` or null. */
+function bestCut(group) {
+  const n = group.pts.length / 3;
+  let best = null;
+  for (let axis = 0; axis < 3; axis++) {
+    const vals = [...new Set(Array.from({ length: n }, (_, i) => group.pts[i * 3 + axis]))].sort((p, q) => p - q);
+    if (vals.length < 3) continue;
+    const step = Math.max(1, Math.ceil((vals.length - 2) / 24));
+    for (let k = 1; k < vals.length - 1; k += step) {
+      const s = vals[k], lo = [], hi = [];
+      for (let i = 0; i < n; i++) {
+        const v = group.pts[i * 3 + axis], p = [group.pts[i * 3], group.pts[i * 3 + 1], group.pts[i * 3 + 2]];
+        if (v <= s) lo.push(...p);
+        if (v >= s) hi.push(...p);
+      }
+      const a = hullVolume(lo), b = hullVolume(hi);
+      if (!a || !b) continue;
+      const gain = group.vol - a - b;
+      if (!best || gain > best.gain) best = { gain, a: { pts: lo, vol: a }, b: { pts: hi, vol: b } };
+    }
+  }
+  return best;
+}
+
+/**
+ * Several convex hulls for a concave mesh (a simple approximate convex decomposition): the corners are cut in two by the
+ * plane (across x, y or z, through a corner) that saves the most volume, and the group that gains most is cut again, until
+ * `maxHulls` is reached or a cut saves under 2% of the mesh's hull. Every corner is in at least one part; a convex mesh stays one hull.
+ *
+ * @param {ArrayLike<number>} positions x,y,z per corner
+ * @param {{maxHulls?: number, maxCorners?: number}} [o] `maxHulls` 1 to 32 (default 8); `maxCorners` per hull as for `hullShape`
+ * @returns {{type: "hulls", hulls: Array<{type: "hull", positions: Float32Array, index: Uint32Array}>}}
+ * @throws {CollisionError} for a broken mesh, or "flat" when the mesh has no volume
+ */
+export function hullsShape(positions, o = {}) {
+  check(positions);
+  const cap = Math.min(LIMITS.hulls[1], Math.max(LIMITS.hulls[0], Math.round(o.maxHulls) || LIMITS.defaultHulls));
+  const whole = hullShape(positions, o.maxCorners);
+  // The mesh's own corners (a concave corner is not on the whole hull); a very big mesh is thinned evenly first.
+  const n = positions.length / 3, skip = Math.max(1, Math.ceil(n / EXACT_BELOW)), all = [];
+  for (let i = 0; i < n; i += skip) all.push(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+  const total = hullVolume(all);
+  let groups = [{ pts: all, vol: total }];
+  for (const g of groups) g.cut = bestCut(g);
+  while (groups.length < cap) {
+    let pick = null;
+    for (const g of groups) if (g.cut && (!pick || g.cut.gain > pick.cut.gain)) pick = g;
+    if (!pick || pick.cut.gain < total * 0.02) break;
+    const { a, b } = pick.cut;
+    a.cut = bestCut(a); b.cut = bestCut(b);
+    groups = groups.flatMap((g) => (g === pick ? [a, b] : [g]));
+  }
+  const hulls = groups.length === 1 ? [whole] : groups.map((g) => hullShape(g.pts, o.maxCorners));
+  return { type: "hulls", hulls: hulls.map((h) => ({ type: "hull", positions: h.positions, index: h.index })) };
+}
+
 /**
  * Makes the collision shape of a mesh.
  *
  * @param {ArrayLike<number>} positions x,y,z per corner
  * @param {string} [shape] one of SHAPES; "auto" picks the box, sphere or capsule with the least volume when it is within
  *   a third of the hull's volume (the engine's cheapest tests), else the hull; a flat mesh gets a box
- * @param {{maxCorners?: number}} [o] `maxCorners`: the hull's most corners
+ * @param {{maxCorners?: number, maxHulls?: number}} [o] `maxCorners`: the hull's most corners; `maxHulls`: for "hulls", the most parts (1 to 32, default 8)
  * @returns {object} `{type: "box" | "sphere" | "capsule" | "hull", ...}`; a hull has `positions` and `index`
  * @throws {CollisionError} for a broken mesh, an unknown shape, or a flat mesh when "hull" is asked for
  */
@@ -351,6 +413,7 @@ export function collisionShape(positions, shape = "auto", o = {}) {
   if (shape === "capsule") return capsuleShape(positions);
   if (shape === "obb") return obbShape(positions);
   if (shape === "hull") return hullShape(positions, o.maxCorners);
+  if (shape === "hulls") return hullsShape(positions, o);
   let hull = null;
   try { hull = hullShape(positions, o.maxCorners); } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
   const box = boxShape(positions), cands = [box, sphereShape(positions), capsuleShape(positions)];

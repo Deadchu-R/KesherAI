@@ -99,3 +99,38 @@ test("an obb collision node carries its axes in extras", async () => {
   assert.equal(ex.axes.length, 3);
   assert.ok(Math.abs(Math.max(...ex.half) - 3) < 1e-3);
 });
+
+/** The corners of an L-shaped prism (two 2x1 arms meeting at a corner, 1 thick). */
+const L_P = (() => {
+  const out: number[] = [];
+  for (const [x, y] of [[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2]]) for (const z of [0, 1]) out.push(x!, y!, z);
+  return Float32Array.from(out);
+})();
+const L_I = Uint32Array.from({ length: 36 }, (_, k) => k % 12);
+
+test("an oriented box fits a rotated box tighter than the axis-aligned one", () => {
+  const a = 0.6, c = Math.cos(a), s = Math.sin(a), P: number[] = [];
+  for (const x of [-3, 3]) for (const y of [-0.3, 0.3]) for (const z of [-0.3, 0.3]) P.push(x * c - y * s, x * s + y * c, z);
+  const v = (h: number[]) => 8 * h[0]! * h[1]! * h[2]!;
+  const box = api.collisionShape(Float32Array.from(P), "box"), ob = api.collisionShape(Float32Array.from(P), "obb");
+  assert.ok(v(ob.half as number[]) < v(box.half as number[]) * 0.5);
+});
+
+test("an L-shaped mesh gets several convex hulls, a cube stays one, and maxHulls caps them", () => {
+  const r = api.collisionShape(L_P, "hulls") as unknown as { type: string; hulls: Array<{ positions: Float32Array }> };
+  assert.equal(r.type, "hulls");
+  assert.ok(r.hulls.length >= 2);
+  assert.equal((api.collisionShape(L_P, "hulls", { maxHulls: 1 }) as unknown as { hulls: unknown[] }).hulls.length, 1);
+  assert.equal((api.collisionShape(CUBE_P, "hulls") as unknown as { hulls: unknown[] }).hulls.length, 1);
+});
+
+test("hulls collision nodes are numbered for each engine", async () => {
+  const src = await meshGlb({ positions: L_P, index: L_I }, "Bend");
+  const r = collisionGlb(api, glb, src, { shape: "hulls", engine: "unreal" });
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.ok(r.added.length >= 2);
+  assert.deepEqual(r.added.slice(0, 2).map((x) => x.node), ["UCX_Bend_00", "UCX_Bend_01"]);
+  const g = collisionGlb(api, glb, src, { shape: "hulls", engine: "godot" });
+  assert.ok(!("error" in g) && g.added[1]!.node === "Bend_col01-convcolonly");
+});
