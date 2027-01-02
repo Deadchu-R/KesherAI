@@ -1,0 +1,154 @@
+//! CP9: a hosted chat through the routes of `kesherd` (`/api/turns/chats`): a message, a turn with a reading tool, and
+//! nothing while the app has the turns or when the caller has not checked the run. The model's network is scripted.
+
+use std::collections::VecDeque;
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::Path;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use kesher_core::json::Value;
+use kesher_core::model_hosts::chat::{Env, HostModel, NoGate, Transports};
+use kesher_core::model_hosts::tools::HostedSource;
+use kesher_core::providers::api::{HttpRequest, Transport};
+use kesher_core::session_host::drive::{FolderAttachments, NoDocuments, NoSavedRules, Parts};
+use kesher_core::tasks::app_link::AppLink;
+use kesher_core::{seat_turns, serve_with, ServiceStatus};
+use kesher_tools::chat_hosts::read_only_runners;
+
+const TOKEN: &str = "test-token-0123456789";
+
+#[derive(Default, Clone)]
+struct Net {
+    sent: Arc<Mutex<Vec<String>>>,
+    answers: Arc<Mutex<VecDeque<String>>>,
+    /// Held by the test to keep a run going.
+    hold: Arc<Mutex<()>>,
+}
+
+impl Transport for Net {
+    fn send(&mut self, request: &HttpRequest, _: &AtomicBool, on_bytes: &mut dyn FnMut(&[u8])) -> Result<u16, String> {
+        self.sent.lock().unwrap().push(String::from_utf8_lossy(&request.body).into_owned());
+        let body = self.answers.lock().unwrap().pop_front().ok_or("no answer was scripted")?;
+        drop(self.hold.lock().unwrap());
+        on_bytes(body.as_bytes());
+        Ok(200)
+    }
+}
+
+impl Transports for Net {
+    fn open(&self, _: &str) -> Result<Box<dyn Transport>, String> {
+        Ok(Box::new(self.clone()))
+    }
+}
+
+fn stream(delta: &str, finish: &str) -> String {
+    format!("data: {{\"choices\":[{{\"delta\":{delta},\"finish_reason\":\"{finish}\"}}]}}\n\ndata: [DONE]\n\n")
+}
+
+fn encoded(text: &str) -> String {
+    text.bytes().map(|b| if b.is_ascii_alphanumeric() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+fn ask(server: SocketAddr, data: &Path, method: &str, path: &str, headers: &str, body: &str) -> (u16, Value) {
+    let mut s = TcpStream::connect(server).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
+    let data = encoded(&data.to_string_lossy());
+    s.write_all(format!("{method} {path} HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\nx-kesher-data: {data}\r\n{headers}Content-Length: {}\r\n\r\n{body}", body.len()).as_bytes()).unwrap();
+    let mut out = String::new();
+    let _ = s.read_to_string(&mut out);
+    let status = out.split(' ').nth(1).and_then(|s| s.parse().ok()).unwrap_or_default();
+    (status, out.split_once("\r\n\r\n").and_then(|(_, b)| Value::parse(b)).unwrap_or(Value::Null))
+}
+
+#[test]
+fn a_message_runs_through_the_routes_only_under_the_lock() {
+    let root = std::env::temp_dir().join(format!("kesher-turn-chats-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let (data, work) = (root.join("app"), root.join("work"));
+    fs::create_dir_all(data.join("library/conversations")).unwrap();
+    fs::create_dir_all(&work).unwrap();
+    fs::write(work.join("main.py"), "print('made-up marker')\n").unwrap();
+    let providers = r#"[{"id":"cloud","type":"openai-compatible","baseUrl":"https://api.example.com/v1","apiKey":"sealed:xyz"}]"#;
+    fs::write(data.join("config.json"), format!(r#"{{"providers":{providers}}}"#)).unwrap();
+    // The folders the app says its chats work in; the temporary folder may be under the home folder, which is fine.
+    fs::write(data.join("kesherd-roots.json"), format!(r#"{{"roots":[{}]}}"#, Value::Str(work.to_string_lossy().into_owned()).write())).unwrap();
+    let folder = Value::Str(work.to_string_lossy().into_owned()).write();
+    let chat = format!(r#"{{"id":"c1","projectId":null,"title":"T","kind":"chat","createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-01T00:00:00.000Z","modelId":"cloud/m","mode":"ask","workspace":{folder},"events":[],"messages":[]}}"#);
+    let file = data.join("library/conversations/c1.json");
+    fs::write(&file, &chat).unwrap();
+
+    let link: &'static AppLink = Box::leak(Box::new(AppLink::new()));
+    let hello = r#"{"hello":true,"keys":[{"id":"cloud","type":"openai-compatible","baseUrl":"https://api.example.com/v1","key":"made-up-key-0123456789"}]}"#;
+    link.exchange(&Value::parse(hello).unwrap(), Duration::ZERO);
+    let net = Net::default();
+    let (seated, app) = (net.clone(), data.clone());
+    seat_turns(Box::new(move |data| Parts {
+        model: Arc::new(HostModel::new(Env { app: app.clone(), username: None, home: None, keys: Box::new(link), transports: Box::new(seated.clone()), gate: Box::new(NoGate) })),
+        tools: Box::new(HostedSource::new(read_only_runners())),
+        rules: Arc::new(NoSavedRules),
+        attachments: Box::new(FolderAttachments(Box::new(NoDocuments))),
+        checkpoints: data.join("checkpoints"),
+    }));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let server = listener.local_addr().unwrap();
+    let status = Arc::new(ServiceStatus::default().app_dir(data.clone()));
+    thread::spawn(move || serve_with(listener, Arc::from(TOKEN), Duration::from_secs(60), status));
+    let ask = |method: &str, path: &str, headers: &str, body: &str| ask(server, &data, method, path, headers, body);
+
+    let clear = "x-kesher-clear: hooks,guard,gate\r\n";
+    let all = format!("{clear}x-kesher-folder: {}\r\n", encoded(&work.to_string_lossy()));
+    let said = r#"{"text":"what is in main.py"}"#;
+    let send = "/api/turns/chats/c1/messages";
+    assert_eq!(ask("POST", send, &all, said).0, 503, "the app has the turns");
+    assert_eq!(ask("GET", "/api/turns/chats/c1", "", "").0, 503);
+    assert_eq!(ask("POST", "/api/turns/owner", "", r#"{"owner":"kesherd"}"#).0, 200);
+
+    assert_eq!(ask("POST", send, &format!("x-kesher-folder: {}\r\n", encoded(&work.to_string_lossy())), said).0, 503, "nothing was checked");
+    assert_eq!(ask("POST", send, clear, said).0, 503, "the chat's folder was not checked");
+    assert_eq!(ask("POST", send, &all, r#"{"text":" "}"#).0, 400);
+    assert_eq!(fs::read_to_string(&file).unwrap(), chat, "nothing was taken");
+    // A task's run and a chat with a goal are declined whatever the caller states.
+    for (id, member) in [("c2", r#""run":{"status":"working"}"#), ("c3", r#""goal":{"text":"made-up goal"}"#)] {
+        let marked = chat.replace(r#""id":"c1""#, &format!(r#""id":"{id}",{member}"#));
+        fs::write(data.join(format!("library/conversations/{id}.json")), marked).unwrap();
+        assert_eq!(ask("POST", &format!("/api/turns/chats/{id}/messages"), &all, said).0, 503, "{id}");
+    }
+
+    let read = r#"{"tool_calls":[{"index":0,"id":"call1","type":"function","function":{"name":"read_file","arguments":"{\"path\":\"main.py\"}"}}]}"#;
+    net.answers.lock().unwrap().extend([stream(read, "tool_calls"), stream(r#"{"content":"it prints"}"#, "stop")]);
+    let held = net.hold.lock().unwrap();
+    let (status, body) = ask("POST", send, &all, said);
+    assert_eq!(status, 200, "{body:?}");
+    let (status, body) = ask("POST", send, &all, said);
+    assert_eq!(status, 409, "nothing waits in a queue: {body:?}");
+    drop(held);
+    let end = Instant::now() + Duration::from_secs(20);
+    let view = loop {
+        let (status, view) = ask("GET", "/api/turns/chats/c1", "", "");
+        assert_eq!(status, 200, "{view:?}");
+        if view.get("status").and_then(Value::as_str) == Some("idle") && view.write().contains("it prints") {
+            break view;
+        }
+        assert!(Instant::now() < end, "{view:?}");
+        thread::sleep(Duration::from_millis(20));
+    };
+    let sent = net.sent.lock().unwrap().clone();
+    assert!(sent[1].contains("made-up marker"), "the file was read");
+    assert!(!sent[0].contains("write_file") && !sent[0].contains("build_executable"), "reading tools only");
+    let Some(Value::Arr(events)) = view.get("events") else { panic!("no events") };
+    let last = events.iter().filter_map(|e| e.get("seq").and_then(Value::as_f64)).fold(0.0, f64::max);
+    let (_, later) = ask("GET", &format!("/api/turns/chats/c1?after={last}"), "", "");
+    assert_eq!(later.get("events"), Some(&Value::Arr(Vec::new())));
+    assert_eq!(ask("POST", "/api/turns/chats/c1/stop", "", "").0, 200);
+
+    // Off: declined again, and the chat is written.
+    assert_eq!(ask("POST", "/api/turns/owner", "", r#"{"owner":"app"}"#).0, 200);
+    assert_eq!(ask("POST", send, &all, said).0, 503);
+    assert!(fs::read_to_string(&file).unwrap().contains("it prints"));
+    let _ = fs::remove_dir_all(&root);
+}

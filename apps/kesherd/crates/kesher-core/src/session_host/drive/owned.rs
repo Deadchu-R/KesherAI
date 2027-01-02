@@ -1,6 +1,6 @@
 //! The hosted chats of an app data folder over this computer's files, only while kesherd holds the chat turns
 //! (`turns.owner`, `port/chat_engine.rs`): the [`Ports`] put together (CP9-c). Giving the lock back first stops the runs
-//! and writes the chats. **Nothing calls it**: no route gets here, and the app runs its chats.
+//! and writes the chats. Its caller is `port/turn_chats.rs`; the app runs its chats while the group is not ready.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;

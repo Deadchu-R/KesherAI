@@ -1,9 +1,9 @@
 //! The `turns.owner` lock (CP9.1, switch a; docs/RUST_SPLIT.md, "CP: what is missing before CP9.1"): `GET` and `POST
 //! /api/turns/owner`, for the group "chat turns and approvals" (not chat storage, which has its own switch). The app's
-//! switch (not built) asks kesherd to take the chat turns or to give them back; while kesherd holds the lock the app
+//! switch (`hosted-turns.ts`) asks kesherd to take the chat turns or to give them back; while kesherd holds the lock the app
 //! must not run a turn, answer an approval or save a rule. Nothing asks yet. The routes that change a chat
-//! (`turn_routes.rs`, `turn_upkeep.rs`) work only while the lock is held ([`holding`]), and no turn or approval is
-//! routed here, so behaviour does not change.
+//! (`turn_routes.rs`, `turn_upkeep.rs`, `turn_chats.rs`) work only while the lock is held ([`holding`]). The app takes
+//! the lock only when the group is ready, which it is not, so behaviour does not change.
 //!
 //! The lock is the operating system's, on `turns.owner.lock` in the app's data folder: it is free again when kesherd
 //! ends however it ends, so there is no stale lock to clear, and the file is never deleted. The folder is the request's

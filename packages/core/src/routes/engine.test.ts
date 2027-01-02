@@ -121,3 +121,14 @@ test("PUT /api/engines/llamacpp/settings takes as draft model only a listed mode
     await app.close();
   }
 });
+
+test("while the new engine runs the local models, a load is asked of it and the app's settings are not written", async () => {
+  const { loadModel } = await import("./engine.js");
+  const asked: string[] = [];
+  const s = {
+    modelsEngine: { hosted: async () => true, load: async (path: string) => void asked.push(path) },
+    engine: { note: () => undefined },
+  } as unknown as Parameters<typeof loadModel>[0];
+  assert.equal(await loadModel(s, "/m/My Model.gguf"), "llamacpp/My-Model");
+  assert.deepEqual(asked, ["/m/My Model.gguf"]);
+});

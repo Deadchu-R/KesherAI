@@ -115,6 +115,12 @@ const REASON_TEXT: Record<LoadKind, string> = {
  */
 export async function loadModel(s: KesherServices, modelPath: string, name?: string, why: LoadReason = { kind: "chosen" }): Promise<string> {
   s.engine.note(`loading ${basename(modelPath)} (${why.kind === "helper" && why.back ? "back after a sub-agent" : REASON_TEXT[why.kind]}${why.chats?.length ? `: "${why.chats.join('", "')}"` : ""}${why.helper ? `: ${why.helperKind ? `${why.helperKind} agent` : "sub-agent"}, "${why.helper}"` : ""})`);
+  const modelId = `llamacpp/${(name ?? basename(modelPath)).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}`;
+  // kesherd's engines: it loads, and the settings follow from its outbox.
+  if (await s.modelsEngine?.hosted()) {
+    await s.modelsEngine!.load(modelPath);
+    return modelId;
+  }
   // Before too: the guard checks every few seconds, and a load takes up to a minute; after a long idle time it
   // stopped the server while it was still loading (found on the PC: "stopped: unused for a while" twice in a row).
   s.guard.touch("llamacpp");
@@ -126,7 +132,6 @@ export async function loadModel(s: KesherServices, modelPath: string, name?: str
   // loading when nothing had run for a while (found on the PC: Qwen3.6 loaded, then unloaded 3 s later).
   s.guard.touch("llamacpp");
   s.registerEngineProvider();
-  const modelId = `llamacpp/${(name ?? basename(modelPath)).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}`;
   // Another load finished after this one began (found on the PC: an automatic reload of the old model raced the user's
   // own load; the engine ended on the user's model but the settings said the old one, which came back after a restart).
   if (s.engine.status().modelPath !== modelPath) return modelId;

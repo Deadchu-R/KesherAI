@@ -3,8 +3,7 @@
  * Half of them in kesherd would give two engines that do not know of each other.
  *
  * NOT registered in `RUST_FORWARDS`: kesherd mounts no route that loads a model (the model paths, engine arguments and
- * keys wait for a security review, docs/security/md53-models-owner.md), and the app itself still loads models on its
- * own (automatic loads, the side engine, the idle guard) whatever `models.owner` says.
+ * keys wait for a security review, docs/security/md53-models-owner.md).
  */
 import type { RustForwardGroup, RustForwardRoute } from "../rust-forward.js";
 

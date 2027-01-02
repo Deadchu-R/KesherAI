@@ -55,6 +55,7 @@ import type { Notifier } from "./notify.js";
 import type { SkillStore } from "./skill-store.js";
 import type { Pipelines } from "./pipelines.js";
 import type { RoutinesDesk } from "./kesherd-routines.js";
+import type { ModelsEngine } from "./kesherd-models-engine.js";
 import type { ComfyManager } from "./comfy-manager.js";
 import type { ConversationSearch } from "./conversation-search.js";
 import type { Semantic } from "./semantic.js";
@@ -331,6 +332,8 @@ export interface KesherServices {
   autodetected: Set<string>;
   /** Persists `config` to disk. */
   saveConfig(): Promise<void>;
+  /** Set only while the settings choose the new engine for the local models (kesherd-models-engine.ts). */
+  modelsEngine?: ModelsEngine;
   /** Registers (or re-registers) the `llamacpp` provider for the running engine. */
   registerEngineProvider(): void;
 }

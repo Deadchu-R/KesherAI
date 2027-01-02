@@ -63,7 +63,7 @@ async function freePort(): Promise<number> {
 }
 
 /** An app with the toggle off, and a kesherd that runs only while the toggle is on, as in the desktop app. */
-async function app(t: TestContext, sessions: boolean, o: { roots?: string[]; taskEngine?: boolean } = {}) {
+async function app(t: TestContext, sessions: boolean, o: { roots?: string[]; taskEngine?: boolean; turnsReady?: boolean } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), "kesher-toggle-"));
   await writeFile(join(dataDir, "config.json"), JSON.stringify({ kesherd: { enabled: false, sessions } }));
   const port = await freePort();
@@ -97,7 +97,7 @@ async function app(t: TestContext, sessions: boolean, o: { roots?: string[]; tas
   };
   const link = { target: async () => ({ url, token: TOKEN }), stop: () => void stop() };
   const start = async () => {
-    const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [], kesherd: link });
+    const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [], kesherd: link, ...(o.turnsReady ? { turnsReady: true } : {}) });
     server.services.registry.registerFactory(factory);
     await server.app.inject({ method: "POST", url: "/api/providers", payload: { id: "fake", type: "scripted" } });
     return server;
@@ -892,6 +892,41 @@ for (const sessions of [false, true]) test(`kesherd's undo and branch under the 
   await a.say(String(made.body.id), "in the branch");
   assert.deepEqual(await userTexts(a, chat), ["write note", "go on"]);
   assert.deepEqual(await userTexts(a, String(made.body.id)), ["write note", "in the branch"]);
+});
+
+// The group is not ready, so the app takes it only when a test says it is. kesherd has no key here, so its run ends in
+// an error: what is checked is who runs the turn and writes the chat.
+test("the chat turns group made ready: a message runs in kesherd and streams to the page, and off gives the chat back", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const a = await app(t, false, { turnsReady: true });
+  await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
+  const chat = String((await a.call("POST", "/api/conversations", { kind: "chat", mode: "auto-edit" })).id);
+  await a.say(chat, "before");
+  await a.toggle(true);
+  a.server.services.config.kesherd.owners = { ...a.server.services.config.kesherd.owners, turns: "kesherd" };
+  await a.server.services.saveConfig();
+  await a.restart();
+  const send = (url: string, payload: object) => a.server.app.inject({ method: "POST", url, payload });
+  const sent = await send(`/api/conversations/${chat}/messages`, { text: "in the new engine" });
+  assert.equal(sent.statusCode, 200, sent.body);
+  await assert.rejects(a.server.services.conversations.send(chat, "by the app"), /new engine holds/);
+  await until(async () => (await a.saved(chat)).events.some((e) => e.type === "status" && e.status === "error"), "kesherd's run to end");
+  const address = await a.server.app.listen({ port: 0, host: "127.0.0.1" });
+  const stream = await fetch(`${address}/api/conversations/${chat}/events`, { signal: AbortSignal.timeout(30_000) });
+  const reader = stream.body!.getReader();
+  let text = "";
+  while (!text.includes('"type":"info"')) {
+    const piece = await reader.read();
+    assert.ok(!piece.done, text);
+    text += new TextDecoder().decode(piece.value);
+  }
+  await reader.cancel();
+  assert.ok(text.includes("in the new engine"), text);
+  assert.ok(JSON.stringify(await a.call("GET", `/api/conversations/${chat}`)).includes("in the new engine"), "the app reads it from the file");
+
+  a.server.services.config.kesherd.owners = {};
+  await a.server.services.saveConfig();
+  await a.say(chat, "after");
+  assert.deepEqual(await userTexts(a, chat), ["before", "in the new engine", "after"]);
 });
 
 // The group is not ready, so "on" is what config.json can be made to hold by hand: the app must keep the turns, ask for a

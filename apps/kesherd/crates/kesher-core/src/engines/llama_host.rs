@@ -137,6 +137,7 @@ impl LlamaHost {
             program,
             model: path.to_string(),
             dir: crate::download::root_folder(&self.app, "engines").unwrap_or_default().to_string_lossy().into_owned(),
+            folders: crate::models_owner::model_folders(config, self.models()),
             version: engines(config, "llamaVersion").and_then(Value::as_str),
             parallel: 1,
             ram_gib: total / GIB,

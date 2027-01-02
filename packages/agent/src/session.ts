@@ -732,6 +732,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private hooks?: SessionHooks;
   private readonly delegateOf?: () => TurnDelegate | undefined;
 
+  /** Whether a write guard or a call gate limits this session (a task's chat, a self-work run). */
+  get isGated(): boolean {
+    return !!(this.writeGuard || this.callGate);
+  }
+
   /**
    * Plugin hooks for this session (Claude Code's UserPromptSubmit, PreToolUse, PostToolUse and Stop; plugin-hooks.ts in
    * core). Only the app sets them, from hooks the user approved: no tool and no model can add one.

@@ -8,6 +8,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::engines::app_key::AppKey;
+use crate::engines::engine_args::Files;
 use crate::comfy_smoke::{Endpoint, LlamaFactory, LlamaHandle, LlamaSpec};
 use crate::engines::llama_args::{fits, load_timeout_ms, server_args};
 use crate::engines::llama_server::{free_port, Launch, LlamaServer, ServerStart};
@@ -18,11 +20,20 @@ pub type LoadGate = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 pub struct ServerFactory {
     launch: Arc<dyn Launch>,
     gate: LoadGate,
+    files: Files,
+    key: Option<Arc<AppKey>>,
 }
 
 impl ServerFactory {
-    pub fn new(launch: Arc<dyn Launch>, gate: LoadGate) -> Self {
-        ServerFactory { launch, gate }
+    /// `files`: where a spec's arguments may take a file from.
+    pub fn new(launch: Arc<dyn Launch>, gate: LoadGate, files: Files) -> Self {
+        ServerFactory { launch, gate, files, key: None }
+    }
+
+    /// Its engines ask the app's key ([`LlamaServer::with_app_key`]).
+    pub fn with_app_key(mut self, key: Arc<AppKey>) -> Self {
+        self.key = Some(key);
+        self
     }
 }
 
@@ -30,11 +41,16 @@ struct Handle {
     spec: LlamaSpec,
     server: LlamaServer,
     gate: LoadGate,
+    files: Files,
 }
 
 impl LlamaHandle for Handle {
     fn load(&self, model_path: &str, by: &str) -> Result<Endpoint, String> {
         (self.gate)(model_path)?;
+        // The model too: the arguments' check does not see it.
+        if !crate::engines::engine_args::in_folders(model_path, &self.files.models) {
+            return Err("Only models in KesherAI's models folder or a folder you added can be loaded".into());
+        }
         self.server.note(&format!("loading for {by}"));
         let args = server_args(&self.spec.args, true, u64::from(self.spec.parallel), fits(self.spec.version.as_deref()), 2048, "q8_0");
         let bytes = std::fs::metadata(model_path).map_or(0, |m| m.len());
@@ -42,6 +58,7 @@ impl LlamaHandle for Handle {
             program: self.spec.binary_path.clone(),
             model: model_path.to_string(),
             args,
+            files: self.files.clone(),
             port: Some(self.spec.port),
             timeout: Duration::from_millis(load_timeout_ms(bytes)),
         })?;
@@ -61,7 +78,11 @@ impl LlamaFactory for ServerFactory {
     }
 
     fn create(&self, spec: LlamaSpec) -> Arc<dyn LlamaHandle> {
-        Arc::new(Handle { spec, server: LlamaServer::new(self.launch.clone()), gate: self.gate.clone() })
+        let mut server = LlamaServer::new(self.launch.clone());
+        if let Some(key) = &self.key {
+            server = server.with_app_key(key.clone());
+        }
+        Arc::new(Handle { spec, server, gate: self.gate.clone(), files: self.files.clone() })
     }
 }
 
@@ -70,6 +91,18 @@ mod tests {
     use super::*;
     use crate::engines::llama_server::fake::FakeEngine;
 
+    fn models() -> Files {
+        Files { models: vec![std::env::temp_dir().join("models")], slots: None }
+    }
+
+    fn model() -> String {
+        std::env::temp_dir().join("models").join("m.gguf").to_string_lossy().into_owned()
+    }
+
+    fn projector() -> String {
+        std::env::temp_dir().join("models").join("p.gguf").to_string_lossy().into_owned()
+    }
+
     fn spec(factory: &ServerFactory) -> LlamaSpec {
         LlamaSpec {
             label: "vision".into(),
@@ -77,7 +110,7 @@ mod tests {
             binary_path: "llama-server".into(),
             version: None,
             port: factory.free_port().unwrap(),
-            args: vec!["--mmproj".into(), "p.gguf".into()],
+            args: vec!["--mmproj".into(), projector()],
             parallel: 1,
         }
     }
@@ -85,13 +118,13 @@ mod tests {
     #[test]
     fn an_on_demand_engine_loads_through_the_gate_and_stops() {
         let fake = Arc::new(FakeEngine::default());
-        let factory = ServerFactory::new(fake.clone(), Arc::new(|path| if path == "m.gguf" { Ok(()) } else { Err("not now".into()) }));
+        let factory = ServerFactory::new(fake.clone(), Arc::new(|path| if path == model() { Ok(()) } else { Err("not now".into()) }), models());
         let spec = spec(&factory);
         let port = spec.port;
         let engine = factory.create(spec);
         assert_eq!(engine.load("other.gguf", "a picture").err().as_deref(), Some("not now"));
         assert!(fake.starts.lock().unwrap().is_empty());
-        let endpoint = engine.load("m.gguf", "a picture").unwrap();
+        let endpoint = engine.load(&model(), "a picture").unwrap();
         assert_eq!(endpoint.base_url, format!("http://127.0.0.1:{port}/v1"));
         assert!(!endpoint.api_key.is_empty() && fake.starts.lock().unwrap()[0].contains(&"--mmproj".to_string()));
         engine.stop("done").unwrap();
@@ -99,11 +132,42 @@ mod tests {
     }
 
     #[test]
+    fn a_spec_with_another_file_or_without_the_apps_key_starts_nothing() {
+        let fake = Arc::new(FakeEngine::default());
+        let factory = ServerFactory::new(fake.clone(), Arc::new(|_| Ok(())), Files::default());
+        let mut outside = spec(&factory);
+        outside.args = vec!["--mmproj".into(), "p.gguf".into()];
+        let factory = ServerFactory::new(fake.clone(), Arc::new(|_| Ok(())), models());
+        assert!(factory.create(outside).load(&model(), "a picture").err().unwrap().starts_with("--mmproj"));
+        let key = Arc::new(AppKey::default());
+        let factory = ServerFactory::new(fake.clone(), Arc::new(|_| Ok(())), models()).with_app_key(key.clone());
+        let engine = factory.create(spec(&factory));
+        assert_eq!(engine.load(&model(), "a picture").err().as_deref(), Some(crate::engines::app_key::NO_KEY));
+        assert!(fake.starts.lock().unwrap().is_empty());
+        let made = "a".repeat(40);
+        assert!(key.set(&made));
+        assert_eq!(engine.load(&model(), "a picture").unwrap().api_key, made);
+        assert!(!fake.starts.lock().unwrap()[0].iter().any(|a| a.contains(&made)));
+    }
+
+    #[test]
+    fn a_model_outside_the_model_folders_starts_nothing() {
+        let fake = Arc::new(FakeEngine::default());
+        let factory = ServerFactory::new(fake.clone(), Arc::new(|_| Ok(())), models());
+        let engine = factory.create(spec(&factory));
+        let up = std::env::temp_dir().join("models").join("..").join("m.gguf").to_string_lossy().into_owned();
+        for bad in ["m.gguf", up.as_str(), &std::env::temp_dir().join("m.gguf").to_string_lossy()] {
+            assert!(engine.load(bad, "a picture").err().unwrap().starts_with("Only models"), "{bad}");
+        }
+        assert!(fake.starts.lock().unwrap().is_empty());
+    }
+
+    #[test]
     fn a_dropped_engine_leaves_no_server() {
         let fake = Arc::new(FakeEngine::default());
-        let factory = ServerFactory::new(fake.clone(), Arc::new(|_| Ok(())));
+        let factory = ServerFactory::new(fake.clone(), Arc::new(|_| Ok(())), models());
         let engine = factory.create(spec(&factory));
-        engine.load("m.gguf", "distillation").unwrap();
+        engine.load(&model(), "distillation").unwrap();
         drop(engine);
         assert_eq!(fake.running(), 0);
     }

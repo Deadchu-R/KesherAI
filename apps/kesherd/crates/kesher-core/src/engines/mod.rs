@@ -2,7 +2,7 @@
 //! [`card_owner`] the one owner of the card for local work (MD1.2),
 //! [`gpu_guard`] and [`gpu_idle`] the guard (K128), [`heavy`], [`heavy_jobs`], [`heavy_route`], [`heavy_app`] and [`heavy_folder`] heavy work (K129),
 //! [`side`] the side and quick engines and the runtimes (K132), [`sdcpp`] the image engine (K130),
-//! [`llama_server`] one llama-server process, [`llama_load`] a load's arguments and retries, [`llama_factory`] the on-demand ones and `llama_host` the llama.cpp routes' host over it, [`model_settings`] the settings it hands the app,
+//! [`llama_server`] one llama-server process, [`engine_args`] what it may be given, [`app_key`] and [`app_side`] what the app hands it and asks, [`llama_load`] a load's arguments and retries, [`llama_factory`] the on-demand ones and `llama_host` the llama.cpp routes' host over it, [`model_settings`] the settings it hands the app,
 //! [`llama_args`] llama-server's arguments (K124), [`moe_offload`] the plan for a MoE model (K124), [`llama_status`] its log (K125),
 //! [`comfy_flows`] ComfyUI flows (K133), [`speech`] whisper and [`hebrew_tts`] the voices (K131),
 //! [`speech_tools`] transcribe, speak and reading an attached recording,
@@ -13,12 +13,19 @@
 //! [`vision`] the local vision model and grounding (K135), [`vision_service`] its loading and asking, [`releases`] the engines' downloads on GitHub (K130, K131).
 
 pub mod card_owner;
+// With `app_side`: nothing hands a key over yet.
+#[cfg_attr(not(test), allow(dead_code))]
+pub mod app_key;
+// Not mounted (the security review comes first).
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) mod app_side;
 pub mod comfy_flows;
 pub mod comfy_host;
 pub mod comfy_jobs;
 pub mod comfy_manager;
 pub mod comfy_page;
 pub mod comfy_state;
+pub mod engine_args;
 pub mod gguf;
 pub mod gpu_guard;
 pub mod gpu_idle;

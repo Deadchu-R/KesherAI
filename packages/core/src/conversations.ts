@@ -1,4 +1,5 @@
 import { ChatSaveError } from "./kesherd-chats.js";
+import { TURNS_AWAY } from "./hosted-turns.js";
 import type { Checkpoints } from "./checkpoints.js";
 import { cloudNeedsToolSearch } from "./cloud-tool-search.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
@@ -1556,6 +1557,29 @@ export class ConversationManager {
   }
 
   /**
+   * Drops the app's session of a chat that kesherd is to run (hosted-turns.ts), as a released one: the file is the chat.
+   *
+   * @returns Why the app must keep the chat; nothing when it let go.
+   */
+  leaveForEngine(id: string): string | undefined {
+    const session = this.sessions.get(id);
+    const carried = this.carried.get(id);
+    if (session?.isGated || carried?.writeGuard || carried?.callGate) return "This chat has a task's limits.";
+    const working =
+      (session && !session.releasable) ||
+      [this.opening, this.goals, this.outside, this.saveTimers, this.saving].some((m) => m.has(id)) ||
+      this.helpers.runs.list(id).some((r) => r.state !== "done" && r.state !== "failed" && r.state !== "stopped") ||
+      this.deps.background?.list?.(id).some((c) => c.state === "running");
+    if (working) return "This chat is still working in KesherAI.";
+    if (session) {
+      this.carried.set(id, session.carry());
+      this.sessions.delete(id);
+      this.delegateOptions.delete(id);
+    }
+    return undefined;
+  }
+
+  /**
    * Gives back the hosted chats nobody watches or uses, before the app copies chat files from the sync folder: a held
    * chat is left out of an import.
    */
@@ -1723,6 +1747,7 @@ export class ConversationManager {
    * @throws Error if the conversation does not exist or is busy.
    */
   async send(id: string, text: string, opts: { web?: boolean; steer?: boolean; voice?: boolean; voiceCut?: string; guest?: { name: string; tools: boolean }; bigFor?: number } = {}): Promise<{ queued?: number }> {
+    if (await this.deps.turnsAway?.()) throw new Error(TURNS_AWAY);
     const opened = await this.open(id);
     if (!opened) throw new Error("Conversation not found");
     // A new worktree's setup (npm install…) finishes before the model starts working in it.

@@ -1183,6 +1183,8 @@ export class LlamaEngine {
    * @throws Error if no reason is given, the engine is not installed, or the server exits or does not become ready.
    */
   async load(modelPath: string, why: LoadReason, timeoutMs?: number): Promise<void> {
+    // The engines on the card are kesherd's: the app starts none beside them. One on the processor only is the app's.
+    if (LlamaEngine.elsewhere && !this.onProcessor(modelPath) && (await LlamaEngine.elsewhere())) throw new Error("The local models run in the new engine, so the app loads none itself.");
     if (!why?.kind) throw new Error(`A model load needs a reason (${basename(modelPath)}).`);
     this.opts.onLoad?.(modelPath);
     // Same model and settings: a load already under way is joined, a running server is kept (no unload/reload churn);
@@ -1220,6 +1222,18 @@ export class LlamaEngine {
     } finally {
       if (this.loading === entry) this.loading = undefined;
     }
+  }
+
+  /** Set while the settings give the local models to kesherd: resolves to whether it runs them. */
+  static elsewhere?: (() => Promise<boolean>) | undefined;
+
+  /** Whether the arguments keep every layer off the graphics card, and nothing else of the load goes on it. */
+  private onProcessor(modelPath: string): boolean {
+    const args = this.argsFor(modelPath);
+    const at = args.findLastIndex((a) => a === "-ngl" || a === "--n-gpu-layers" || a === "--gpu-layers");
+    // A draft model, a tensor placement or a vision file has a place of its own.
+    const beside = args.some((a) => ["-md", "--model-draft", "-ot", "--override-tensor"].includes(a)) || (args.includes("--mmproj") && !args.includes("--no-mmproj-offload"));
+    return at >= 0 && args[at + 1] === "0" && !beside && !this.opts.draftModel;
   }
 
   /** Why the load in progress was asked for; becomes {@link loadedFor} once the old server is stopped. */

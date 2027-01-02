@@ -413,7 +413,7 @@ const EXPECTED: &[(&str, usize)] = &[
     ("games.rs", 1), ("godot_scene.rs", 1), ("guests.rs", 2), ("idea_list.rs", 1), ("image_edit.rs", 1), ("library_history_ops.rs", 1), ("library_import.rs", 1),
     ("library_projects.rs", 1),
     ("library_readers.rs", 1), ("library_updates.rs", 3), ("lsp_open.rs", 1), ("mod.rs", 3), ("models.rs", 1), ("night_builds.rs", 1), ("project_assets.rs", 1),
-    ("routines.rs", 1), ("run_changes.rs", 4), ("scenes.rs", 1), ("session_worktree.rs", 1), ("sessions.rs", 1), ("skills_list.rs", 1), ("smi.rs", 2), ("turn_routes.rs", 3), ("unity_projects.rs", 2), ("unity_scene.rs", 2),
+    ("routines.rs", 1), ("run_changes.rs", 4), ("scenes.rs", 1), ("session_worktree.rs", 1), ("sessions.rs", 1), ("skills_list.rs", 1), ("smi.rs", 2), ("turn_chats.rs", 1), ("turn_routes.rs", 3), ("unity_projects.rs", 2), ("unity_scene.rs", 2),
     ("unreal_files.rs", 2),
 ];
 
