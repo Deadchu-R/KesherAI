@@ -157,3 +157,19 @@ test("Gaussian blur softens an edge evenly and keeps flat areas; radius 0 change
   assert.equal(at(0), 0);
   assert.equal(at(19), 200);
 });
+
+import { handleMessage } from "../../../plugins/image-editor/ui/effects-worker.js";
+
+test("effects worker: the message handler gives the same pixels as calling applyFx directly", () => {
+  const w = 24, h = 16;
+  const src = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < src.length; i++) src[i] = (i * 37 + 11) % 256;
+  const effects = [cleanFx({ kind: "unsharp", amount: 80 }), cleanFx({ kind: "vignette", amount: 60 }), cleanFx({ kind: "blur", radius: 2 })];
+  const direct = new Uint8ClampedArray(src);
+  for (const fx of effects) applyFx(direct, w, h, fx!);
+  const r = handleMessage({ id: 7, buf: new Uint8ClampedArray(src).buffer, w, h, effects: effects as never[] });
+  assert.equal(r.id, 7);
+  assert.ok("buf" in r);
+  assert.deepEqual(new Uint8ClampedArray((r as { buf: ArrayBuffer }).buf), direct);
+  assert.ok("error" in handleMessage({ id: 1, buf: new ArrayBuffer(4), w, h, effects: null as never }));
+});

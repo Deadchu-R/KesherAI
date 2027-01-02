@@ -2,7 +2,7 @@
 // local picture model (new layer from words, repaint a selection, enlarge).
 // A plugin page with no build step: it talks to KesherAI only through
 // window.kesher (kesher.js). Read it as an example of an app plugin.
-/* global window, document, kesher, Image, Path2D, Blob, URL, requestAnimationFrame, getComputedStyle, Event, matchMedia, addEventListener, devicePixelRatio, ResizeObserver, setInterval, setTimeout, innerWidth, clearTimeout, PointerEvent, removeEventListener, ImageData, structuredClone, queueMicrotask, Option */
+/* global window, document, kesher, Worker, Image, Path2D, Blob, URL, requestAnimationFrame, getComputedStyle, Event, matchMedia, addEventListener, devicePixelRatio, ResizeObserver, setInterval, setTimeout, innerWidth, clearTimeout, PointerEvent, removeEventListener, ImageData, structuredClone, queueMicrotask, Option */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -2217,6 +2217,41 @@
   let fxLive = false; // a slider is being dragged: big pictures are worked on at a smaller size until it is let go
   const fxCache = new WeakMap();
   const FX_PREVIEW_PIXELS = 1.5e6;
+  const FX_WORKER_PIXELS = 2e6; // layers bigger than this (2 MP) get their effect in a worker
+  const fxJobs = new WeakMap(); // layer -> { key, failed, cancel }
+  let fxBusy = 0;
+  /** Starts the effect in a worker; when it is done the result goes into the cache and the picture is drawn again. */
+  function startFxJob(key, l, bytes, w, h, fx, map) {
+    const job = { key, failed: false, cancel: () => {} };
+    let worker = null, over = false;
+    const end = () => { if (over) return; over = true; worker?.terminate(); worker = null; if (--fxBusy === 0) busy(""); };
+    const fail = () => { end(); job.failed = true; draw(); };
+    fxBusy++;
+    busy(T("fxWorking", "Applying the effect…"));
+    job.cancel = () => { end(); };
+    try {
+      worker = new Worker(new URL("./effects-worker.js", import.meta.url), { type: "module" });
+      worker.onerror = fail;
+      worker.onmessage = (e) => {
+        const m = e.data;
+        if (over) return;
+        if (m.error) return fail();
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(m.buf), w, h), 0, 0);
+        fxCache.set(l, { key, canvas: c });
+        end();
+        draw();
+      };
+      const bufs = [bytes.buffer];
+      if (map) bufs.push(map.buffer);
+      worker.postMessage({ id: 1, buf: bytes.buffer, w, h, effects: [fx], mask: map ? map.buffer : null, scale: 1 }, bufs);
+    } catch {
+      queueMicrotask(fail);
+    }
+    return job;
+  }
   /** The picture under an effect layer with the effect on, as a canvas (cached while nothing it depends on changes), or null while effects.js loads. */
   function fxCanvas(l, base, nodes, at) {
     if (!E) return null;
@@ -2243,6 +2278,18 @@
       const md = mg.getImageData(0, 0, w, h).data;
       map = new Uint8Array(w * h);
       for (let i = 0; i < map.length; i++) map[i] = md[i * 4 + 3];
+    }
+    if (px > FX_WORKER_PIXELS && k === 1 && typeof Worker !== "undefined") {
+      // A big layer: the effect runs in a Web Worker (effects-worker.js), the page keeps the picture as it was until it is done.
+      const job = fxJobs.get(l);
+      if (job?.key === key && !job.failed) return null;
+      if (job?.key !== key) {
+        job?.cancel();
+        const fx = l.adj.fx;
+        fxJobs.set(l, startFxJob(key, l, d.data, w, h, fx, map));
+        return null;
+      }
+      // (The worker failed for these settings: fall through and run it here, as before.)
     }
     E.applyFx(d.data, w, h, l.adj.fx, { mask: map, scale: k });
     x.putImageData(d, 0, 0);
