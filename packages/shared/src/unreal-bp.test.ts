@@ -359,6 +359,39 @@ test("offline palette: flow, interp, rotator, integer, actor and timer nodes (th
   assert.ok(loopBreak.pins.some((p) => p.name === "Break" && p.dir === "in" && p.type === "exec"));
 });
 
+test("offline palette: more math, string and array nodes round-trip", () => {
+  const more: Array<[string, string, boolean]> = [
+    ["Floor", "KismetMathLibrary:FFloor", true], ["Ceil", "KismetMathLibrary:FCeil", true], ["Round", "KismetMathLibrary:Round", true],
+    ["Truncate", "KismetMathLibrary:FTrunc", true], ["Sign (float)", "KismetMathLibrary:SignOfFloat", true],
+    ["Vector Length Squared", "KismetMathLibrary:VSizeSquared", true],
+    ["Replace (string)", "KismetStringLibrary:Replace", true], ["Split (string)", "KismetStringLibrary:Split", true],
+    ["To Lower (string)", "KismetStringLibrary:ToLower", true], ["Trim (string)", "KismetStringLibrary:Trim", true],
+    ["Starts With (string)", "KismetStringLibrary:StartsWith", true],
+    ["Insert (array)", "KismetArrayLibrary:Array_Insert", false], ["Remove Item (array)", "KismetArrayLibrary:Array_RemoveItem", false],
+    ["Last Index (array)", "KismetArrayLibrary:Array_LastIndex", true], ["Is Valid Index (array)", "KismetArrayLibrary:Array_IsValidIndex", true],
+    ["Append (array)", "KismetArrayLibrary:Array_Append", false],
+  ];
+  assert.ok(more.length >= 15);
+  for (const [title, fn, pure] of more) {
+    const action = COMMON_BP_ACTIONS.find((a) => a.title === title);
+    assert.ok(action, `missing action ${title}`);
+    assert.equal(action.function, fn, title);
+    assert.ok(searchBpActions(COMMON_BP_ACTIONS, title).some((a) => a.title === title), `search ${title}`);
+    assert.equal((actionPins(action) ?? []).some((p) => p.type === "exec"), !pure, `pure/exec mismatch for ${title}`);
+  }
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", more.map(([, fn], i) => ({ op: "add", type: "call", function: fn, ref: `$m${i}` })), { newId: (k) => `m_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const text = serializeBpDoc(doc);
+  const parsed = parseBpDoc(text);
+  assert.equal(serializeBpDoc(parsed), text);
+  assert.equal(diffBpGraphs(doc, parsed).same, true);
+  for (const [title] of more) {
+    const added = tab(parsed).nodes.find((x) => x.title === title);
+    assert.ok(added, `round-tripped node missing: ${title}`);
+    assert.deepEqual(added.pins, actionPins(COMMON_BP_ACTIONS.find((a) => a.title === title)!) ?? [], title);
+  }
+});
+
 test("offline palette: timer clear and component location nodes round-trip; every palette node is one the plugin can create", async () => {
   const titles = ["Clear Timer by Handle", "Get World Location (component)", "Set World Location (component)", "Set Relative Location (component)"];
   const actions = titles.map((title) => COMMON_BP_ACTIONS.find((a) => a.title === title)!);
