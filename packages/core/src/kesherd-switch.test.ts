@@ -369,7 +369,7 @@ test("the unattended agents' switch off, on and off again: the routines, their f
   const routine = (name: string) => ({ name, enabled: false, schedule: { kind: "daily", time: "08:00" }, action: { type: "prompt", prompt: `Write ${name}. שלום` }, notify: false });
   const add = async (name: string) => String((await a.call("POST", "/api/routines", routine(name))).id);
   /** The changes of a routine that kesherd answered. */
-  const inKesherd = () => a.wrote.filter((w) => w.includes("/api/routines"));
+  const inKesherd = () => a.wrote.filter((w) => w.includes("/api/routines") && !w.endsWith("/download"));
 
   await a.toggle(true);
   Object.assign(a.server.services.config.taskInbox, { enabled: false, repo });
