@@ -380,3 +380,16 @@ test("load: a running server is kept for the same model and settings, started ag
   await engine.load("/m/a.gguf", why);
   assert.equal(starts, 3);
 });
+
+test("while the new engine runs the local models, the app loads nothing on the card", async () => {
+  LlamaEngine.elsewhere = async () => true;
+  try {
+    const engine = (args: string[]) => new LlamaEngine({ label: "test", dir: "/none", port: 1, args, parallel: 1 });
+    await assert.rejects(engine([]).load("/m/a.gguf", { kind: "request" }), /run in the new engine/);
+    await assert.rejects(engine(["-ngl", "99"]).load("/m/a.gguf", { kind: "request" }), /run in the new engine/);
+    // On the processor only it takes no card, so it stays the app's: it fails here for its own reason (no program).
+    await assert.rejects(engine(["--n-gpu-layers", "0"]).load("/m/a.gguf", { kind: "request" }), (e: Error) => !/new engine/.test(e.message));
+  } finally {
+    LlamaEngine.elsewhere = undefined;
+  }
+});

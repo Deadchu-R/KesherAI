@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { KesherConfig } from "./config.js";
+import { modelsEngine, type ModelsEngineOptions } from "./kesherd-models-engine.js";
+
+// kesherd's token, as a kesherd started by hand has it.
+process.env["KESHERD_TOKEN"] = "t";
+
+type Seen = { method: string; path: string; body?: Record<string, unknown> };
+
+/** A made-up kesherd: `routes` answers by "METHOD path"; anything else is 404. */
+function kesherd(routes: Record<string, () => unknown>) {
+  const seen: Seen[] = [];
+  const fetcher = (async (url: URL, init: RequestInit = {}) => {
+    const path = new URL(url).pathname;
+    // The probe of where kesherd is.
+    if (path === "/v1/version") return new Response("{}");
+    const method = init.method ?? "GET";
+    seen.push({ method, path, ...(typeof init.body === "string" ? { body: JSON.parse(init.body) as Record<string, unknown> } : {}) });
+    const answer = routes[`${method} ${path}`];
+    return answer ? new Response(JSON.stringify(answer())) : new Response("", { status: 404 });
+  }) as unknown as typeof fetch;
+  return { seen, fetcher };
+}
+
+function settings(owner: string): KesherConfig {
+  return { kesherd: { enabled: true, owners: { models: owner }, url: "http://127.0.0.1:1", token: "t" }, engines: { lastModel: "old" }, activeModels: {} } as unknown as KesherConfig;
+}
+
+function options(config: KesherConfig, fetcher: typeof fetch, log: string[]): ModelsEngineOptions {
+  return { config, dataDir: "/data", fetch: fetcher, everyMs: 3_600_000, save: async () => void log.push("saved"), register: (url, key) => void log.push(`register ${url} ${key.length}`) };
+}
+
+test("with the models the app's, or in a worker, nothing is asked", () => {
+  const { fetcher, seen } = kesherd({});
+  assert.equal(modelsEngine(options(settings("app"), fetcher, [])), undefined);
+  assert.equal(modelsEngine({ ...options(settings("kesherd"), fetcher, []), worker: true }), undefined);
+  assert.equal(seen.length, 0);
+});
+
+test("a kesherd that does not run the engines gets no key, and the app keeps them", async () => {
+  const { fetcher, seen } = kesherd({});
+  const engine = modelsEngine(options(settings("kesherd"), fetcher, []))!;
+  assert.equal(await engine.hosted(), false);
+  await engine.sync();
+  await engine.close();
+  assert.deepEqual(seen.map((s) => `${s.method} ${s.path}`), ["GET /api/engines/app"]);
+});
+
+test("a key that was not taken is taken back, and the app keeps its engines", async () => {
+  const { fetcher, seen } = kesherd({ "GET /api/engines/app": () => ({ hosted: true }) });
+  const engine = modelsEngine(options(settings("kesherd"), fetcher, []))!;
+  assert.equal(await engine.hosted(), false);
+  assert.deepEqual(seen.map((s) => s.method), ["GET", "POST", "DELETE"]);
+});
+
+test("a kesherd that runs them gets the key, its settings are saved before they are forgotten, and goodbye", async () => {
+  const log: string[] = [];
+  let keyHeld = false;
+  const { fetcher, seen } = kesherd({
+    "GET /api/engines/app": () => ({ hosted: true, keyHeld, baseUrl: "http://127.0.0.1:2/v1" }),
+    "POST /api/engines/app/key": () => ({ ok: (keyHeld = true) }),
+    "DELETE /api/engines/app/key": () => ({ ok: true }),
+    "GET /api/engines/app/outbox": () => ({ seq: 2, changes: [{ seq: 2, path: ["engines", "lastModel"], value: "new" }, { seq: 1, path: ["remoteToken"], value: "x" }] }),
+    "POST /api/engines/app/outbox": () => {
+      log.push("applied");
+      return { ok: true };
+    },
+  });
+  const config = settings("kesherd");
+  const engine = modelsEngine(options(config, fetcher, log))!;
+  assert.equal(await engine.hosted(), true);
+  await engine.sync();
+  await engine.close();
+  assert.equal(config.engines.lastModel, "new");
+  assert.equal((config as unknown as { remoteToken?: string }).remoteToken, undefined);
+  assert.deepEqual(log.slice(0, 3), ["register http://127.0.0.1:2/v1 64", "saved", "applied"]);
+  const keys = seen.filter((s) => s.path === "/api/engines/app/key" && s.method === "POST");
+  assert.match(String(keys[0]?.body?.["key"]), /^[0-9a-f]{64}$/);
+  assert.equal(seen.at(-1)?.method, "DELETE");
+});

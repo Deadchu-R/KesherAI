@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::engines::app_key::{AppKey, NO_KEY};
+use crate::engines::engine_args::{self, Files};
 use crate::engines::llama_status::{self, ServerLog};
 use crate::protocol::TOKEN_ENV;
 use crate::pty::{self, kill_tree};
@@ -24,6 +26,8 @@ pub struct ServerStart {
     pub model: String,
     /// The arguments after the model, address and alias.
     pub args: Vec<String>,
+    /// Where a file named by `args` may come from ([`engine_args::check`]).
+    pub files: Files,
     /// The port asked for; `None` takes a free one.
     pub port: Option<u16>,
     /// How long it may take to answer `/health`.
@@ -148,13 +152,21 @@ pub struct LlamaServer {
     loading: Mutex<()>,
     held: Mutex<Held>,
     log: Arc<Mutex<ServerLog>>,
+    /// The app's key; `None` makes one for each start.
+    app_key: Option<Arc<AppKey>>,
     /// How many stops were asked: a load under way gives up when it grows.
     stops: AtomicU64,
 }
 
 impl LlamaServer {
     pub fn new(launch: Arc<dyn Launch>) -> Self {
-        LlamaServer { launch, loading: Mutex::new(()), held: Mutex::default(), log: Arc::default(), stops: AtomicU64::new(0) }
+        LlamaServer { launch, loading: Mutex::new(()), held: Mutex::default(), log: Arc::default(), app_key: None, stops: AtomicU64::new(0) }
+    }
+
+    /// Asks the app's key of the engine's callers, and loads nothing without one.
+    pub fn with_app_key(mut self, key: Arc<AppKey>) -> Self {
+        self.app_key = Some(key);
+        self
     }
 
     /// Starts `start.model` and waits until the server answers. The same model with the same arguments is kept.
@@ -165,9 +177,18 @@ impl LlamaServer {
         if stopped() {
             return Err("Stopped while the engine was starting.".into());
         }
+        // Before anything is stopped: a start that may not be made changes nothing.
+        if std::path::Path::new(&start.program).file_stem().is_none_or(|n| n != "llama-server") {
+            return Err("The engine's program is llama-server only.".into());
+        }
+        engine_args::check(&start.args, &start.files)?;
+        let given = match &self.app_key {
+            Some(key) => Some(key.get().ok_or(NO_KEY)?),
+            None => None,
+        };
         {
             let mut held = lock(&self.held);
-            let same = held.model == start.model && held.args == start.args && held.program == start.program;
+            let same = held.model == start.model && held.args == start.args && held.program == start.program && given.as_ref().is_none_or(|k| *k == held.key);
             if same && held.process.as_mut().is_some_and(|p| p.exited().is_none()) {
                 return Ok(());
             }
@@ -183,7 +204,10 @@ impl LlamaServer {
             Some(port) => port,
             None => free_port()?,
         };
-        let key = new_key()?;
+        let key = match given {
+            Some(key) => key,
+            None => new_key()?,
+        };
         let name = start.model.rsplit(['/', '\\']).next().unwrap_or(&start.model);
         let alias = if name.to_lowercase().ends_with(".gguf") { &name[..name.len() - 5] } else { name };
         let mut argv: Vec<String> = ["-m", &start.model, "--host", "127.0.0.1", "--port", &port.to_string(), "--alias", alias].iter().map(|s| s.to_string()).collect();

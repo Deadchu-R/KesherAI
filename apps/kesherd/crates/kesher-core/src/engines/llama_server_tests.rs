@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use super::fake::{FakeEngine, Mood};
 use super::*;
+use crate::engines::engine_args::Files;
 
 fn start(model: &str) -> ServerStart {
-    ServerStart { program: "llama-server".into(), model: model.into(), args: vec!["--jinja".into()], port: None, timeout: Duration::from_secs(10) }
+    ServerStart { program: "llama-server".into(), model: model.into(), args: vec!["--jinja".into()], files: Files::default(), port: None, timeout: Duration::from_secs(10) }
 }
 
 fn engine() -> (Arc<FakeEngine>, LlamaServer) {
