@@ -28,6 +28,27 @@ test("linear interpolation between keys, held before the first and after the las
   assert.equal(textKeysAt(k, 9).x, 0.4);
 });
 
+test("each easing gives its values at 0, 0.25, 0.5, 0.75 and 1 of a segment; a key with none stays linear", () => {
+  const expected: Record<string, number[]> = {
+    linear: [0, 0.25, 0.5, 0.75, 1],
+    "ease-in": [0, 0.0625, 0.25, 0.5625, 1],
+    "ease-out": [0, 0.4375, 0.75, 0.9375, 1],
+    "ease-in-out": [0, 0.15625, 0.5, 0.84375, 1],
+    hold: [0, 0, 0, 0, 1],
+  };
+  for (const [ease, want] of Object.entries(expected)) {
+    const given = { x: [{ t: 0, v: 0, ease }, { t: 1, v: 1 }] };
+    const a = cleanTextKeys(given, 4), b = P.clean(given, 4);
+    assert.deepEqual(b, a);
+    [0, 0.25, 0.5, 0.75, 1].forEach((r, i) => {
+      assert.ok(Math.abs(textKeysAt(a, r).x - want[i]!) < 1e-9, `${ease}@${r}`);
+      assert.ok(Math.abs(P.at(b, r).x! - want[i]!) < 1e-9, `page ${ease}@${r}`);
+    });
+  }
+  assert.deepEqual(cleanTextKeys({ x: [{ t: 0, v: 0, ease: "bogus" }, { t: 1, v: 1 }] }, 4), { x: [{ t: 0, v: 0 }, { t: 1, v: 1 }] });
+  assert.match(textKeysExpr(cleanTextKeys({ x: [{ t: 0, v: 0, ease: "ease-in" }, { t: 1, v: 1 }] }, 4), 0).x!, /^[0-9a-z.,()+\-*/ ]+$/);
+});
+
 test("the page and the export read the same curves", () => {
   const given = { o: [{ t: 0, v: 1 }, { t: 1.5, v: 0.2 }], s: [{ t: 0.5, v: 0.5 }, { t: 2, v: 3 }], x: [{ t: 0, v: -0.3 }, { t: 2, v: 0.3 }], y: [{ t: 1, v: 0.1 }] };
   const a = cleanTextKeys(given, 4), b = P.clean(given, 4);
