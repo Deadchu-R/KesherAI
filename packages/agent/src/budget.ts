@@ -246,10 +246,17 @@ export const DEFAULT_TOOL_CAP = 24;
 export const MIN_EXTRA_TOOLS = 6;
 
 /**
+ * The file and command tools: a chat that has them as core tools always gets them in full (capTools). Models call them
+ * without looking at the list, and a service may drop a call to a tool the request did not name (GhostCLI, 1.1.2027).
+ */
+export const FILE_TOOLS: ReadonlySet<string> = new Set(["read_file", "write_file", "edit_file", "list_files", "search", "run_command"]);
+
+/**
  * The per-turn cap on loaded tools: which tools go to the model in full when there are more than `cap`. Ranked: the
  * tools this message loaded (routed, named, or asked for with more_tools; newest first), then the chat's core tools
  * in their order, then tools loaded earlier (newest first). The chat's core set is never cut below its own size (a
- * Unity chat keeps every Unity tool). The kept tools stay in their given order, so the prompt's start does not move.
+ * Unity chat keeps every Unity tool), and its {@link FILE_TOOLS} never leave, however many tools a message loads
+ * (unless the cap has no room for them and {@link MIN_EXTRA_TOOLS} more). The kept tools stay in their given order, so the prompt's start does not move.
  *
  * @param full - The tools that would go in full, in prompt order.
  * @param opts.core - The chat's core tool names, most needed first.
@@ -272,10 +279,13 @@ export function capTools<T extends { name: string }>(full: readonly T[], opts: {
   }
   const limit = Math.max(1, Math.floor(opts.cap), full.filter((t) => opts.core.includes(t.name)).length);
   if (full.length <= limit) return { keep: [...full], over: [] };
+  const files = full.filter((t) => FILE_TOOLS.has(t.name) && opts.core.includes(t.name)).length;
+  const keepFiles = files + MIN_EXTRA_TOOLS <= limit;
   const score = (name: string): number => {
     const r = opts.rank.get(name) ?? -1;
-    if (r > opts.since) return 2e9 + r;
     const c = opts.core.indexOf(name);
+    if (keepFiles && c >= 0 && FILE_TOOLS.has(name)) return 3e9 - c;
+    if (r > opts.since) return 2e9 + r;
     if (c >= 0) return 1e9 - c;
     return r;
   };

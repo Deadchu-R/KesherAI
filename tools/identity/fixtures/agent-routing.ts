@@ -21,6 +21,8 @@ async function main(): Promise<void> {
   for (const [useCore, cap, stable, hidden, text, more] of [
     [false, 24, false, [], "what is the weather", []], [true, 24, false, [], "check my gmail and the weather", []], [true, 6, false, ["calc"], "weather gmail unity music stock translate maps", []],
     [true, 5, true, ["calc"], "weather gmail unity music stock translate maps browser_open", ["zeta", "alpha"]], [true, 7, false, [], "nothing here", ["zeta", "alpha", "gmail_search", "maps_route", "stock_quote"]], [true, 100, false, [], "", names],
+    // More loaded tools than the cap: the file and command tools stay (capTools FILE_TOOLS).
+    [true, 9, false, [], "weather gmail unity music stock translate maps browser_open zeta alpha", []],
   ] as const) {
     const s = session({ toolSearch: () => (useCore ? core : undefined), toolCap: () => cap, stablePrefix: () => stable, hidden: new Set(hidden), events: [{ type: "tool_call", name: "translate_text" }] });
     for (const n of more) s.loadTool(n);

@@ -19,6 +19,8 @@ pub const FIND_TOOLS_TOOL: &str = "more_tools";
 /// The per-turn cap on tools sent in full.
 pub const DEFAULT_TOOL_CAP: usize = 24;
 const MIN_EXTRA_TOOLS: usize = 6;
+/// The file and command tools: as core tools they never leave the request (budget.ts `FILE_TOOLS`).
+const FILE_TOOLS: [&str; 6] = ["read_file", "write_file", "edit_file", "list_files", "search", "run_command"];
 const SMALL_TURN_CHARS: usize = 16_000;
 
 const COMMON_TOOL_WORDS: &str = "make get set list read write edit find open run use add file files the new change graph graphs status tool tools web search fetch computer app unity unreal project code check";
@@ -82,12 +84,16 @@ fn cap_tools<'a>(full: &[&'a ToolSpec], core: &[String], loaded: &Loaded, cap: u
         if full.len() <= limit {
             return (full.to_vec(), Vec::new());
         }
+        let files = full.iter().filter(|t| is_core(t) && FILE_TOOLS.contains(&t.name.as_str())).count();
+        let keep_files = files + MIN_EXTRA_TOOLS <= limit;
         let score = |name: &str| {
             let r = rank(name);
-            if r > loaded.since {
-                2_000_000_000 + r
-            } else {
-                core.iter().position(|c| c == name).map_or(r, |i| 1_000_000_000 - i as i64)
+            let place = core.iter().position(|c| c == name).map(|i| i as i64);
+            match place {
+                Some(i) if keep_files && FILE_TOOLS.contains(&name) => 3_000_000_000 - i,
+                _ if r > loaded.since => 2_000_000_000 + r,
+                Some(i) => 1_000_000_000 - i,
+                None => r,
             }
         };
         let mut sorted = full.to_vec();
