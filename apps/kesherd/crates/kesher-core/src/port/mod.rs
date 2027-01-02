@@ -18,6 +18,7 @@ use crate::routing::Reply;
 
 include!(concat!(env!("OUT_DIR"), "/port.rs"));
 pub(crate) use usage_log::usage_log_of;
+pub(crate) use run_records::{delete as delete_run_record, write as write_run_record, Record as RunRecord};
 /// The llama.cpp routes' logic (not mounted), for its host in `engines/llama_host.rs`.
 #[cfg_attr(not(test), allow(unused_imports))]
 pub(crate) mod llama_routes {

@@ -32,7 +32,7 @@ pub(super) fn lanes() -> &'static ChatOwner<SystemClock> {
 }
 
 /// One record a request names.
-pub(super) struct Record {
+pub(crate) struct Record {
     /// The chat's folder of records.
     pub folder: PathBuf,
     /// The record's file.
@@ -57,7 +57,7 @@ pub(super) fn in_order(request: &Request<'_>, record: &Record, job: impl FnOnce(
 }
 
 /// Writes a record, then drops the chat's oldest beyond [`KEEP`].
-pub(super) fn write(record: &Record, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write(record: &Record, bytes: &[u8]) -> std::io::Result<()> {
     fs::create_dir_all(&record.folder)?;
     write_atomic(&record.file, bytes)?;
     // As in the app: a prune that fails leaves old runs, and the record is written.
@@ -76,7 +76,7 @@ pub(super) fn write(record: &Record, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// Removes a record; one that is not there is removed.
-pub(super) fn delete(record: &Record) -> std::io::Result<()> {
+pub(crate) fn delete(record: &Record) -> std::io::Result<()> {
     match patiently(|| fs::remove_file(&record.file)) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
         _ => Ok(()),
