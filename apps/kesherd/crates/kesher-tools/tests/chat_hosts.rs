@@ -163,6 +163,27 @@ fn writes_are_refused_as_in_the_app_and_recorded_for_undo() {
 }
 
 #[test]
+fn the_undo_record_is_saved_while_the_run_goes() {
+    let places = Places::new("saved");
+    fs::write(places.work.join("a.txt"), "one").unwrap();
+    let mut tools = places.tools();
+    let saved = || fs::read_dir(places.data.join("undo").join("c1")).unwrap().map(|e| fs::read_to_string(e.unwrap().path()).unwrap()).collect::<Vec<_>>();
+    let stop = AtomicBool::new(false);
+    tools.run(&call("write_file", r#"{"path":"a.txt","content":"two"}"#), &stop).unwrap();
+    let after_one = saved();
+    assert!(after_one.len() == 1 && after_one[0].contains(r#""before":"one""#), "{after_one:?}");
+    tools.run(&call("write_file", r#"{"path":"b.txt","content":"new"}"#), &stop).unwrap();
+    assert!(saved()[0].contains("b.txt"));
+    // Put back by the run itself: nothing is left to undo.
+    tools.run(&call("write_file", r#"{"path":"a.txt","content":"one"}"#), &stop).unwrap();
+    assert!(!saved()[0].contains("a.txt"));
+    fs::remove_file(places.work.join("b.txt")).unwrap();
+    tools.run(&call("write_file", r#"{"path":"a.txt","content":"one"}"#), &stop).unwrap();
+    assert!(saved().is_empty());
+    assert!(tools.receipt().is_none());
+}
+
+#[test]
 fn a_search_only_the_app_can_do_is_refused() {
     let places = Places::new("search");
     fs::write(places.work.join("a.txt"), "made-up marker\n").unwrap();

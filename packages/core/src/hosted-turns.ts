@@ -8,6 +8,9 @@
  * stopped when a hook is switched on while it goes, and no message waits in a queue there (it would not be checked again).
  * Stop is always passed on, whatever the chat became since its message.
  *
+ * The open cards and questions are also in the app's lists and notifications (hosted-cards.ts), and an answer given
+ * there goes the same way as one given in the chat. A step the phone may not approve is refused to every other device.
+ *
  * In kesherd every change and command gets a card. A yes to one and an answer to a question go only after the same checks
  * as a message, made again then; a no always goes. A card is answered for this once: rules stay the app's to save.
  */
@@ -15,8 +18,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AgentEvent, AgentSessionInfo, Conversation } from "@kesher/shared";
+import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "./approval-broker.js";
 import type { KesherConfig } from "./config.js";
 import { StreamedText, type Writing } from "./hosted-stream.js";
+import { askRisk } from "./notify.js";
+import { HostedCards, type CardAnswer, type CardDone, type CardEvent, type CardLook, type EngineCards } from "./hosted-cards.js";
+import type { LiveView } from "./hosted-chat.js";
 import { keepTurnsWithApp } from "./kesherd-chat-engine.js";
 import type { HandedKey } from "./kesherd-keys.js";
 import { isLoopbackUrl, kesherdTarget, pickKesherd, type KesherdLink } from "./kesherd-probe.js";
@@ -48,6 +55,8 @@ export interface HostedTurnsDeps {
   gateOn?: (chatGate: boolean) => boolean;
   /** What the app's message route does for a message of the person (the counts it starts again). */
   spoke?: (id: string) => void;
+  /** A new or closed card or question of a hosted chat (the notifications). */
+  told?: (conversationId: string, e: AgentEvent) => void;
   /** Takes the picture a Game Helper key left for the chat's next message; empty when there is none. */
   gameShot?: (id: string) => string;
   /** fetch (tests). */
@@ -77,7 +86,7 @@ function checkedFor(chat: Conversation): Record<string, string> {
 }
 
 /** The app's side of the group. */
-export class HostedTurns {
+export class HostedTurns implements EngineCards {
   private held = false;
   private started: Promise<void> = Promise.resolve();
   /** The chats given a message since the turns were taken: their events are kesherd's. */
@@ -85,6 +94,7 @@ export class HostedTurns {
   private readonly watching = new Map<string, symbol>();
 
   private readonly keys: TurnKeys;
+  private readonly cards: HostedCards;
 
   /** @param o - What the switch needs of the app. */
   constructor(private readonly o: HostedTurnsDeps) {
@@ -92,6 +102,50 @@ export class HostedTurns {
       o.providerKeys ?? (() => []),
       async (body) => (await this.ask("POST", "/v1/turn-keys", body))?.status === 200,
     );
+    this.cards = new HostedCards((id, e) => o.told?.(id, e));
+  }
+
+  /** The chats with a run or an open card, for the app's lists. */
+  views(): Iterable<[string, LiveView]> {
+    return this.cards.views();
+  }
+
+  /** An open card or question of a hosted chat. */
+  card(conversationId: string, cardId: string): CardEvent | undefined {
+    return this.cards.card(conversationId, cardId);
+  }
+
+  /** An answer given outside the chat (a list, a notification, the watch): checked as one given in it. */
+  async decide(conversationId: string, cardId: string, answer: CardAnswer, local: boolean): Promise<CardDone> {
+    const open = this.cards.card(conversationId, cardId);
+    const approval = "decision" in answer;
+    if (!open || !this.held || !this.chosen() || approval !== (open.type === "approval_request")) return { ok: false, why: "That request is no longer waiting." };
+    const yes = !approval || answer.decision === "allow";
+    if (yes && this.refusedHere(conversationId, cardId, local)) return { ok: false, why: PHONE_HIGH_RISK_REFUSED };
+    const taken = yes ? await this.takes(conversationId) : undefined;
+    if (taken && "why" in taken) return { ok: false, why: taken.why };
+    const r = await this.post(conversationId, cardId, answer, local, taken?.chat);
+    if (r?.status === 200) return { ok: true };
+    const why = (r?.value as { error?: unknown } | undefined)?.error;
+    return { ok: false, why: typeof why === "string" ? why : "The new engine did not take the answer. Check the card and try again." };
+  }
+
+  /** The app's own phone rule for a yes, on top of kesherd's. */
+  private refusedHere(id: string, cardId: string, local: boolean): boolean {
+    const e = this.cards.card(id, cardId);
+    return e?.type === "approval_request" && phoneApproveBlocked(e, { setting: this.o.config.blockHighRiskPhone, local, decision: "allow", forceHigh: !!askRisk(e) });
+  }
+
+  /** Sends an answer to kesherd, and watches the run it lets go on. */
+  private async post(id: string, card: string, answer: CardAnswer, local: boolean, chat: Conversation | undefined): Promise<Answer | undefined> {
+    const sent = "decision" in answer ? { ...answer, local, facts: { numberMatch: this.o.config.numberMatchAsk, blockHighRiskPhone: this.o.config.blockHighRiskPhone } } : answer;
+    if (chat) await this.keys.beat();
+    const r = await this.ask("POST", `/api/turns/chats/${id}/${"decision" in answer ? "approvals" : "answers"}/${card}`, sent, chat ? checkedFor(chat) : {});
+    if (r?.status === 200) {
+      this.sent.add(id);
+      this.watch(id);
+    }
+    return r;
   }
 
   /** Whether kesherd holds the chat turns: the app starts no turn then. */
@@ -165,8 +219,10 @@ export class HostedTurns {
   async giveBack(): Promise<boolean> {
     if (!this.held) return true;
     await this.keys.stop();
-    if ((await this.owner("app")) === "app") this.held = false;
-    else await this.keys.start();
+    if ((await this.owner("app")) === "app") {
+      this.held = false;
+      this.cards.clear();
+    } else await this.keys.start();
     return !this.held;
   }
 
@@ -210,7 +266,7 @@ export class HostedTurns {
       return "chat" in taken ? this.events(request, reply, taken.chat) : undefined;
     }
     const act = route === `${CHAT}/messages` ? "messages" : route === `${CHAT}/stop` ? "stop" : undefined;
-    if (request.method === "POST" && plain && (route === `${CHAT}/approvals/:requestId` || route === `${CHAT}/answers/:questionId`)) return this.card(request, reply, id);
+    if (request.method === "POST" && plain && (route === `${CHAT}/approvals/:requestId` || route === `${CHAT}/answers/:questionId`)) return this.cardRoute(request, reply, id);
     if (!act || request.method !== "POST" || !plain) return refuse(TURNS_AWAY);
     // Stop asks nothing of the chat: a run must stay stoppable whatever became of it since its message.
     const taken = act === "messages" ? await this.takes(id) : undefined;
@@ -241,6 +297,7 @@ export class HostedTurns {
       // Declined: when kesherd no longer has the turns (it was restarted), the app answers.
       if ((await this.owner()) !== "app") return reply.code(409).send({ error: TURNS_AWAY, errorHe: TURNS_AWAY_HE });
       this.held = false;
+      this.cards.clear();
       await this.keys.stop();
       return;
     }
@@ -248,7 +305,7 @@ export class HostedTurns {
   }
 
   /** The answer to a card or a question. A yes and an answer let the run go on, so the chat is checked again. */
-  private async card(request: FastifyRequest, reply: FastifyReply, id: string): Promise<unknown> {
+  private async cardRoute(request: FastifyRequest, reply: FastifyReply, id: string): Promise<unknown> {
     const params = request.params as { requestId?: string; questionId?: string };
     const card = params.requestId ?? params.questionId ?? "";
     const refuse = (why: string) => reply.code(409).send({ error: why, errorHe: TURNS_AWAY_HE });
@@ -258,29 +315,17 @@ export class HostedTurns {
     if (approval && ((body.decision !== "allow" && body.decision !== "deny") || body.grant !== undefined || body.edit !== undefined)) {
       return refuse("The new engine takes only Allow or Deny for this one time. Rules and edits stay with the app.");
     }
-    const taken = !approval || body.decision === "allow" ? await this.takes(id) : undefined;
+    const yes = !approval || body.decision === "allow";
+    const local = isLocalRequest(request);
+    if (yes && this.refusedHere(id, card, local)) return reply.code(403).send({ error: PHONE_HIGH_RISK_REFUSED, desktopOnly: true });
+    const taken = yes ? await this.takes(id) : undefined;
     if (taken && "why" in taken) return refuse(`${taken.why} ${TURNS_AWAY}`);
-    const sent = approval
-      ? {
-          decision: body.decision,
-          ...(typeof body.match === "string" ? { match: body.match } : {}),
-          ...(typeof body.feedback === "string" ? { feedback: body.feedback } : {}),
-          local: isLocalRequest(request),
-          facts: { numberMatch: this.o.config.numberMatchAsk, blockHighRiskPhone: this.o.config.blockHighRiskPhone },
-        }
+    const answer: CardAnswer = approval
+      ? { decision: body.decision as "allow" | "deny", ...(typeof body.match === "string" ? { match: body.match } : {}), ...(typeof body.feedback === "string" ? { feedback: body.feedback } : {}) }
       : { text: typeof body.text === "string" ? body.text : "" };
-    if (taken) await this.keys.beat();
-    const r = await this.ask("POST", `/api/turns/chats/${id}/${approval ? "approvals" : "answers"}/${card}`, sent, taken ? checkedFor(taken.chat) : {});
+    const r = await this.post(id, card, answer, local, taken?.chat);
     if (!r) return reply.code(502).send({ error: "The new engine did not answer. Check the card and try again." });
-    this.watchOn(id, r);
     return this.answered(reply, r);
-  }
-
-  /** A card taken lets the run go on: watched again. */
-  private watchOn(id: string, r: Answer): void {
-    if (r.status !== 200) return;
-    this.sent.add(id);
-    this.watch(id);
   }
 
   /** The numbers of a high-risk ask; the code itself only to this computer. */
@@ -292,7 +337,10 @@ export class HostedTurns {
     return r ? reply.code(r.status).send(r.value) : reply.code(502).send({ error: "The new engine did not answer. Try again." });
   }
 
-  /** While the run of a sent message goes: stops it when a plugin's hooks are switched on, as kesherd runs none. */
+  /**
+   * While the run of a sent message goes: takes its cards, and stops it when a plugin's hooks are switched on, as kesherd
+   * runs none.
+   */
   private watch(id: string): void {
     const mine = Symbol(id);
     this.watching.set(id, mine);
@@ -302,14 +350,16 @@ export class HostedTurns {
         await new Promise((done) => setTimeout(done, busy));
         if (this.o.hookCount()) {
           const stopped = await this.ask("POST", `/api/turns/chats/${id}/stop`, { after: "clear" });
-          if (stopped) return;
-          continue;
+          if (!stopped) continue;
         }
-        // Only the state is wanted: no event is after this one.
-        const r = await this.ask("GET", `/api/turns/chats/${id}?after=${Number.MAX_SAFE_INTEGER}`);
-        const status = (r?.value as { status?: string } | undefined)?.status;
-        if (r && (r.status !== 200 || (status !== "running" && status !== "waiting"))) return;
+        const r = await this.ask("GET", `/api/turns/chats/${id}?after=${this.cards.after(id)}`);
+        if (!r || this.watching.get(id) !== mine || !this.held) continue;
+        if (r.status !== 200) break;
+        const view = r.value as CardLook;
+        this.cards.take(id, (await this.o.chat(id).catch(() => undefined))?.modelId, view);
+        if (view.status !== "running" && view.status !== "waiting") return;
       }
+      if (this.watching.get(id) === mine) this.cards.drop(id);
     })();
   }
 

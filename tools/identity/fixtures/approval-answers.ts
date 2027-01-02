@@ -122,7 +122,7 @@ for (const c of [
     if (c.worker === "down" || !c.worker) throw new Error("down");
     return new Response(c.worker.body === undefined ? "no" : JSON.stringify(c.worker.body), { status: c.worker.status });
   }) as never;
-  await inboxRoutes(app as never, { config: { blockHighRiskPhone: c.setting ?? true }, conversations: { open: async () => ({ session }) }, ...(c.worker ? { workerHost: { url: () => "http://worker.invalid" } } : {}) } as never);
+  await inboxRoutes(app as never, { config: { blockHighRiskPhone: c.setting ?? true }, conversations: { engineCard: () => undefined, open: async () => ({ session }) }, ...(c.worker ? { workerHost: { url: () => "http://worker.invalid" } } : {}) } as never);
   const r = await app.inject({ method: "POST", url: "/api/inbox/answer", payload: c.body, ...(c.remote ? { remoteAddress: "192.0.2.7" } : {}) });
   cases.push({ part: "inbox", ...c, status: r.statusCode, response: r.body, answered: answered ?? null, sent: sent ?? null });
   await app.close();

@@ -118,9 +118,9 @@ export function buildNotifier(p: { config: KesherConfig; phonePush: PhonePush; w
     ...(desktop ? { desktop } : {}),
     publicUrl: () => tunnel.status().url,
     // The Approve / Deny buttons on the phone's (and watch's) notification.
-    decide: async (convId, requestId, decision) => !!(await chats().open(convId))?.session.approve(requestId, decision),
+    decide: async (convId, requestId, decision) => chats().approveCard(convId, requestId, decision),
     // An ask_user option (or a sign-in card's continue / cancel) from the notification, as the card's own answer.
-    answer: async (convId, questionId, text) => !!(await chats().open(convId))?.session.answer(questionId, text),
+    answer: async (convId, questionId, text) => chats().answerCard(convId, questionId, text),
     // The buttons' language: the phone app's own (it says so when it opens); Hebrew until it has.
     lang: () => config.remote.devices.find((d) => d.push && d.lang)?.lang ?? config.remote.devices.find((d) => d.lang)?.lang,
     // The notifications page lists them after a restart too (only the main app; the worker sends through it).
@@ -144,8 +144,8 @@ export function buildTelegram(p: { config: KesherConfig; persist: () => Promise<
   return new TelegramBridge(config.telegram, persist, {
     newConversation: async (title) => (await chats().create({ kind: "chat", title, source: "telegram" })).id,
     send: async (convId, text) => void (await chats().send(convId, text)),
-    decide: async (convId, requestId, decision) => !!(await chats().open(convId))?.session.approve(requestId, decision),
-    answer: async (convId, questionId, text) => !!(await chats().open(convId))?.session.answer(questionId, text),
+    decide: async (convId, requestId, decision) => chats().approveCard(convId, requestId, decision),
+    answer: async (convId, questionId, text) => chats().answerCard(convId, questionId, text),
     image: async (id) => {
       const a = await assets.get(id);
       return a && a.asset.mimeType.startsWith("image/") ? { data: a.data, mimeType: a.asset.mimeType } : undefined;

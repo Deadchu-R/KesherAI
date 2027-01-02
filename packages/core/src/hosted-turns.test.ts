@@ -7,7 +7,7 @@ import { HostedTurns } from "./hosted-turns.js";
 const TOKEN = "test-token-0123456789";
 
 /** The app's chat routes with the switch in front, and a kesherd that answers as told. */
-async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean; view?: object[] } = {}) {
+async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean; view?: () => object | undefined; told?: (e: string) => void } = {}) {
   const calls: Array<{ call: string; headers: Record<string, string> }> = [];
   let owner = o.left ? "kesherd" : "app";
   const config = { numberMatchAsk: true, blockHighRiskPhone: true, kesherd: { enabled: true, owners: { turns: o.owner ?? "kesherd" } as Record<string, string>, url: "http://127.0.0.1:9", sessions: o.sessions ?? false } };
@@ -22,6 +22,7 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
     leave: () => o.kept,
     prompt: async (c, said) => `made-up prompt of ${c.id} for ${said}`,
     pollMs: [1, 1],
+    told: (id, e) => o.told?.(`${id} ${e.type}`),
     fetch: async (input, init) => {
       const url = new URL(String(input));
       calls.push({ call: `${init?.method ?? "GET"} ${url.pathname}${init?.body ? ` ${String(init.body)}` : ""}`, headers: init?.headers as Record<string, string> });
@@ -29,7 +30,10 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
         if (init?.body) owner = (JSON.parse(String(init.body)) as { owner: string }).owner;
         return new Response(JSON.stringify({ owner, closed: [] }));
       }
-      if (o.view && url.pathname === "/api/turns/chats/c1") return new Response(JSON.stringify(o.view.shift() ?? {}), { status: o.view.length ? 200 : 503 });
+      if (o.view && url.pathname === "/api/turns/chats/c1" && (init?.method ?? "GET") === "GET") {
+        const view = o.view();
+        return new Response(JSON.stringify(view ?? {}), { status: view ? 200 : 503 });
+      }
       return new Response(JSON.stringify(o.running ? { ok: true, status: "running" } : { ok: true }), { status: o.message ?? 200 });
     },
   });
@@ -160,7 +164,8 @@ test("hosted turns: a yes and an answer are checked again, a no always passes, a
 test("hosted turns: the answer reaches the page while it is written", async () => {
   const event = { type: "assistant", turn: 1, text: "made-up answer", seq: 1, at: "" };
   const look = (text: string) => ({ status: "running", events: [], writing: { turn: 1, text } });
-  const s = await setup({ view: [look("made-up"), look("made-up answer"), { status: "idle", events: [event] }, {}] });
+  const looks = [look("made-up"), look("made-up answer"), { status: "idle", events: [event] }];
+  const s = await setup({ view: () => looks.shift() });
   const page = await s.send("/api/conversations/c1/events", {}, "GET");
   const sent = page.body.split("\n").filter((l) => l.startsWith("data:")).map((l) => JSON.parse(l.slice(5)) as { type: string; text?: string });
   assert.deepEqual(sent.filter((e) => e.type !== "info" && e.type !== "ping").map((e) => [e.type, e.text]), [["assistant_delta", "made-up"], ["assistant_delta", " answer"], ["assistant", "made-up answer"]]);
@@ -175,5 +180,39 @@ test("hosted turns: the keys go to kesherd only while it holds the turns, and be
   await s.send("/api/conversations/c1/messages");
   await s.switched.giveBack();
   const keys = asked(s.calls).filter((c) => c.includes("/v1/turn-keys") || c.includes("/messages"));
-  assert.deepEqual(keys, ['POST /v1/turn-keys {"hello":true,"keys":[]}', 'POST /v1/turn-keys {"keys":[]}', 'POST /api/turns/chats/c1/messages {"text":"hi"}', 'POST /v1/turn-keys {"bye":true}']);
+  assert.deepEqual(keys, ['POST /v1/turn-keys {"hello":true,"keys":[]}', 'POST /v1/turn-keys {"keys":[]}', 'POST /api/turns/chats/c1/messages {"text":"hi","system":"made-up prompt of c1 for hi"}', 'POST /v1/turn-keys {"bye":true}']);
+});
+
+test("hosted turns: waiting cards are listed and told of, and an answer from a list is checked like one in the chat", async () => {
+  const request = { type: "approval_request", requestId: "a1", callId: "x", name: "run_command", input: { command: "rm -rf ../x" }, preview: "rm -rf ../x", reason: "This command deletes files outside the project folder, so it always needs your approval.", seq: 2, at: "2027-01-01T00:00:00.000Z" };
+  const question = { type: "question", questionId: "q1", question: "Which?", seq: 3, at: "2027-01-01T00:00:01.000Z" };
+  const view = { status: "waiting", events: [request, question], pendingApprovals: ["a1"], pendingQuestions: ["q1"] };
+  const told: string[] = [];
+  const o = { hooks: 0, view: () => view, told: (e: string) => told.push(e) };
+  const s = await setup(o);
+  await s.send("/api/conversations/c1/messages");
+  for (let i = 0; i < 200 && told.length < 2; i++) await new Promise((done) => setTimeout(done, 5));
+  assert.deepEqual(told, ["c1 approval_request", "c1 question"]);
+  const [[id, live] = []] = [...s.switched.views()];
+  assert.equal(id, "c1");
+  assert.deepEqual([live!.info().pendingApprovals, live!.info().pendingQuestions], [["a1"], ["q1"]]);
+  const answers = () => asked(s.calls).filter((c) => /^POST .*\/(approvals|answers)\//.test(c));
+  // A high-risk step is not approved from another device, by a list or in the chat.
+  assert.equal((await s.switched.decide("c1", "a1", { decision: "allow" }, false)).ok, false);
+  assert.equal((await s.send("/api/conversations/c1/approvals/a1", { decision: "allow" }, "POST", { "x-forwarded-for": "203.0.113.9" })).statusCode, 403);
+  o.hooks = 1;
+  assert.equal((await s.switched.decide("c1", "q1", { text: "blue" }, true)).ok, false, "checked again");
+  o.hooks = 0;
+  assert.deepEqual(answers(), []);
+  assert.deepEqual(await s.switched.decide("c1", "a1", { decision: "deny" }, false), { ok: true });
+  assert.deepEqual(await s.switched.decide("c1", "q1", { text: "blue" }, false), { ok: true });
+  assert.equal(answers().length, 2);
+  assert.equal((await s.switched.decide("c1", "other", { decision: "deny" }, true)).ok, false);
+  view.status = "idle";
+  view.pendingApprovals = [];
+  view.pendingQuestions = [];
+  for (let i = 0; i < 200 && told.length < 4; i++) await new Promise((done) => setTimeout(done, 5));
+  assert.deepEqual(told.slice(2), ["c1 approval_result", "c1 answer"]);
+  assert.deepEqual([...s.switched.views()], []);
+  await s.switched.giveBack();
 });

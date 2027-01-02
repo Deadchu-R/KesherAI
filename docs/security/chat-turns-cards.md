@@ -35,8 +35,9 @@ user gets it. The verdict does not cover the queue, goals, resume, retry, backgr
 
 ## To know before `ready: true`
 
-- Undo records are written when a run ends, as in the app.
+- Undo records are saved after each write of a run, not only at its end. Changed after this review, not reviewed yet.
 - A switched-on plugin hook is noticed by looking again and again, so it takes a moment to stop a run.
-- Cards of a hosted chat are shown in the chat. Phone notifications and the other places that list waiting cards do not
-  have them yet.
+- Added after this review, not reviewed yet: a hosted chat's open cards and questions are in the phone, watch, inbox and
+  hub lists and notifications (`core/src/hosted-cards.ts`), and an answer given there goes through the same checks as
+  one given in the chat, for this once only. The app also applies its own phone rule to a yes.
 - Not run on Windows.

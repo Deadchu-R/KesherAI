@@ -163,7 +163,7 @@ Call sites of `isLocalRequest`, `pairedDeviceOf` and `pairedDeviceIdOf` under `p
 - `routes/hf-token.ts` (1)
 - `routes/home-net.ts` (2)
 - `routes/hub.ts` (1)
-- `routes/inbox.ts` (2)
+- `routes/inbox.ts` (4)
 - `routes/journal.ts` (4)
 - `routes/knowledge.ts` (1)
 - `routes/lens.ts` (1)
