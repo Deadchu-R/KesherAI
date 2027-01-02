@@ -51,7 +51,7 @@ Built on `wip/rust-models2-0102`, reviewed in `models-app-side.md` (not pass for
   yes does it hand over a key, register that engine, apply the outbox, send its loads there and start nothing of its own
   on the graphics card. With no answer it keeps its engines.
 
-Built on `wip/rust-models3-0102`, waiting for review (`models-app-side.md`, last section): the app's side and five engine
+Built on `wip/rust-models3-0102`, reviewed in `models-app-side.md` (second review; the group stays not ready): the app's side and five engine
 routes mounted over the host, with a computer reader for NVIDIA cards, memory and the local hour
 (`engines/this_computer.rs`). One of the routes that only checked (`llamacpp/load`) now loads. Held by
 `kesherd-models-host.test.ts` against a built kesherd and a made-up llama-server.

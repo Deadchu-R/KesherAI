@@ -133,7 +133,7 @@ fn engine(req: &Request<'_>, host: &dyn Host, method: &str, path: &str) -> Respo
         Err(answer) => return answer,
     };
     let call = Call { method: method.into(), path: path.into(), query: Vec::new(), body: req.json().unwrap_or(Value::Null), local: true };
-    match llama_routes::answer(&hosted.host, &hosted.state, &call) {
+    match hosted.answer(&call) {
         Some((status, body)) => answered(status, &body),
         None => Response::declined(),
     }

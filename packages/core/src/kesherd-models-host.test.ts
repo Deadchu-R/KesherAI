@@ -66,7 +66,7 @@ test("a built kesherd loads for the app and keeps nothing after goodbye", { skip
 
   const app = structuredClone(config) as unknown as KesherConfig;
   let registered: { url: string; key: string } | undefined;
-  const engine = modelsEngine({ config: app, dataDir, save: async () => {}, register: (baseUrl, apiKey) => (registered = { url: baseUrl, key: apiKey }), everyMs: 500 })!;
+  const engine = modelsEngine({ config: app, dataDir, ready: true, save: async () => {}, register: (baseUrl, apiKey) => (registered = { url: baseUrl, key: apiKey }), everyMs: 500 })!;
   t.after(() => engine.close());
   assert.equal(await engine.hosted(), true);
   const answers = (key = registered!.key) => fetch(`${registered!.url}/models`, { headers: { authorization: `Bearer ${key}` } }).then((r) => r.status, () => 0);
@@ -82,12 +82,17 @@ test("a built kesherd loads for the app and keeps nothing after goodbye", { skip
   assert.equal(app.activeModels.chat, "llamacpp/m");
   assert.equal((await engine.view())?.["running"], true);
 
+  // Where the engine was: the registration moves away from it once it stops.
+  const first = { ...registered! };
+  const at = (where: { url: string; key: string }) => () => fetch(`${where.url}/models`, { headers: { authorization: `Bearer ${where.key}` } }).then((r) => r.status, () => 0);
   await engine.stop();
   assert.equal(engine.running(), false);
-  await until(async () => (await answers()) === 0, "the engine to stop");
+  assert.deepEqual(registered, { url: "http://127.0.0.1:0/v1", key: "" });
+  await until(async () => (await at(first)()) === 0, "the engine to stop");
 
   await engine.load(model, { kind: "chosen" }, false);
   assert.equal(await answers(), 200);
+  const second = { ...registered! };
   await engine.close();
-  await until(async () => (await answers()) === 0, "goodbye to stop the engine");
+  await until(async () => (await at(second)()) === 0, "goodbye to stop the engine");
 });

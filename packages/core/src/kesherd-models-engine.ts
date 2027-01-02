@@ -6,7 +6,8 @@
  * made anew at each start and goes to kesherd in memory only (RUST_DECISIONS 2), on this computer.
  *
  * kesherd answers these routes only with the models chosen for it, the app's data folder named and its owner lock held
- * (kesherd's port/models_engines.rs). The group is not ready, so no setting of the card chooses it.
+ * (kesherd's port/models_engines.rs). While the group is not ready (rust-groups/models.ts) the app asks nothing and hands
+ * over no key, whatever the settings file says.
  */
 import { randomBytes } from "node:crypto";
 import type { KesherConfig } from "./config.js";
@@ -14,6 +15,7 @@ import type { LoadReason } from "./llamacpp.js";
 import { askKesherdRoute, type KesherdPortOptions, type KesherdRequest } from "./kesherd-port.js";
 import { isLoopbackUrl, kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
 import { applyModelSettings } from "./rust-groups/models-settings.js";
+import { models } from "./rust-groups/models.js";
 
 const STATE = "/api/engines/app";
 const KEY = "/api/engines/app/key";
@@ -23,6 +25,8 @@ const STOP = "/api/engines/app/stop";
 const VIEW = "/api/engines/llamacpp";
 /** Well inside kesherd's lease of the key (60 s). */
 const EVERY_MS = 5_000;
+/** What the local connection points at while kesherd has no engine: port 0 takes no request, and there is no key. */
+const NOWHERE = "http://127.0.0.1:0/v1";
 /** A load takes minutes. */
 const LOAD_MS = 15 * 60_000;
 
@@ -38,6 +42,8 @@ export interface ModelsEngineOptions {
   save: () => Promise<void>;
   /** Registers kesherd's engine as the local model connection; the address moves with each load. */
   register: (baseUrl: string, apiKey: string) => void;
+  /** Tests. */
+  ready?: boolean;
   /** Tests. */
   fetch?: typeof fetch;
   everyMs?: number;
@@ -75,11 +81,11 @@ function parse(text: string | undefined): Record<string, unknown> | undefined {
  * Call once when the app starts, before anything can load a model.
  *
  * @param o - Settings, where kesherd is, and how to save and register.
- * @returns Nothing when the settings leave the models with the app: nothing is asked then.
+ * @returns Nothing when the group is not ready or the settings leave the models with the app: nothing is asked then.
  */
 export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
   const { config } = o;
-  if (o.worker || config.kesherd.enabled !== true || config.kesherd.owners?.["models"] !== "kesherd") return undefined;
+  if (o.worker || !(o.ready ?? models.ready) || config.kesherd.enabled !== true || config.kesherd.owners?.["models"] !== "kesherd") return undefined;
   const key = randomBytes(32).toString("hex");
   const ask = async (path: string, send?: KesherdRequest, timeoutMs?: number) => {
     const link = o.link?.();
@@ -102,18 +108,27 @@ export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
     return false;
   })();
 
+  // A port an engine left is free for any program: the key and the chats must not go there.
+  const drop = () => {
+    if (!address) return;
+    o.register(NOWHERE, "");
+    address = "";
+  };
+
   const round = async () => {
     if (!(await started) || closed) return;
     const state = await ask(STATE);
-    if (!state) return;
-    if (state["keyHeld"] === false && !(await give())) return;
+    // No answer: the engine may be gone. The next answer registers it again.
+    if (!state) return drop();
     const baseUrl = state["baseUrl"];
     running = typeof baseUrl === "string" && baseUrl !== "";
     // The provider gets the key and the chats: an engine on this computer only.
-    if (typeof baseUrl === "string" && isLoopbackUrl(baseUrl) && baseUrl !== address) {
+    if (typeof baseUrl !== "string" || !isLoopbackUrl(baseUrl)) drop();
+    else if (baseUrl !== address) {
       o.register(baseUrl, key);
       address = baseUrl;
     }
+    if (state["keyHeld"] === false && !(await give())) return drop();
     const applied = applyModelSettings(config, await ask(OUTBOX));
     if (!applied) return;
     // Saved first: a change kesherd forgot and the app lost would be gone.
@@ -153,6 +168,7 @@ export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
       closed = true;
       if (timer) clearInterval(timer);
       await last;
+      drop();
       if (mine || (await started)) await goodbye();
     },
   };

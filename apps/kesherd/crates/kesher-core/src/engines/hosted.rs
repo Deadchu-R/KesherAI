@@ -17,7 +17,7 @@ use crate::engines::llama_host::{AppServices, Computer, LlamaHost, Settings};
 use crate::engines::llama_server::{Launch, LlamaServer};
 use crate::engines::model_settings::ModelSettings;
 use crate::json::Value;
-use crate::port::llama_routes::{load_as, Job, State};
+use crate::port::llama_routes::{self, load_as, Call, Job, Reply, State};
 
 /// What a load says of the app that only the app knows.
 #[derive(Default)]
@@ -83,7 +83,7 @@ pub(crate) struct Hosted {
     pub state: State,
     services: Arc<Services>,
     on_demand: ServerFactory,
-    /// One of the app's loads at a time, so what it said belongs to it.
+    /// One load at a time, so what the app said of it belongs to it.
     loading: Mutex<()>,
 }
 
@@ -115,6 +115,13 @@ impl Hosted {
         self.services.gate_held.store(false, Ordering::SeqCst);
         self.services.no_game.store(false, Ordering::SeqCst);
         loaded
+    }
+
+    /// One of the llama.cpp routes. A load through them waits for the app's: it says nothing of the app's heavy-job
+    /// gate, so it must not use what the app said for another load.
+    pub(crate) fn answer(&self, call: &Call) -> Option<Reply> {
+        let _one = (call.method == "POST" && call.path.ends_with("/load")).then(|| self.loading.lock().unwrap_or_else(PoisonError::into_inner));
+        llama_routes::answer(&self.host, &self.state, call)
     }
 
     /// Stops every engine, also one still loading.
@@ -159,6 +166,25 @@ mod tests {
         hosted.load(&model, "request", true).unwrap();
         assert_eq!(fake.running(), 1);
         assert!(hosted.settings.waiting().write().contains("m.gguf"));
+        // A load of the routes' waits for the app's.
+        let held = hosted.loading.lock().unwrap();
+        std::thread::scope(|scope| {
+            let call = Call { method: "POST".into(), path: "/api/engines/llamacpp/load".into(), query: Vec::new(), body: Value::Null, local: true };
+            let waiting = scope.spawn({
+                let hosted = &hosted;
+                move || hosted.answer(&call).is_some()
+            });
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            assert!(!waiting.is_finished());
+            drop(held);
+            assert!(waiting.join().unwrap());
+        });
+        // A server that ended by itself has no address to hand to the app.
+        assert!(!llama_routes::Host::endpoint(&hosted.host).0.is_empty());
+        fake.live.lock().unwrap().iter().for_each(|alive| alive.store(false, Ordering::SeqCst));
+        assert_eq!(llama_routes::Host::endpoint(&hosted.host), (String::new(), String::new()));
+        hosted.load(&model, "request", true).unwrap();
+        assert_eq!(fake.running(), 1);
         // Without the app's word again, the next request counts as during a game.
         assert!(hosted.services.game_running() && !hosted.services.gate_held.load(Ordering::SeqCst));
         hosted.release("goodbye");
